@@ -1,0 +1,51 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod RoleTags do
+  pub struct
+    premium_subscriber: Mark = :absent,
+    bot_id: Id(Application)? = nil,
+    integration_id: Id(Integration)? = nil,
+    subscription_listing_id: Id(Entity)? = nil,
+    available_for_purchase: Mark = :absent,
+    guild_connections: Mark = :absent
+end
+
+impl Decode, for: RoleTags do
+  pub fn decode(inout d) do
+    var one = %RoleTags{}
+    var walk = Walk.start(
+      &d,
+      "RoleTags",
+      [
+        "premium_subscriber",
+        "bot_id",
+        "integration_id",
+        "subscription_listing_id",
+        "available_for_purchase",
+        "guild_connections"
+      ],
+      0
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: RoleTags, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.premium_subscriber = Walk.value(&walk, &d, one.premium_subscriber)
+        1 -> one.bot_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        2 -> one.integration_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        3 -> one.subscription_listing_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        4 -> one.available_for_purchase = Walk.value(&walk, &d, one.available_for_purchase)
+        _ -> one.guild_connections = Walk.value(&walk, &d, one.guild_connections)
+      end
+    end
+    :ok
+  end
+end

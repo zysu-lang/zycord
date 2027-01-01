@@ -1,0 +1,35 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod ApplicationExplicitContentFilterType do
+  pub type ApplicationExplicitContentFilterType = :inherit | :always | {:unknown, Int}
+
+  pub fn code(value: ApplicationExplicitContentFilterType) :: Int do
+    case value do
+      :inherit -> 0
+      :always -> 1
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: ApplicationExplicitContentFilterType do
+    case code do
+      0 -> :inherit
+      1 -> :always
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: ApplicationExplicitContentFilterType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, ApplicationExplicitContentFilterType.code(value))
+end
+
+impl Decode, for: ApplicationExplicitContentFilterType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, ApplicationExplicitContentFilterType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

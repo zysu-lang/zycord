@@ -1,0 +1,765 @@
+from std.text import { Json }
+from zycord.model import { Flags }
+from std.os import { Counter, GenServer }
+from std.net.websocket import { WebSocket }
+from std.os.Processes import { ExitReason }
+from zycord.gateway.events import { EventName }
+from std.os.GenServer import { Init, Message, Step }
+
+# One gateway connection: opens it, keeps it alive, reconnects, and hands events to the program.
+mod Shard do
+  pub type Phase = :new | :queued
+    # The session ended, and its events are still being handled.
+    | :draining | :resting | :opening
+    # Identify or Resume was sent.
+    | :starting | :ready | :leaving | :stopped
+
+  pub struct
+    plan: Plan,
+    me: Pid(Message(ShardMessage)) = nil,
+    bell: Pid(Bell.Message) = nil,
+    phase: Phase = :new,
+    first: String = "",
+    session: Session? = nil,
+    speaks: Bool = true,
+    # Its events wait for the old shards.
+    holds: Bool = false,
+    link: Link? = nil,
+    number: Int = 0,
+    failures: Int = 0,
+    unopened: Int = 0,
+    brief: Int = 0,
+    drained: Bool = false,
+    ready_at: Int = 0,
+    seq: Int = 0,
+    missed: Int = 0,
+    # The sequence before an unreadable message. If it fails there again, the message is dropped.
+    spoiled_at: Int = -1,
+    lanes: Lanes(Handing.Work),
+    # Stopped reading: must ask for the next message when there is room.
+    full: Bool = false,
+    guilds: Roster = %{},
+    arrival: Arrival,
+    season: Int = 0,
+    falls: Int = 0,
+    last_fall: String? = nil,
+    outbox: Outbox,
+    searches: Searches = %{},
+    latency_ms: Int? = nil,
+    leaver: [Reply(Session?)] = [],
+    keeps: Bool = false
+
+  # After this long without a disconnection the counters reset.
+  const steady_ms: Int = 60000
+
+  # How long a new session waits for the events of the old one, which would be lost if the shard failed.
+  const drain_ms: Int = 5000
+
+  const parting_ms: Int = 2000
+
+  # A code that keeps the session valid.
+  const left_code: Int = 4000
+
+  # It first gets its own pid and its timer.
+  pub fn start(plan: Plan) :: Pid(Message(ShardMessage)) do
+    let shard = GenServer.start(%GenServer.Server{init: &init/1, handle: &handle/2, terminate: &terminate/2}, plan)
+    let bell = Bell.new(shard, fn name, mark -> GenServer.cast(shard, {:ring, name, mark}) end)
+
+    GenServer.cast(shard, {:born, shard, bell})
+    GenServer.cast(plan.fleet, {:here, plan.place, shard})
+    shard
+  end
+
+  fn init(plan: Plan) :: Init(Shard) do
+    let seq = Counter.value(plan.delivered)
+
+    {
+      :ok,
+      %Shard{
+        plan: plan,
+        season: Counter.value(plan.sessions),
+        lanes: Lanes.new(plan.config.workers, seq),
+        outbox: %Outbox{},
+        arrival: %Arrival{},
+        seq: seq
+      }
+    }
+  end
+
+  fn terminate(_why: ExitReason, shard: Shard) :: :ok do
+    let _ = Outbox.refused(shard.outbox)
+
+    Bell.close(shard.bell)
+  end
+
+  fn handle(message: ShardMessage, shard: Shard) :: Step(Shard) do
+    case message do
+      {:leave, keep, within, asker} -> settled(leaving(shard, keep, within, asker))
+      {:done, lane, bytes, why} -> settled(done(shard, lane, bytes, why))
+      {:ring, :leave, _} when shard.phase == :leaving -> parted(shard)
+      other -> settled(heard(shard, other))
+    end
+  end
+
+  fn settled(shard: Shard) :: Step(Shard) do
+    if (shard.phase == :leaving and shard.link == nil and shard.lanes.running == 0) do
+      parted(shard)
+    else
+      {:cont, shard}
+    end
+  end
+
+  fn parted(shard: Shard) :: Step(Shard) do
+    let kept = if (shard.keeps), do: saved(shard), else: nil
+
+    List.each(shard.leaver, fn asker -> reply asker, kept end)
+    {:stop, :normal, %Shard{shard | leaver: []}}
+  end
+
+  fn saved(shard: Shard) :: Session? do
+    case shard.session do
+      nil -> nil
+      session -> %Session{session | seq: Lanes.delivered(shard.lanes), guilds: shard.guilds}
+    end
+  end
+
+  fn heard(shard: Shard, sink message: ShardMessage) :: Shard do
+    case message do
+      {:born, me, bell} -> %Shard{shard | me: me, bell: bell}
+
+      {:begin, first, session, speaks} -> begun(%Shard{shard | first: first, speaks: speaks}, session)
+
+      {:address, first} -> %Shard{shard | first: first}
+
+      :turn -> if (shard.phase == :queued), do: opened(shard, shard.first), else: unneeded(shard)
+
+      {:no_sessions, ms} -> told(shard, {:no_sessions, ms})
+
+      {:no_turn, why} -> if (shard.phase == :queued), do: turnless(shard, why), else: shard
+
+      {:speak, speaks, hold_ms} ->
+        if (speaks), do: Bell.set(shard.bell, :hold, hold_ms, 0)
+        %Shard{shard | speaks: speaks, holds: speaks}
+
+      :go_on -> gone_on(shard)
+
+      {:give_up, why} -> stopped(shard, why)
+
+      {:open, number, socket} -> if (number == shard.number), do: linked(shard, socket), else: shut(shard, socket)
+
+      {:not_open, number, why} -> if (number == shard.number), do: not_open(shard, why), else: shard
+
+      {:socket, number, socket, event} ->
+        if (number == shard.number), do: came(linked(shard, socket), event), else: shut(shard, socket)
+
+      {:ring, name, mark} -> rung(shard, name, mark)
+
+      {:send, text, presence, answer} -> queued(shard, text, presence, answer)
+
+      {:search, nonce, search} -> %Shard{shard | searches: Searches.added(shard.searches, nonce, search)}
+
+      {:forget, nonce} -> %Shard{shard | searches: Searches.without(shard.searches, nonce)}
+
+      {:seen, asker} ->
+        reply asker, seen(shard)
+        shard
+
+      {:done, _, _, _} -> shard
+
+      {:leave, _, _, asker} ->
+        reply asker, nil
+        shard
+    end
+  end
+
+  fn gone_on(shard: Shard) :: Shard do
+    Bell.unset(shard.bell, :hold)
+    if (shard.holds), do: Handing.pumped(%Shard{shard | holds: false}), else: shard
+  end
+
+  fn told(shard: Shard, what: News.What) :: Shard do
+    let place = shard.plan.place
+    let news = shard.plan.config.news
+
+    if (news != nil), do: news(%News{shard: place.shard, count: place.count, what: what})
+    shard
+  end
+
+  fn cast(shard: Shard, message: FleetMessage) :: :ok, do: GenServer.cast(shard.plan.fleet, message)
+
+  fn unneeded(shard: Shard) :: Shard do
+    cast(shard, {:unneeded, shard.plan.place})
+    shard
+  end
+
+  fn turnless(shard: Shard, why: String) :: Shard do
+    told(shard, {:not_open, "no turn to start a session: #{why}"})
+    rested(shard)
+  end
+
+  fn seen(shard: Shard) :: ShardMessage.Seen do
+    let state = case shard.phase do
+      :ready -> if (shard.arrival.over), do: :complete, else: :ready
+      :stopped -> :stopped
+      _ -> :connecting
+    end
+
+    %ShardMessage.Seen{
+      shard: shard.plan.place.shard,
+      count: shard.plan.place.count,
+      state: state,
+      falls: shard.falls,
+      last_fall: shard.last_fall,
+      session: shard.season,
+      latency_ms: shard.latency_ms,
+      held: shard.lanes.held,
+      full: shard.full,
+      guilds: shard.guilds
+    }
+  end
+
+  fn begun(shard: Shard, session: Session?) :: Shard do
+    case session do
+      nil -> connected(%Shard{shard | seq: 0})
+
+      one ->
+        let seq = Int.max(one.seq, Counter.value(shard.plan.delivered))
+
+        connected(
+          %Shard{
+            shard | session: %Session{one | seq: seq},
+            seq: seq,
+            guilds: one.guilds,
+            lanes: Lanes.new(shard.plan.config.workers, seq)
+          }
+        )
+    end
+  end
+
+  # Resumes if it has a session; otherwise waits for a turn.
+  fn connected(shard: Shard) :: Shard do
+    case shard.session do
+      nil when shard.lanes.held > 0 and not shard.drained ->
+        Bell.set(shard.bell, :retry, drain_ms, shard.number)
+        %Shard{shard | phase: :draining}
+
+      nil ->
+        cast(shard, {:turn, shard.plan.place, shard.brief})
+        %Shard{shard | phase: :queued}
+
+      session -> opened(shard, resuming(shard, session.url))
+    end
+  end
+
+  # Falls back to the first address if resuming fails there, or if it is not trusted.
+  fn resuming(shard: Shard, url: String) :: String do
+    let config = shard.plan.config
+
+    cond do
+      url == "" or shard.unopened >= config.resume_tries -> shard.first
+
+      Address.trusted?(shard.first, url, config.resume_hosts) -> url
+
+      true ->
+        told(shard, {:strange_address, host(url)})
+        shard.first
+    end
+  end
+
+  fn host(url: String) :: String do
+    case Address.parts(url) do
+      {scheme, host} when String.byte_size(host) <= 100 -> "#{scheme}://#{host}"
+      _ -> "an address that cannot be read"
+    end
+  end
+
+  fn opened(shard: Shard, base: String) :: Shard do
+    let config = shard.plan.config
+    let number = shard.number + 1
+    let me = shard.me
+
+    told(shard, :connecting)
+    let _ = spawn fn -> Link.open(config, Address.full(base, config.compress), number, me) end
+
+    # Covers everything until the Hello.
+    Bell.set(shard.bell, :hello, config.open_ms + config.hello_ms, number)
+    %Shard{shard | phase: :opening, number: number, link: nil, full: false}
+  end
+
+  fn linked(shard: Shard, socket: WebSocket) :: Shard do
+    case shard.link do
+      nil when shard.phase == :opening -> %Shard{shard | link: Link.new(socket, shard.plan.config)}
+      _ -> shard
+    end
+  end
+
+  fn shut(shard: Shard, socket: WebSocket) :: Shard do
+    WebSocket.close(socket, code: left_code)
+    shard
+  end
+
+  fn not_open(shard: Shard, why: String) :: Shard do
+    told(shard, {:not_open, why})
+    if (shard.session == nil), do: unneeded(shard)
+    rested(fallen(shard, why))
+  end
+
+  fn fallen(shard: Shard, why: String) :: Shard, do: %Shard{shard | falls: shard.falls + 1, last_fall: why}
+
+  # Disconnects but keeps the session.
+  fn left(shard: Shard, why: String) :: Shard do
+    told(shard, {:left, why})
+    case shard.link do
+      nil -> :ok
+      link -> WebSocket.close(link.socket, code: left_code, reason: "")
+    end
+    unlinked(fallen(shard, why))
+  end
+
+  fn unlinked(shard: Shard) :: Shard do
+    if (shard.phase == :opening and shard.session == nil), do: unneeded(shard)
+    # Later messages of the old connection are ignored by number.
+    %Shard{shard | link: nil, number: shard.number + 1, full: false}
+  end
+
+  # Retries, with a delay after failures.
+  fn rested(shard: Shard) :: Shard do
+    let config = shard.plan.config
+    let lasted = shard.phase == :ready and Ticks.now() - shard.ready_at >= steady_ms
+    let failures = if (lasted), do: 0, else: shard.failures
+    let brief = if (lasted), do: 0, else: shard.brief
+    let unopened = shard.unopened + if (shard.phase == :opening or shard.phase == :starting), do: 1, else: 0
+
+    # A new session uses up the daily limit, so it waits longer.
+    let next_one = if (shard.session == nil) do
+      Patience.wait_ms(brief, config.retry_ms, config.most_fresh_ms)
+    else
+      0
+    end
+    let wait = Int.max(next_one, Patience.wait_ms(failures, config.retry_ms, config.most_retry_ms))
+
+    # The address may be outdated.
+    if (unopened > shard.unopened and Int.rem(unopened, 3) == 0), do: cast(shard, {:unreachable, shard.plan.place})
+    Bell.unset(shard.bell, :beat)
+    Bell.unset(shard.bell, :hello)
+    cast(shard, {:state, shard.plan.place, :connecting})
+    let next = %Shard{shard | failures: failures + 1, brief: brief, unopened: unopened, phase: :resting, link: nil}
+
+    if (wait == 0) do
+      connected(next)
+    else
+      told(shard, {:waiting, wait})
+      Bell.set(shard.bell, :retry, wait, shard.number)
+      next
+    end
+  end
+
+  fn fresh(shard: Shard) :: Shard do
+    cast(shard, {:session, shard.plan.place, nil})
+    %Shard{shard | session: nil, seq: 0, spoiled_at: -1, drained: false, searches: Searches.lost(shard.searches)}
+  end
+
+  fn stopped(shard: Shard, why: GatewayError) :: Shard do
+    told(shard, {:stopped, why})
+    Bell.unset(shard.bell, :beat)
+    Bell.unset(shard.bell, :hello)
+    cast(shard, {:over, shard.plan.place, why})
+    %Shard{unlinked(shard) | phase: :stopped, outbox: Outbox.refused(shard.outbox)}
+  end
+
+  fn came(shard: Shard, event: WebSocket.Event) :: Shard do
+    case event do
+      {:closed, code, reason} -> closed(shard, code, reason)
+      _ when shard.link == nil or shard.phase == :leaving -> shard
+      {:text, text} -> continued(read(shard, text))
+      {:binary, piece} -> continued(inflated(shard, piece))
+    end
+  end
+
+  # Asks for the next message if there is room.
+  fn continued(shard: Shard) :: Shard do
+    let config = shard.plan.config
+    let full = shard.lanes.held >= config.waiting or shard.lanes.bytes >= config.waiting_bytes
+
+    case shard.link do
+      nil -> shard
+
+      link when full ->
+        if (not shard.full), do: told(shard, :full)
+        %Shard{shard | full: true, link: %Link{link | paused: true}}
+
+      link ->
+        WebSocket.next(link.socket)
+        shard
+    end
+  end
+
+  fn closed(shard: Shard, code: Int, given: String) :: Shard do
+    # The reason is logged, so remove the token if it is there.
+    let reason = String.replace(given, shard.plan.config.token, "#hidden")
+    let ended = unlinked(if (shard.phase == :leaving), do: shard, else: fallen(shard, "#{code} #{reason}"))
+
+    told(shard, {:closed, code, reason})
+    if (shard.phase == :leaving) do
+      ended
+    else
+      case Ending.of(code, reason, shard.plan.config.fatal) do
+        {:stop, why} -> stopped(ended, why)
+        :fresh -> rested(fresh(ended))
+        :resume -> rested(ended)
+      end
+    end
+  end
+
+  fn inflated(shard: Shard, piece: Binary) :: Shard do
+    case shard.link do
+      nil -> shard
+
+      link ->
+        let {got, flow} = Inflow.added(copy link.flow, piece)
+        let next = %Shard{shard | link: %Link{link | flow: flow}}
+
+        case got do
+          {:ok, nil} -> next
+
+          {:ok, text} -> read(next, text)
+
+          # The stream is unusable from here on.
+          {:error, why} -> spoiled(next, why, false)
+        end
+    end
+  end
+
+  fn read(shard: Shard, text: String) :: Shard do
+    case Envelope.read(text) do
+      nil -> spoiled(shard, "a message that is no JSON of the gateway", true)
+      envelope -> understood(shard, envelope)
+    end
+  end
+
+  # Reconnects, so that Discord sends it again. If it fails again, drops it when it can be dropped alone.
+  fn spoiled(shard: Shard, why: String, alone: Bool) :: Shard do
+    if (alone and shard.spoiled_at == shard.seq) do
+      told(shard, {:unreadable, why})
+    else
+      rested(left(%Shard{shard | spoiled_at: shard.seq}, why))
+    end
+  end
+
+  fn understood(shard: Shard, envelope: Envelope) :: Shard do
+    case envelope.op do
+      0 -> dispatched(shard, envelope)
+      1 -> beaten(shard)
+      7 -> rested(left(shard, "Discord asked for it"))
+      9 -> invalid(shard, envelope.data == "true")
+      10 -> greeted(shard, envelope.data)
+      11 -> answered(shard)
+      _ -> shard
+    end
+  end
+
+  fn invalid(shard: Shard, resumable: Bool) :: Shard do
+    let gone = left(shard, "the session is not valid")
+
+    rested(if (resumable), do: gone, else: fresh(gone))
+  end
+
+  fn greeted(shard: Shard, data: String) :: Shard do
+    case {shard.link, Json.decode(Hello, data)} do
+      {nil, _} -> shard
+
+      {_, {:error, _}} -> spoiled(shard, "a Hello without its interval", false)
+
+      {link, {:ok, hello}} ->
+        # At most ten heartbeats per second.
+        let interval = Int.max(hello.heartbeat_interval, 100)
+        let ready = %Shard{shard | link: Link.greeted(link, interval)}
+
+        Bell.unset(shard.bell, :hello)
+        Bell.set(shard.bell, :beat, Patience.below(interval), shard.number)
+        if (shard.phase == :opening), do: introduced(ready), else: ready
+    end
+  end
+
+  fn introduced(shard: Shard) :: Shard do
+    let plan = shard.plan
+    let written = case shard.session do
+      nil -> Outgoing.identify(plan.config, plan.place.shard, plan.place.count)
+      session -> Outgoing.resume(plan.config.token, %Session{session | seq: shard.seq})
+    end
+
+    case written do
+      {:error, why} -> stopped(left(shard, "it cannot be written"), {:no_information, why})
+
+      {:ok, text} ->
+        let brief = if (shard.session == nil), do: shard.brief + 1, else: shard.brief
+
+        if (shard.session == nil), do: cast(shard, {:used, plan.place})
+        %Shard{posted(shard, text) | phase: :starting, missed: 0, brief: brief}
+    end
+  end
+
+  fn posted(shard: Shard, text: String) :: Shard do
+    case shard.link do
+      nil -> shard
+      link -> %Shard{shard | link: Link.posted(link, text, Ticks.now())}
+    end
+  end
+
+  fn beat(shard: Shard) :: Shard do
+    case shard.link do
+      nil -> shard
+
+      link ->
+        # While not reading, a missing acknowledgement means nothing.
+        if (not link.answered and not link.paused) do
+          rested(left(shard, "no answer to a heartbeat"))
+        else
+          Bell.set(shard.bell, :beat, link.interval, shard.number)
+          beaten(%Shard{shard | link: %Link{link | paused: shard.full, answered: false}})
+        end
+    end
+  end
+
+  fn beaten(shard: Shard) :: Shard do
+    let now = Ticks.now()
+
+    case shard.link do
+      nil -> shard
+
+      link ->
+        if (Allowance.beats?(link.allowance, now)) do
+          posted(%Shard{shard | link: %Link{link | beaten_at: now}}, Outgoing.heartbeat(shard.seq))
+        else
+          shard
+        end
+    end
+  end
+
+  fn answered(shard: Shard) :: Shard do
+    case shard.link do
+      nil -> shard
+
+      link ->
+        let latency = if (link.answered), do: shard.latency_ms, else: Ticks.now() - link.beaten_at
+
+        %Shard{shard | link: %Link{link | answered: true}, latency_ms: latency}
+    end
+  end
+
+  fn rung(shard: Shard, name: Bell.Name, number: Int) :: Shard do
+    case name do
+      :send -> flushed(shard)
+      :guilds -> if (shard.arrival.over), do: shard, else: late(shard)
+      :hold -> gone_on(shard)
+      _ when number != shard.number -> shard
+      :beat -> beat(shard)
+      :hello when shard.phase == :opening -> rested(left(shard, "Discord said nothing"))
+      :retry when shard.phase == :resting -> connected(shard)
+      :retry when shard.phase == :draining -> connected(%Shard{shard | drained: true})
+      _ -> shard
+    end
+  end
+
+  fn dispatched(shard: Shard, envelope: Envelope) :: Shard do
+    case {envelope.name, envelope.seq} do
+      {nil, _} -> spoiled(shard, "an event without a name", true)
+
+      {_, nil} -> spoiled(shard, "an event without its number", true)
+
+      {name, seq} ->
+        # Already handled before the resume.
+        if (shard.phase == :starting and shard.session != nil and seq <= shard.seq) do
+          shard
+        else
+          named(shard, EventName.of(name), seq, envelope)
+        end
+    end
+  end
+
+  fn named(shard: Shard, name: EventName, seq: Int, envelope: Envelope) :: Shard do
+    let counted = %Shard{shard | seq: seq, spoiled_at: -1}
+
+    case name do
+      :ready -> started(counted, seq, envelope)
+
+      :resumed -> resumed(Handing.delivered(counted, name, seq, envelope))
+
+      _ when shard.phase == :starting ->
+        Handing.delivered(%Shard{counted | missed: shard.missed + 1}, name, seq, envelope)
+
+      _ -> Handing.delivered(counted, name, seq, envelope)
+    end
+  end
+
+  fn started(shard: Shard, seq: Int, envelope: Envelope) :: Shard do
+    case Json.decode(Hello.Started, envelope.data) do
+      {:error, _} -> rested(left(fresh(shard), "a Ready without its session"))
+
+      {:ok, ready} ->
+        let place = shard.plan.place
+        let session = %Session{
+          shard: place.shard,
+          count: place.count,
+          id: ready.session_id,
+          url: ready.resume_gateway_url,
+          seq: seq,
+          guilds: Roster.of(ready.guilds)
+        }
+        let config = shard.plan.config
+        var lanes = shard.lanes
+
+        Lanes.renew(&lanes)
+        Bell.set(shard.bell, :guilds, config.guilds_ms, shard.number)
+        cast(shard, {:session, place, session})
+        told(shard, {:ready, List.length(ready.guilds)})
+        let next = %Shard{
+          shard | session: session,
+          lanes: lanes,
+          guilds: session.guilds,
+          arrival: Arrival.of(ready.guilds, Flags.has?(config.intents, :guilds)),
+          season: Counter.add(shard.plan.sessions, 1) + 1
+        }
+
+        steady(Handing.delivered(next, :ready, seq, envelope))
+    end
+  end
+
+  fn resumed(shard: Shard) :: Shard, do: steady(told(shard, {:resumed, shard.missed}))
+
+  fn steady(shard: Shard) :: Shard do
+    cast(shard, {:state, shard.plan.place, :ready})
+    let next = arrived(flushed(%Shard{shard | phase: :ready, unopened: 0, ready_at: Ticks.now()}), nil)
+
+    # It was complete before.
+    if (shard.arrival.over), do: complete(next), else: next
+  end
+
+  pub fn arrived(shard: Shard, guild: String?) :: Shard do
+    let next = %Shard{shard | arrival: Arrival.came(shard.arrival, guild)}
+
+    if (guild != nil and shard.arrival.over), do: remembered(shard)
+    if (next.phase == :ready and Arrival.whole?(next.arrival)), do: whole(next), else: next
+  end
+
+  fn late(shard: Shard) :: Shard do
+    if (shard.phase == :ready), do: whole(shard), else: %Shard{shard | arrival: %Arrival{over: false}}
+  end
+
+  # The fleet keeps them too, for a restarted shard.
+  fn remembered(shard: Shard) :: :ok do
+    case shard.session do
+      nil -> :ok
+      session -> cast(shard, {:session, shard.plan.place, %Session{session | guilds: shard.guilds}})
+    end
+  end
+
+  fn whole(shard: Shard) :: Shard do
+    let next = %Shard{shard | arrival: %Arrival{}}
+
+    remembered(next)
+    told(next, {:complete, Map.size(next.guilds), Roster.away(next.guilds)})
+    complete(next)
+  end
+
+  fn complete(shard: Shard) :: Shard do
+    cast(shard, {:complete, shard.plan.place, Map.size(shard.guilds), Roster.away(shard.guilds)})
+    shard
+  end
+
+  fn done(shard: Shard, lane: String, bytes: Int, why: String?) :: Shard do
+    if (why != nil), do: told(shard, {:failed, why})
+    let next = Handing.done(shard, lane, bytes, why != nil)
+
+    cond do
+      shard.full -> relieved(next)
+      next.phase == :draining and next.lanes.held == 0 -> connected(next)
+      true -> next
+    end
+  end
+
+  # Resumes reading when a quarter is free, not at each event.
+  fn relieved(shard: Shard) :: Shard do
+    let config = shard.plan.config
+    let few = shard.lanes.held * 4 <= config.waiting * 3 and shard.lanes.bytes * 4 <= config.waiting_bytes * 3
+
+    if (few or shard.lanes.held == 0) do
+      told(shard, :reading)
+      continued(%Shard{shard | full: false})
+    else
+      shard
+    end
+  end
+
+  fn queued(shard: Shard, text: String, presence: Bool, sink answer: Reply(Outbox.Answer)) :: Shard do
+    let config = shard.plan.config
+
+    cond do
+      shard.phase == :stopped or shard.phase == :leaving ->
+        reply answer, {:error, :closed}
+        shard
+
+      List.length(shard.outbox.letters) >= config.sending ->
+        reply answer, {:error, :too_many}
+        shard
+
+      true ->
+        let letter = %Outbox.Letter{text: text, presence: presence, until: Ticks.now() + config.send_ms, answer: answer}
+
+        flushed(%Shard{shard | outbox: %Outbox{letters: shard.outbox.letters ++ [letter]}})
+    end
+  end
+
+  fn flushed(shard: Shard) :: Shard do
+    if (shard.outbox.letters == []) do
+      shard
+    else
+      let now = Ticks.now()
+      let aged = %Shard{shard | outbox: Outbox.aged(shard.outbox, now)}
+      let sent = case shard.link do
+        link when link != nil and shard.phase == :ready ->
+          let {outbox, allowance} = Outbox.emptied(aged.outbox, link.allowance, now, fn text ->
+            Link.write(link, text)
+          end)
+
+          %Shard{aged | outbox: outbox, link: %Link{link | allowance: allowance}}
+
+        _ -> aged
+      end
+
+      rung_again(sent, now)
+      sent
+    end
+  end
+
+  fn rung_again(shard: Shard, now: Int) :: :ok do
+    let allowance = case shard.link do
+      nil -> %Allowance{}
+      link -> link.allowance
+    end
+
+    case Outbox.next_at(shard.outbox, allowance, shard.phase == :ready, now) do
+      nil -> :ok
+      at -> Bell.set(shard.bell, :send, at - now + 1, 0)
+    end
+  end
+
+  fn leaving(shard: Shard, keep: Bool, within: Int, sink asker: Reply(Session?)) :: Shard do
+    case shard.link do
+      nil -> :ok
+      link -> WebSocket.close(link.socket, code: if (keep), do: left_code, else: 1000)
+    end
+    Bell.unset(shard.bell, :beat)
+    Bell.unset(shard.bell, :retry)
+    Bell.set(shard.bell, :leave, if (within > 0), do: within, else: parting_ms, 0)
+    let gone = %Shard{
+      shard | phase: :leaving,
+      keeps: keep,
+      leaver: [asker | shard.leaver],
+      outbox: Outbox.refused(shard.outbox),
+      number: if (shard.link == nil), do: shard.number + 1, else: shard.number
+    }
+
+    gone
+  end
+end

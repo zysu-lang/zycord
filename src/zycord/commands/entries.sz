@@ -1,0 +1,336 @@
+from zycord import { Bot, Turn, Outcome }
+from zycord.gateway.events import { EventName }
+from zycord.components import { Choice, Pattern }
+from std.compile.annotations import { FnInfo, ParamInfo, TypeName, TypeShape }
+from zycord.model import { ApplicationIntegrationType, InteractionContextType, OptionType }
+
+# Turns annotations into routes.
+mod Entries do
+  pub fn option(info: ParamInfo, note: Bot.Asked, kind: OptionType) :: OptionDecl do
+    %OptionDecl{
+      name: Reading.name(note.name, info),
+      about: about(note.about, info.doc),
+      kind: kind,
+      type_text: info.type_text,
+      required: required?(info),
+      names: note.names,
+      abouts: note.abouts,
+      min: note.min,
+      max: note.max,
+      min_float: note.min_float,
+      max_float: note.max_float,
+      kinds: note.kinds,
+      files: note.files,
+      suggest: note.suggest,
+      suggests: note.suggest != nil
+    }
+  end
+
+  pub fn choice(info: ParamInfo, note: Bot.Choose, choices: [Choice]?) :: OptionDecl do
+    %OptionDecl{
+      name: Reading.name(note.name, info),
+      about: about(note.about, info.doc),
+      kind: :string,
+      type_text: info.type_text,
+      required: required?(info),
+      names: note.names,
+      abouts: note.abouts,
+      choices: choices,
+      chosen: true
+    }
+  end
+
+  fn required?(info: ParamInfo) :: Bool, do: not info.optional and info.default == nil
+
+  # A multi-line comment becomes a one-line description.
+  fn about(written: String?, doc: String) :: String do
+    if (written != nil), do: written, else: String.trim(String.replace(doc, "\n", " "))
+  end
+
+  pub fn choices(type t) :: [Choice]? do
+    let found: {TypeName, [Choice.Shape]} = TypeShape.all(t)
+    let {name, shapes} = found
+
+    case name do
+      {:named, full} -> Choice.all(shapes, full)
+      {:optional, {:named, full}} -> Choice.all(shapes, full)
+      _ -> nil
+    end
+  end
+
+  pub fn last(name: TypeName) :: String do
+    case name do
+      {:optional, inner} -> last(inner)
+      {:simple, text} -> text
+      {:named, full} -> List.reduce(String.split(full, "."), "", fn one, _ -> one end)
+      _ -> ""
+    end
+  end
+
+  # From the name of the type: MessageCreate is MESSAGE_CREATE.
+  pub fn event(info: ParamInfo) :: EventName do
+    let found: EventName = case info.holds do
+      {:named, "zycord.gateway.events." <> _} -> EventName.of(wire(last(info.holds)))
+      _ -> {:unknown, ""}
+    end
+
+    case found do
+      {:unknown, _} -> {:unknown, info.type_text}
+      name -> name
+    end
+  end
+
+  pub fn wire(name: String) :: String do
+    let signs = List.map(String.chars(name), fn one ->
+      if (String.lower(one) == one), do: String.upper(one), else: "_" <> one
+    end)
+
+    String.join(List.drop(String.chars(String.join(signs, "")), 1), "")
+  end
+
+  fn owner(info: FnInfo) :: String, do: "#{info.module}.#{info.name}"
+
+  fn options(seen: [Seen]) :: [OptionDecl] do
+    List.flat_map(seen, fn one ->
+      case one do
+        {:option, option} -> [option]
+        _ -> []
+      end
+    end)
+  end
+
+  pub fn places(all: [:server | :bot_dm | :private]) :: [InteractionContextType] do
+    List.map(all, fn one ->
+      case one do
+        :server -> :guild
+        :bot_dm -> :bot_dm
+        :private -> :private_channel
+      end
+    end)
+  end
+
+  pub fn installs(all: [:server | :user]) :: [ApplicationIntegrationType] do
+    List.map(all, fn one -> if (one == :server), do: :guild_install, else: :user_install end)
+  end
+
+  pub fn of_command(info: FnInfo, note: Bot.SlashCommand, seen: [Seen]) :: Sketch do
+    let guard = %Guard{
+      places: places(note.where),
+      needs: note.needs,
+      bot_needs: note.bot_needs,
+      roles: note.roles,
+      owner_only: note.owner_only,
+      cooldown: note.cooldown,
+      most_at_once: note.most_at_once
+    }
+    let written = note.name
+    let declared = %Declared{
+      owner: owner(info),
+      guard: guard,
+      kind: :chat,
+      name: if (written == nil), do: info.name, else: written,
+      about: about(note.about, info.doc),
+      names: note.names,
+      abouts: note.abouts,
+      options: options(seen),
+      permissions: note.permissions,
+      installs: installs(note.installs),
+      nsfw: note.nsfw,
+      category: note.category
+    }
+
+    %Sketch{owner: owner(info), guard: guard, what: {:command, declared}, seen: seen}
+  end
+
+  pub fn command(info: FnInfo, note: Bot.SlashCommand, run: (Turn) -> Outcome, seen: [Seen]) :: Route do
+    runs(of_command(info, note, seen), run, note.around, note.defer)
+  end
+
+  pub fn of_user_command(info: FnInfo, note: Bot.UserCommand, seen: [Seen]) :: Sketch do
+    let guard = %Guard{
+      places: places(note.where),
+      needs: note.needs,
+      bot_needs: note.bot_needs,
+      roles: note.roles,
+      owner_only: note.owner_only,
+      cooldown: note.cooldown,
+      most_at_once: note.most_at_once
+    }
+    let declared = %Declared{
+      owner: owner(info),
+      guard: guard,
+      kind: :user,
+      name: note.name,
+      names: note.names,
+      options: options(seen),
+      permissions: note.permissions,
+      installs: installs(note.installs),
+      nsfw: note.nsfw,
+      category: note.category
+    }
+
+    %Sketch{owner: owner(info), guard: guard, what: {:command, declared}, seen: seen}
+  end
+
+  pub fn user_command(info: FnInfo, note: Bot.UserCommand, run: (Turn) -> Outcome, seen: [Seen]) :: Route do
+    runs(of_user_command(info, note, seen), run, note.around, note.defer)
+  end
+
+  pub fn of_message_command(info: FnInfo, note: Bot.MessageCommand, seen: [Seen]) :: Sketch do
+    let guard = %Guard{
+      places: places(note.where),
+      needs: note.needs,
+      bot_needs: note.bot_needs,
+      roles: note.roles,
+      owner_only: note.owner_only,
+      cooldown: note.cooldown,
+      most_at_once: note.most_at_once
+    }
+    let declared = %Declared{
+      owner: owner(info),
+      guard: guard,
+      kind: :message,
+      name: note.name,
+      names: note.names,
+      options: options(seen),
+      permissions: note.permissions,
+      installs: installs(note.installs),
+      nsfw: note.nsfw,
+      category: note.category
+    }
+
+    %Sketch{owner: owner(info), guard: guard, what: {:command, declared}, seen: seen}
+  end
+
+  pub fn message_command(info: FnInfo, note: Bot.MessageCommand, run: (Turn) -> Outcome, seen: [Seen]) :: Route do
+    runs(of_message_command(info, note, seen), run, note.around, note.defer)
+  end
+
+  pub fn of_button(info: FnInfo, note: Bot.Button, seen: [Seen]) :: Sketch do
+    let guard = %Guard{
+      needs: note.needs,
+      bot_needs: note.bot_needs,
+      roles: note.roles,
+      owner_only: note.owner_only,
+      cooldown: note.cooldown,
+      most_at_once: note.most_at_once
+    }
+
+    %Sketch{owner: owner(info), guard: guard, what: {:part, :button, Pattern.read(note.id), note.sealed}, seen: seen}
+  end
+
+  pub fn button(info: FnInfo, note: Bot.Button, run: (Turn) -> Outcome, seen: [Seen]) :: Route do
+    runs(of_button(info, note, seen), run, note.around, note.defer)
+  end
+
+  pub fn of_select(info: FnInfo, note: Bot.Select, seen: [Seen]) :: Sketch do
+    let guard = %Guard{
+      needs: note.needs,
+      bot_needs: note.bot_needs,
+      roles: note.roles,
+      owner_only: note.owner_only,
+      cooldown: note.cooldown,
+      most_at_once: note.most_at_once
+    }
+
+    %Sketch{owner: owner(info), guard: guard, what: {:part, :menu, Pattern.read(note.id), note.sealed}, seen: seen}
+  end
+
+  pub fn select(info: FnInfo, note: Bot.Select, run: (Turn) -> Outcome, seen: [Seen]) :: Route do
+    runs(of_select(info, note, seen), run, note.around, note.defer)
+  end
+
+  pub fn of_modal(info: FnInfo, note: Bot.SentForm, seen: [Seen]) :: Sketch do
+    let guard = %Guard{
+      needs: note.needs,
+      bot_needs: note.bot_needs,
+      roles: note.roles,
+      owner_only: note.owner_only,
+      cooldown: note.cooldown,
+      most_at_once: note.most_at_once
+    }
+
+    %Sketch{owner: owner(info), guard: guard, what: {:part, :form, Pattern.read(note.id), note.sealed}, seen: seen}
+  end
+
+  pub fn modal(info: FnInfo, note: Bot.SentForm, run: (Turn) -> Outcome, seen: [Seen]) :: Route do
+    runs(of_modal(info, note, seen), run, note.around, note.defer)
+  end
+
+  pub fn of_on(info: FnInfo, seen: [Seen]) :: Sketch do
+    let names = List.flat_map(seen, fn one ->
+      case one do
+        {:event, name} -> [name]
+        _ -> []
+      end
+    end)
+    let name = case names do
+      [one] -> one
+      _ -> nil
+    end
+
+    %Sketch{owner: owner(info), guard: %Guard{}, what: {:event, name}, seen: seen}
+  end
+
+  pub fn on(info: FnInfo, note: Bot.On, run: (Turn) -> Outcome, seen: [Seen]) :: Route do
+    runs(of_on(info, seen), run, note.around, :no)
+  end
+
+  pub fn of_every(info: FnInfo, note: Bot.Every, seen: [Seen]) :: Sketch do
+    %Sketch{owner: owner(info), guard: %Guard{}, what: {:every, note.ms}, seen: seen}
+  end
+
+  pub fn every(info: FnInfo, note: Bot.Every, run: (Turn) -> Outcome, seen: [Seen]) :: Route do
+    runs(of_every(info, note, seen), run, [], :no)
+  end
+
+  pub fn of_at(info: FnInfo, note: Bot.At, seen: [Seen]) :: Sketch do
+    %Sketch{owner: owner(info), guard: %Guard{}, what: {:at, note.when_to, note.zone}, seen: seen}
+  end
+
+  pub fn at(info: FnInfo, note: Bot.At, run: (Turn) -> Outcome, seen: [Seen]) :: Route do
+    runs(of_at(info, note, seen), run, [], :no)
+  end
+
+  pub fn of_suggests(info: FnInfo, seen: [Seen]) :: Sketch do
+    %Sketch{owner: owner(info), guard: %Guard{}, what: {:suggests, info.module, info.name}, seen: seen}
+  end
+
+  pub fn suggests(info: FnInfo, _note: Bot.Suggests, run: (Turn) -> Outcome, seen: [Seen]) :: Route do
+    runs(of_suggests(info, seen), run, [], :no)
+  end
+
+  fn runs(sketch: Sketch, run: (Turn) -> Outcome, around: [Route.Around], defer: Route.Defer) :: Route do
+    %Route{
+      owner: sketch.owner,
+      guard: sketch.guard,
+      what: sketch.what,
+      seen: sketch.seen,
+      run: run,
+      around: around,
+      defer: defer
+    }
+  end
+
+  pub fn grouped(note: Bot.Group, routes: [Route]) :: [Route], do: inside(group(note), note.category, routes)
+
+  pub fn group(note: Bot.Group) :: Declared.Group do
+    %Declared.Group{name: note.name, about: note.about, names: note.names, abouts: note.abouts}
+  end
+
+  pub fn inside(group: Declared.Group, category: String?, routes: [Route]) :: [Route] do
+    List.map(routes, fn route -> %Route{route | what: in_group(group, category, route.what)} end)
+  end
+
+  # Groups contain only commands. The innermost category wins.
+  pub fn in_group(group: Declared.Group, category: String?, what: Route.What) :: Route.What do
+    case what do
+      {:command, declared} ->
+        let own = if (declared.category == nil), do: category, else: declared.category
+
+        {:command, %Declared{declared | path: [group] ++ declared.path, category: own}}
+
+      other -> other
+    end
+  end
+end

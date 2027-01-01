@@ -1,0 +1,6 @@
+# A file as an answer, as the image of a widget.
+mod Download do
+  pub struct
+    media: String?,
+    bytes: Binary
+end

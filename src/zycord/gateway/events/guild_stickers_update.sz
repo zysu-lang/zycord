@@ -1,0 +1,13 @@
+from std.codec import { Decode }
+from zycord.model import { Guild, GuildSticker, Id }
+
+mod GuildStickersUpdate do
+  pub struct
+    guild_id: Id(Guild),
+    stickers: [GuildSticker]
+  derive Decode
+end
+
+impl GatewayEvent, for: GuildStickersUpdate do
+  pub fn name(type self), do: :guild_stickers_update
+end

@@ -1,0 +1,85 @@
+from std.os import { Processes }
+from std.os.Processes import { ExitReason }
+
+# Counts concurrent uses for `most_at_once:`. A use ends with its process.
+mod Busy do
+  pub type Message =
+    | {:enter, String, Int, AnyPid, Reply(Bool)}
+    | {:leave, AnyPid, Reply(Bool)}
+    | {:DOWN, AnyPid, ExitReason}
+    | :close
+
+  type Inside = %{String => String}
+
+  type Counts = %{String => Int}
+
+  pub fn start() :: Pid(Message) do
+    let busy: Pid(Message) = spawn fn -> keeping(Map.new(), Map.new()) end
+
+    Processes.tie(busy, self())
+    busy
+  end
+
+  pub fn close(busy: Pid(Message)) :: :ok do
+    send busy, :close
+    :ok
+  end
+
+  # Takes a place for the calling process until it ends.
+  pub fn enter(busy: Pid(Message), key: String, most: Int) :: Bool do
+    let me: AnyPid = self()
+
+    case try_call(busy, fn asker -> {:enter, key, most, me, asker} end, timeout: -1) do
+      {:ok, there_is} -> there_is
+      {:error, _} -> true
+    end
+  end
+
+  pub fn leave(busy: Pid(Message)) :: :ok do
+    let me: AnyPid = self()
+
+    case try_call(busy, fn asker -> {:leave, me, asker} end, timeout: -1) do
+      _ -> :ok
+    end
+  end
+
+  fn keeping(sink inside: Inside, sink counts: Counts) :: :ok receives Message do
+    receive do
+      :close ->
+        :ok
+
+      {:enter, key, most, who, asker} ->
+        let now = Map.get(counts, key)
+        let count = if (now == nil), do: 0, else: now
+
+        if (count >= most) do
+          reply asker, false
+          keeping(inside, counts)
+        else
+          Processes.monitor(who)
+          reply asker, true
+          keeping(Map.put(inside, "#{Processes.pid_key(who)}", key), Map.put(counts, key, count + 1))
+        end
+
+      {:leave, who, asker} ->
+        reply asker, true
+        freed("#{Processes.pid_key(who)}", inside, counts)
+
+      {:DOWN, who, _} ->
+        freed("#{Processes.pid_key(who)}", inside, counts)
+    end
+  end
+
+  fn freed(pid: String, sink inside: Inside, sink counts: Counts) :: :ok receives Message do
+    case Map.get(inside, pid) do
+      nil ->
+        keeping(inside, counts)
+
+      key ->
+        let now = Map.get(counts, key)
+        let left = if (now == nil), do: 0, else: now - 1
+
+        keeping(Map.delete(inside, pid), if (left < 1), do: Map.delete(counts, key), else: Map.put(counts, key, left))
+    end
+  end
+end

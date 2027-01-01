@@ -1,0 +1,9 @@
+from std.codec import { Encode, Encoder }
+
+mod Status do
+  pub type Status = :online | :dnd | :idle | :invisible | :offline
+end
+
+impl Encode, for: Status do
+  pub fn encode(status, inout e), do: Encoder.string(&e, "#{status}")
+end

@@ -1,0 +1,52 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod MetadataItemType do
+  pub type MetadataItemType =
+    | :integer_less_than_equal | :integer_greater_than_equal | :integer_equal | :integer_not_equal
+    # An ISO 8601 date, against a number of days before today.
+    | :datetime_less_than_equal
+    # An ISO 8601 date, against a number of days before today.
+    | :datetime_greater_than_equal | :boolean_equal | :boolean_not_equal | {:unknown, Int}
+
+  pub fn code(value: MetadataItemType) :: Int do
+    case value do
+      :integer_less_than_equal -> 1
+      :integer_greater_than_equal -> 2
+      :integer_equal -> 3
+      :integer_not_equal -> 4
+      :datetime_less_than_equal -> 5
+      :datetime_greater_than_equal -> 6
+      :boolean_equal -> 7
+      :boolean_not_equal -> 8
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: MetadataItemType do
+    case code do
+      1 -> :integer_less_than_equal
+      2 -> :integer_greater_than_equal
+      3 -> :integer_equal
+      4 -> :integer_not_equal
+      5 -> :datetime_less_than_equal
+      6 -> :datetime_greater_than_equal
+      7 -> :boolean_equal
+      8 -> :boolean_not_equal
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: MetadataItemType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, MetadataItemType.code(value))
+end
+
+impl Decode, for: MetadataItemType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, MetadataItemType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

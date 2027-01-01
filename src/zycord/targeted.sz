@@ -1,0 +1,48 @@
+from zycord.components import { Resolved }
+from zycord.model import { BasicMember, Message, User }
+
+# The types for @Bot.target.
+protocol Targeted do
+  fn place(type self) :: :user | :message
+
+  fn read(type self, id: String, resolved: Resolved) :: Result(self, String)
+end
+
+impl Targeted, for: User do
+  fn place(type self), do: :user
+
+  fn read(type self, id, resolved) do
+    case Resolved.read(resolved, "users", id, User) do
+      nil -> {:error, "This person is no longer here."}
+      user -> {:ok, user}
+    end
+  end
+end
+
+impl Targeted, for: Member do
+  fn place(type self), do: :user
+
+  fn read(type self, id, resolved) do
+    let user = Resolved.read(resolved, "users", id, User)
+    let here = Resolved.read(resolved, "members", id, BasicMember)
+
+    let guild = resolved.guild
+
+    if (user != nil and here != nil and guild != nil) do
+      {:ok, %Member{guild: guild, user: user, here: here}}
+    else
+      {:error, "This person is not in this server."}
+    end
+  end
+end
+
+impl Targeted, for: Message do
+  fn place(type self), do: :message
+
+  fn read(type self, id, resolved) do
+    case Resolved.read(resolved, "messages", id, Message) do
+      nil -> {:error, "This message is no longer here."}
+      message -> {:ok, message}
+    end
+  end
+end

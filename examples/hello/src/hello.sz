@@ -1,0 +1,12 @@
+from zycord import { Bot, Member }
+
+mod Hello do
+  # Says hello.
+  @Bot.command
+  pub fn hello(
+    # To whom.
+    @Bot.option who: Member?
+  ) :: String do
+    if (who == nil), do: "Hello!", else: "Hello, #{Member.name(who)}!"
+  end
+end

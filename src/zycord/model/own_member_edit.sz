@@ -1,0 +1,15 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+
+mod OwnMemberEdit do
+  pub struct @json(omit_nil: true)
+    nick: Change(String)? = nil,
+    @json(omit_nil: true)
+    avatar: Change(DataUri)? = nil,
+    @json(omit_nil: true)
+    bio: Change(String)? = nil,
+    @json(omit_nil: true)
+    banner: Change(DataUri)? = nil
+  derive Encode
+end

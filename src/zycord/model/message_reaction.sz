@@ -1,0 +1,51 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod MessageReaction do
+  pub struct
+    emoji: MessageReactionEmoji,
+    count: Int,
+    count_details: MessageReactionCountDetails,
+    burst_colors: [String],
+    me_burst: Bool,
+    me: Bool
+end
+
+impl Decode, for: MessageReaction do
+  pub fn decode(inout d) do
+    var one = %MessageReaction{
+      emoji: %MessageReactionEmoji{id: nil, name: nil},
+      count: 0,
+      count_details: %MessageReactionCountDetails{burst: 0, normal: 0},
+      burst_colors: [],
+      me_burst: false,
+      me: false
+    }
+    var walk = Walk.start(
+      &d,
+      "MessageReaction",
+      ["emoji", "count", "count_details", "burst_colors", "me_burst", "me"],
+      63
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: MessageReaction, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.emoji = Walk.value(&walk, &d, one.emoji)
+        1 -> one.count = Walk.int(&walk, &d)
+        2 -> one.count_details = Walk.value(&walk, &d, one.count_details)
+        3 -> one.burst_colors = Walk.value(&walk, &d, one.burst_colors)
+        4 -> one.me_burst = Walk.bool(&walk, &d)
+        _ -> one.me = Walk.bool(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

@@ -1,0 +1,4 @@
+# An answer without content.
+mod Done do
+  pub type Done = :done
+end

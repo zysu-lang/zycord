@@ -1,0 +1,29 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod DeleteIdentityRequest do
+  pub struct @json(omit_nil: true)
+    provider_id: String? = nil
+  derive Encode
+end
+
+impl Decode, for: DeleteIdentityRequest do
+  pub fn decode(inout d) do
+    var one = %DeleteIdentityRequest{}
+    var walk = Walk.start(&d, "DeleteIdentityRequest", ["provider_id"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: DeleteIdentityRequest, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.provider_id = Walk.maybe_text(&walk, &d)
+    end
+    :ok
+  end
+end

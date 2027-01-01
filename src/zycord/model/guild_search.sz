@@ -1,0 +1,44 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod GuildSearch do
+  pub struct
+    messages: [[SearchMessage]],
+    doing_deep_historical_index: Bool,
+    total_results: Int,
+    threads: [Thread]? = nil,
+    members: [ThreadMember]? = nil,
+    documents_indexed: Int? = nil
+end
+
+impl Decode, for: GuildSearch do
+  pub fn decode(inout d) do
+    var one = %GuildSearch{messages: [], doing_deep_historical_index: false, total_results: 0}
+    var walk = Walk.start(
+      &d,
+      "GuildSearch",
+      ["messages", "doing_deep_historical_index", "total_results", "threads", "members", "documents_indexed"],
+      7
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: GuildSearch, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.messages = Walk.value(&walk, &d, one.messages)
+        1 -> one.doing_deep_historical_index = Walk.bool(&walk, &d)
+        2 -> one.total_results = Walk.int(&walk, &d)
+        3 -> one.threads = Walk.maybe(&walk, &d)
+        4 -> one.members = Walk.maybe(&walk, &d)
+        _ -> one.documents_indexed = Walk.maybe_int(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

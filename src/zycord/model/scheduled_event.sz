@@ -1,0 +1,25 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode }
+
+mod ScheduledEvent do
+  pub type ScheduledEvent =
+    | {:external_scheduled_event, ExternalScheduledEvent}
+    | {:stage_scheduled_event, StageScheduledEvent}
+    | {:voice_scheduled_event, VoiceScheduledEvent}
+    | {:other, Json.Value}
+end
+
+impl Decode, for: ScheduledEvent do
+  pub fn decode(inout d) do
+    var ahead = d
+
+    case Tagged.number(&ahead, "entity_type") do
+      {:error, e} -> {:error, e}
+      {:ok, 3} -> Tagged.wrapped(&d, fn one: ExternalScheduledEvent -> {:external_scheduled_event, one} end)
+      {:ok, 1} -> Tagged.wrapped(&d, fn one: StageScheduledEvent -> {:stage_scheduled_event, one} end)
+      {:ok, 2} -> Tagged.wrapped(&d, fn one: VoiceScheduledEvent -> {:voice_scheduled_event, one} end)
+      {:ok, _} -> Tagged.wrapped(&d, fn one: Json.Value -> {:other, one} end)
+    end
+  end
+end

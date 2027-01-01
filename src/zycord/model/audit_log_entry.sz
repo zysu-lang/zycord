@@ -1,0 +1,46 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod AuditLogEntry do
+  pub struct
+    id: Id(AuditLogEntry),
+    action_type: AuditLogAction,
+    user_id: Id(User)?,
+    target_id: Id(Entity)?,
+    changes: [AuditLogObjectChange]? = nil,
+    options: %{String => String}? = nil,
+    reason: String? = nil
+end
+
+impl Decode, for: AuditLogEntry do
+  pub fn decode(inout d) do
+    var one = %AuditLogEntry{id: Id.of(0), action_type: {:unknown, 0}, user_id: nil, target_id: nil}
+    var walk = Walk.start(
+      &d,
+      "AuditLogEntry",
+      ["id", "action_type", "user_id", "target_id", "changes", "options", "reason"],
+      3
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: AuditLogEntry, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.action_type = AuditLogAction.of(Walk.int(&walk, &d))
+        2 -> one.user_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        3 -> one.target_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        4 -> one.changes = Walk.maybe(&walk, &d)
+        5 -> one.options = Walk.maybe(&walk, &d)
+        _ -> one.reason = Walk.maybe_text(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

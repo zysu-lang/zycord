@@ -1,0 +1,19 @@
+from std.codec import { Decode }
+from zycord.model import { OwnUser }
+
+mod Ready do
+  pub struct
+    v: Int,
+    user: OwnUser,
+    # Each one comes later in a `GuildCreate`.
+    guilds: [UnavailableGuild],
+    hidden session_id: String,
+    resume_gateway_url: String,
+    shard: [Int]? = nil,
+    application: AppBrief
+  derive Decode
+end
+
+impl GatewayEvent, for: Ready do
+  pub fn name(type self), do: :ready
+end

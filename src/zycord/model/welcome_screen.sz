@@ -1,0 +1,31 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod WelcomeScreen do
+  pub struct
+    description: String?,
+    welcome_channels: [WelcomeChannel]
+end
+
+impl Decode, for: WelcomeScreen do
+  pub fn decode(inout d) do
+    var one = %WelcomeScreen{description: nil, welcome_channels: []}
+    var walk = Walk.start(&d, "WelcomeScreen", ["description", "welcome_channels"], 2)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: WelcomeScreen, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.description = Walk.maybe_text(&walk, &d)
+        _ -> one.welcome_channels = Walk.value(&walk, &d, one.welcome_channels)
+      end
+    end
+    :ok
+  end
+end

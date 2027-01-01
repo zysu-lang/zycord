@@ -1,0 +1,37 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod OverwriteEdit do
+  pub struct @json(name: "type", omit_nil: true)
+    kind: OverwriteType? = nil,
+    @json(omit_nil: true)
+    allow: Flags(Permission)? = nil,
+    @json(omit_nil: true)
+    deny: Flags(Permission)? = nil
+  derive Encode
+end
+
+impl Decode, for: OverwriteEdit do
+  pub fn decode(inout d) do
+    var one = %OverwriteEdit{}
+    var walk = Walk.start(&d, "OverwriteEdit", ["type", "allow", "deny"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: OverwriteEdit, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = Walk.maybe(&walk, &d)
+        1 -> one.allow = Walk.maybe(&walk, &d)
+        _ -> one.deny = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

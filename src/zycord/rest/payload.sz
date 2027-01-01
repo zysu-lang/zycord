@@ -1,0 +1,128 @@
+from std.os import { Random }
+from std.codec import { Encode }
+from std.text import { Base64, Json }
+
+# A request body: JSON, or a form with files (RFC 7578) and the JSON in `payload_json`.
+mod Payload do
+  pub type Payload = :none | {:ready, String, Binary}
+    # Cannot be JSON, as an infinite number.
+    | {:wrong, String}
+
+  type Part = {String, String?, String?, Binary}
+
+  pub fn empty() :: Payload, do: {:ready, "application/json", Binary.from_string("{}")}
+
+  pub fn json(value: t) :: Payload when t: Encode do
+    case Json.encode_binary(value) do
+      {:ok, bytes} -> {:ready, "application/json", bytes}
+      {:error, why} -> {:wrong, why}
+    end
+  end
+
+  # Files are files[0], files[1] and so on, matching the attachment ids.
+  pub fn with_files(value: t, files: [Upload]) :: Payload when t: Encode do
+    if (files == []) do
+      json(value)
+    else
+      joined(value, List.map_with_index(files, fn file, at -> of_file("files[#{at}]", file) end))
+    end
+  end
+
+  pub fn with_one(value: t, name: String, file: Upload?) :: Payload when t: Encode do
+    case file do
+      nil -> json(value)
+      found -> joined(value, [of_file(name, found)])
+    end
+  end
+
+  pub fn file(name: String, file: Upload) :: Payload, do: form([of_file(name, file)])
+
+  # For routes that do not read `payload_json`: one form field per value.
+  pub fn fields(value: t, name: String, file: Upload) :: Payload when t: Encode do
+    case Json.encode_binary(value) do
+      {:error, why} -> {:wrong, why}
+
+      {:ok, bytes} ->
+        case Json.decode(%{String => Json.Value}, bytes) do
+          {:ok, all} -> form(List.map(Map.pairs(all), fn pair -> of_field(pair) end) ++ [of_file(name, file)])
+          {:error, _} -> {:wrong, "the body of this route is a record"}
+        end
+    end
+  end
+
+  fn joined(value: t, files: [Part]) :: Payload when t: Encode do
+    case Json.encode_binary(value) do
+      {:ok, bytes} -> form([{"payload_json", nil, "application/json", bytes} | files])
+      {:error, why} -> {:wrong, why}
+    end
+  end
+
+  fn of_file(name: String, file: Upload) :: Part, do: {name, file.name, media_of(file.media), file.bytes}
+
+  fn media_of(media: String?) :: String do
+    case media do
+      nil -> "application/octet-stream"
+      said -> without_breaks(said)
+    end
+  end
+
+  fn of_field(pair: {String, Json.Value}) :: Part do
+    let {name, value} = pair
+    let text = case value do
+      {:text, said} -> said
+      other -> shown(other)
+    end
+
+    {name, nil, nil, Binary.from_string(text)}
+  end
+
+  fn shown(value: Json.Value) :: String do
+    case Json.encode(value) do
+      {:ok, text} -> text
+      {:error, _} -> ""
+    end
+  end
+
+  # A random boundary, so that no file can contain it on purpose.
+  fn form(parts: [Part]) :: Payload do
+    case Random.bytes(18) do
+      nil ->
+        {:wrong, "the system gave no random bytes for the boundary of the form"}
+
+      chance ->
+        let boundary = "zycord-" <> Base64.encode_url(chance)
+        let written = List.flat_map(parts, fn part -> written_part(boundary, part) end)
+        let last = Binary.from_string("--#{boundary}--\r\n")
+
+        {:ready, "multipart/form-data; boundary=#{boundary}", whole(written ++ [last])}
+    end
+  end
+
+  fn written_part(boundary: String, part: Part) :: [Binary] do
+    let {name, file, media, bytes} = part
+    let of_name = if (file == nil), do: "", else: "; filename=\"#{quoted(file)}\""
+    let of_type = if (media == nil), do: "", else: "Content-Type: #{media}\r\n"
+    let head = "--#{boundary}\r\nContent-Disposition: form-data; name=\"#{quoted(name)}\"#{of_name}\r\n#{of_type}\r\n"
+
+    [Binary.from_string(head), bytes, Binary.from_string("\r\n")]
+  end
+
+  fn whole(parts: [Binary]) :: Binary do
+    let size = List.reduce(parts, 0, fn part, sum -> Binary.size(part) + sum end)
+    var all = Binary.new(size)
+    var at = 0
+
+    for (part in parts) do
+      all = Binary.put_from(all, at, source: part)
+      at = at + Binary.size(part)
+    end
+    all
+  end
+
+  # Escapes names as browsers do (RFC 7578, 4.2), so that they cannot end the header.
+  fn quoted(name: String) :: String do
+    String.replace(String.replace(String.replace(name, "\"", "%22"), "\r", "%0D"), "\n", "%0A")
+  end
+
+  fn without_breaks(text: String) :: String, do: String.replace(String.replace(text, "\r", ""), "\n", "")
+end

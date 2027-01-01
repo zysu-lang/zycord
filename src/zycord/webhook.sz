@@ -1,0 +1,100 @@
+from std.io import { Log }
+from std.os import { Clock }
+from std.text import { Json }
+from std.codec import { Decode }
+from zycord.processes import { Once }
+from std.crypto import { VerifyingKey }
+
+# Interactions over HTTP, without a gateway. Call it from any HTTP server:
+#
+#   Webhook.take(running, signature, timestamp, body)
+#
+# `signature` and `timestamp` are the headers X-Signature-Ed25519 and X-Signature-Timestamp, and `body` the raw body.
+# Send the response as it is. Discord only gets a 202; the answers go through the API, as with the gateway.
+mod Webhook do
+  pub struct Response do
+    status: Int
+    content_type: String? = nil
+    body: String = ""
+  end
+
+  struct Kind do
+    @json(name: "type")
+    number: Int
+    id: String = ""
+    derive Decode
+  end
+
+  fn most() :: Int, do: 4194304
+
+  pub fn take(running: Running, signature: String, timestamp: String, body: Binary) :: Response do
+    let key = running.public_key
+
+    cond do
+      key == nil -> refused(500, "public_key: is missing in the BotConfig")
+      Binary.size(body) > most() -> refused(413, "too large")
+      not signed?(key, signature, timestamp, body) -> refused(401, "invalid request signature")
+      true -> in_time(running, timestamp, body)
+    end
+  end
+
+  # Checked after the signature, so strangers cannot fill the log.
+  fn in_time(running: Running, timestamp: String, body: Binary) :: Response do
+    let at = String.to_int(timestamp)
+
+    if (at == nil or at < 0 or at > 99999999999) do
+      refused(401, "invalid request signature")
+    else
+      let late = Clock.now_ms() - at * 1000
+      let apart = Int.max(late, -late)
+
+      if (apart <= running.signature_ms) do
+        heard(running, body)
+      else
+        let side = if (late > 0), do: "ahead of", else: "behind"
+
+        Log.warning(
+          "a request over HTTP was refused: the clock of this machine is #{apart / 1000} s #{side} the time " <>
+            "that Discord signed, and signature_ms: allows #{running.signature_ms / 1000} s. " <>
+            "Either the clock is wrong, or " <> "somebody sent an old request again"
+        )
+        refused(401, "invalid request signature")
+      end
+    end
+  end
+
+  # Discord sends invalid signatures on purpose, and disables the endpoint if one is accepted.
+  pub fn signed?(key: VerifyingKey, signature: String, timestamp: String, body: Binary) :: Bool do
+    case Octets.read(signature) do
+      nil -> false
+      octets when Binary.size(octets) != 64 -> false
+      octets -> VerifyingKey.valid?(key, Binary.concat(Binary.from_string(timestamp), body), octets)
+    end
+  end
+
+  fn heard(running: Running, body: Binary) :: Response do
+    case Json.decode(Kind, body) do
+      {:error, _} -> refused(400, "this is not an interaction")
+
+      {:ok, kind} when kind.number == 1 ->
+        %Response{status: 200, content_type: "application/json", body: "{\"type\":1}"}
+
+      {:ok, kind} when kind.id == "" -> refused(400, "this is not an interaction")
+
+      {:ok, kind} when not Once.first?(running.once, kind.id) ->
+        Log.warning("a request over HTTP was refused: the interaction #{kind.id} came before, and does not run twice")
+        refused(401, "invalid request signature")
+
+      {:ok, _} ->
+        case Binary.to_string(body) do
+          nil -> refused(400, "this is not an interaction")
+
+          text ->
+            Bot.hear(running, Arrival.interaction(text))
+            %Response{status: 202}
+        end
+    end
+  end
+
+  fn refused(status: Int, why: String) :: Response, do: %Response{status: status, content_type: "text/plain", body: why}
+end

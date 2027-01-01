@@ -1,0 +1,276 @@
+from std.codec import { Decode, DecodeError, Decoder }
+
+# Shared decoding of records, instead of `derive Decode`, which would compile all of this again for each record and
+# decoder.
+#
+# The first error stays in `fault` and stops the reading. Values returned after that are placeholders, as the record is
+# discarded.
+mod Walk do
+  pub struct Walk(dec) do
+    # Keys in field order.
+    keys: [String]
+    # Bit sets of required fields, and of those found.
+    needed: Int
+    seen: Int = 0
+    # The current field, and the keys after it.
+    field: Int = -1
+    after_it: [String] = []
+    fault: DecodeError? = nil
+    # The decoder to continue with, when the record shares its object with the tag of a union.
+    past: [dec] = []
+  end
+
+  pub fn start(inout d: dec, name: String, keys: [String], needed: Int) :: Walk(dec) when dec: Decoder do
+    var before = d
+
+    case Decoder.begin_map(&d) do
+      {:ok, _} ->
+        %Walk{keys: keys, after_it: keys, needed: needed}
+
+      {:error, e} ->
+        # Inside a union, only derived code can take the decoder out.
+        let beside: Result(Beside, DecodeError) = Decode.decode(&before)
+
+        case beside do
+          {:ok, _} -> %Walk{keys: keys, after_it: keys, needed: needed, past: [before]}
+          {:error, _} -> %Walk{keys: keys, after_it: keys, needed: needed, fault: named(e, name)}
+        end
+    end
+  end
+
+  fn named(e: DecodeError, name: String) :: DecodeError do
+    case e.reason do
+      {:expected, "an object", found} -> %DecodeError{e | reason: {:expected, "an object for " <> name, found}}
+      _ -> e
+    end
+  end
+
+  # Finds the next known field, skipping unknown keys. Starts after the last one found, because Discord keeps almost the
+  # same order.
+  pub fn next?(inout walk: Walk(dec), inout d: dec) :: Bool when dec: Decoder do
+    var going = walk.fault == nil
+    var found = false
+
+    while (going) do
+      case Decoder.next_field(&d) do
+        {:ok, true} ->
+          let size = Decoder.key_length(d)
+          let last = walk.field + 1
+          let {near, after_near} = sought(walk.after_it, d, size, last, 64)
+          let {at, after_it} = if (near >= 0), do: {near, after_near}, else: sought(walk.keys, d, size, 0, last)
+
+          if (at >= 0) do
+            let seen = walk.seen
+            let now = seen ||| 1 <<< at
+
+            walk.field = at
+            walk.after_it = after_it
+            walk.seen = now
+            going = false
+            found = now != seen
+            if (not found) do
+              repeated(&walk, d)
+            end
+            :ok
+          else
+            going = skipped?(&walk, &d)
+            :ok
+          end
+
+        {:ok, false} ->
+          ended(&walk, &d)
+          going = false
+          :ok
+
+        {:error, e} ->
+          walk.fault = e
+          going = false
+          :ok
+      end
+    end
+    found
+  end
+
+  fn skipped?(inout walk: Walk(dec), inout d: dec) :: Bool when dec: Decoder do
+    case Decoder.skip_value(&d) do
+      {:ok, _} ->
+        true
+
+      {:error, e} ->
+        walk.fault = e
+        false
+    end
+  end
+
+  fn sought(keys: [String], d: dec, size: Int, at: Int, stop: Int) :: {Int, [String]} when dec: Decoder do
+    case keys do
+      [key | rest] when at < stop ->
+        if (String.byte_size(key) == size and Decoder.key_equals?(d, key)) do
+          {at, rest}
+        else
+          sought(rest, d, size, at + 1, stop)
+        end
+
+      _ ->
+        {-1, []}
+    end
+  end
+
+  fn repeated(inout walk: Walk(dec), d: dec) :: :ok when dec: Decoder do
+    walk.fault = Decoder.error_for(d, {:repeated, key(walk)})
+    :ok
+  end
+
+  fn key(walk: Walk(dec)) :: String do
+    case List.at(walk.keys, walk.field) do
+      nil -> ""
+      key -> key
+    end
+  end
+
+  fn ended(inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    case walk.past do
+      [past | _] ->
+        d = past
+        :ok
+
+      [] -> :ok
+    end
+    case Decoder.end_record(&d) do
+      {:error, e} ->
+        walk.fault = e
+
+      {:ok, _} ->
+        let left = walk.needed &&& ~~~walk.seen
+
+        if (left != 0) do
+          walk.field = first(left, 0)
+          walk.fault = Decoder.error_for(d, {:missing, key(walk)})
+        end
+    end
+    :ok
+  end
+
+  fn first(fields: Int, at: Int) :: Int do
+    if ((fields >>> at &&& 1) == 1), do: at, else: first(fields, at + 1)
+  end
+
+  fn wrong(inout walk: Walk(dec), sink e: DecodeError) :: :ok do
+    walk.fault = DecodeError.under(e, {:field, key(walk)})
+    :ok
+  end
+
+  pub fn text(inout walk: Walk(dec), inout d: dec) :: String when dec: Decoder do
+    case Decoder.string(&d) do
+      {:ok, text} ->
+        text
+
+      {:error, e} ->
+        wrong(&walk, e)
+        ""
+    end
+  end
+
+  pub fn maybe_text(inout walk: Walk(dec), inout d: dec) :: String? when dec: Decoder do
+    if (Decoder.null?(&d)), do: nil, else: text(&walk, &d)
+  end
+
+  pub fn int(inout walk: Walk(dec), inout d: dec) :: Int when dec: Decoder do
+    case Decoder.int(&d) do
+      {:ok, number} ->
+        number
+
+      {:error, e} ->
+        wrong(&walk, e)
+        0
+    end
+  end
+
+  pub fn maybe_int(inout walk: Walk(dec), inout d: dec) :: Int? when dec: Decoder do
+    if (Decoder.null?(&d)), do: nil, else: int(&walk, &d)
+  end
+
+  pub fn bool(inout walk: Walk(dec), inout d: dec) :: Bool when dec: Decoder do
+    case Decoder.bool(&d) do
+      {:ok, yes} ->
+        yes
+
+      {:error, e} ->
+        wrong(&walk, e)
+        false
+    end
+  end
+
+  pub fn maybe_bool(inout walk: Walk(dec), inout d: dec) :: Bool? when dec: Decoder do
+    if (Decoder.null?(&d)), do: nil, else: bool(&walk, &d)
+  end
+
+  pub fn id(inout walk: Walk(dec), inout d: dec) :: UInt64 when dec: Decoder do
+    let got: Result(Id(Entity), DecodeError) = Decode.decode(&d)
+
+    case got do
+      {:ok, id} ->
+        id.number
+
+      {:error, e} ->
+        wrong(&walk, e)
+        UInt64.wrap(0)
+    end
+  end
+
+  pub fn maybe_id(inout walk: Walk(dec), inout d: dec) :: UInt64? when dec: Decoder do
+    if (Decoder.null?(&d)), do: nil, else: id(&walk, &d)
+  end
+
+  pub fn id_of(number: UInt64?) :: Id(t)? do
+    case number do
+      nil -> nil
+      some -> %Id{number: some}
+    end
+  end
+
+  pub fn flags(inout walk: Walk(dec), inout d: dec) :: Flags(Entity) when dec: Decoder do
+    let got: Result(Flags(Entity), DecodeError) = Decode.decode(&d)
+
+    case got do
+      {:ok, flags} ->
+        flags
+
+      {:error, e} ->
+        wrong(&walk, e)
+        Flags.none()
+    end
+  end
+
+  pub fn flags_of(flags: Flags(Entity)) :: Flags(t), do: %Flags{bits: flags.bits, beyond: flags.beyond}
+
+  pub fn value(inout walk: Walk(dec), inout d: dec, sink old: t) :: t when dec: Decoder, t: Decode do
+    let got: Result(t, DecodeError) = Decode.decode(&d)
+
+    case got do
+      {:ok, value} ->
+        value
+
+      {:error, e} ->
+        wrong(&walk, e)
+        old
+    end
+  end
+
+  pub fn maybe(inout walk: Walk(dec), inout d: dec) :: t? when dec: Decoder, t: Decode do
+    if (Decoder.null?(&d)) do
+      nil
+    else
+      let got: Result(t, DecodeError) = Decode.decode(&d)
+
+      case got do
+        {:ok, value} ->
+          value
+
+        {:error, e} ->
+          wrong(&walk, e)
+          nil
+      end
+    end
+  end
+end

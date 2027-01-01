@@ -1,0 +1,28 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+
+mod CommandEdit do
+  pub struct @json(omit_nil: true)
+    name: String? = nil,
+    @json(omit_nil: true)
+    name_localizations: Change(%{String => String})? = nil,
+    @json(omit_nil: true)
+    description: Change(String)? = nil,
+    @json(omit_nil: true)
+    description_localizations: Change(%{String => String})? = nil,
+    @json(omit_nil: true)
+    options: Change([NewOption])? = nil,
+    @json(omit_nil: true)
+    default_member_permissions: Change(Flags(Permission))? = nil,
+    @json(omit_nil: true)
+    dm_permission: Change(Bool)? = nil,
+    @json(omit_nil: true)
+    contexts: Change([InteractionContextType])? = nil,
+    @json(omit_nil: true)
+    integration_types: Change([ApplicationIntegrationType])? = nil,
+    # Who handles an entry point command.
+    @json(omit_nil: true)
+    handler: Change(CommandHandler)? = nil
+  derive Encode
+end

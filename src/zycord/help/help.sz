@@ -1,0 +1,136 @@
+from zycord.commands import { Declared, Spoken }
+from zycord.model import { Button, SelectOption }
+from zycord.components import { Buttons, Menu, Menus }
+from zycord import { Answer, Bot, CommandList, Context, Suggestion, Text, Trouble }
+
+# A ready-made `/help`:
+#
+#   from zycord.help import { Help }
+#
+#   @Bot.app(commands: [commands, Help])
+#
+# Shows, only to the person, the commands that they may use, by category and translated if possible. Its own words are
+# in `Trouble` as {:help, ...}, and `words:` replaces them. For your own version, see `CommandList`.
+mod Help do
+  fn size() :: Int, do: 8
+
+  # Shows what this bot can do.
+  @Bot.command(abouts: [{:pt_br, "Mostra o que este bot faz."}, {:es_es, "Muestra lo que hace este bot."}])
+  pub fn help(
+    # One command, to see all of it.
+    @Bot.option(
+      suggest: Help.known,
+      abouts: [{:pt_br, "Um comando, para ver tudo dele."}, {:es_es, "Un comando, para verlo entero."}]
+    ) command: String?,
+    @Bot.context here: Context,
+    @Bot.context commands: CommandList
+  ) :: Answer do
+    if (command == nil) do
+      Answer.only_you(page(here, commands, 0, 0))
+    else
+      Answer.whisper(one(here, commands, command))
+    end
+  end
+
+  @Bot.suggests
+  pub fn known(
+    @Bot.typed text: String,
+    @Bot.context here: Context,
+    @Bot.context commands: CommandList
+  ) :: [Suggestion] do
+    let wanted = String.lower(String.trim(text))
+    let names = List.map(CommandList.usable(commands, here), fn one ->
+      Suggestion.text(Declared.whole_in(one, here.locale), Declared.whole(one))
+    end)
+
+    List.take(List.filter(names, fn one -> String.contains?(one.name, wanted) end), 25)
+  end
+
+  @Bot.select("zycord-help")
+  pub fn category(
+    @Bot.picked section: String,
+    @Bot.context here: Context,
+    @Bot.context commands: CommandList
+  ) :: Answer do
+    let at = String.to_int(section)
+
+    changed(page(here, commands, if (at == nil), do: 0, else: at, 0))
+  end
+
+  @Bot.button("zycord-help:{section}:{at}")
+  pub fn turned(section: Int, at: Int, @Bot.context here: Context, @Bot.context commands: CommandList) :: Answer do
+    changed(page(here, commands, section, at))
+  end
+
+  fn changed(answer: Answer) :: Answer, do: %Answer{answer | place: :change}
+
+  # Clamps the page: the person may have fewer commands now.
+  fn page(here: Context, commands: CommandList, section: Int, at: Int) :: Answer do
+    let sections = CommandList.by_category(CommandList.usable(commands, here))
+    let count = List.length(sections)
+    let chosen = Int.max(0, Int.min(section, count - 1))
+
+    case List.at(sections, chosen) do
+      nil -> Answer.say(Context.help(here, :nothing))
+
+      {name, all} ->
+        let last = (List.length(all) - 1) / size()
+        let now = Int.max(0, Int.min(at, last))
+        let shown = List.take(List.drop(all, now * size()), size())
+        let title = "**#{titled(here, name)}**#{if (last == 0), do: "", else: " #{now + 1}/#{last + 1}"}"
+        let lines = List.map(shown, fn one -> line(here, commands, one) end)
+        let answer = Answer.say(String.join([title] ++ lines, "\n"))
+        let with_menu = if (count < 2), do: answer, else: Answer.with(answer, menu(here, sections, chosen))
+
+        if (last == 0), do: with_menu, else: Answer.with(with_menu, arrows(chosen, now, last))
+    end
+  end
+
+  fn titled(here: Context, name: String?) :: String, do: if (name == nil), do: Context.help(here, :other), else: name
+
+  # Eight of the longest lines fit in one message.
+  fn line(here: Context, commands: CommandList, one: Declared) :: String do
+    "#{Text.mention(commands, one)} #{Declared.about_in(one, here.locale)}"
+  end
+
+  fn menu(here: Context, sections: [CommandList.Section], chosen: Int) :: Menu do
+    let options = List.map(List.take(List.with_index(sections), 25), fn pair ->
+      let {section, at} = pair
+      let {name, _} = section
+
+      %SelectOption{label: titled(here, name), value: "#{at}", default: at == chosen}
+    end)
+
+    Menus.words("zycord-help", options, hint: Context.help(here, :pick))
+  end
+
+  # The page number keeps both custom_ids different, even at the ends.
+  fn arrows(section: Int, now: Int, last: Int) :: [Button] do
+    let back = Buttons.secondary("◀", {"zycord-help", section, now - 1})
+    let on = Buttons.secondary("▶", {"zycord-help", section, now + 1})
+
+    [if (now == 0), do: Buttons.disabled(back), else: back, if (now == last), do: Buttons.disabled(on), else: on]
+  end
+
+  fn one(here: Context, commands: CommandList, name: String) :: String do
+    case CommandList.find(CommandList.usable(commands, here), name, here.locale) do
+      nil -> Context.help(here, :nothing)
+
+      found ->
+        let options = List.map(found.options, fn option ->
+          let named = Spoken.said(option.name, option.names, here.locale)
+          let about = Spoken.said(option.about, option.abouts, here.locale)
+          let word: Trouble.Help = if (option.required), do: :needed, else: :free
+
+          "- `#{named}` (#{Context.help(here, word)}): #{about}"
+        end)
+
+        cut(String.join([line(here, commands, found)] ++ options, "\n"))
+    end
+  end
+
+  # 25 options with long descriptions exceed one message.
+  fn cut(text: String) :: String do
+    if (String.length(text) <= 2000), do: text, else: String.join(List.take(String.chars(text), 1999), "") <> "…"
+  end
+end

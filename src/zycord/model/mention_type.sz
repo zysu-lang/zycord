@@ -1,0 +1,37 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod MentionType do
+  pub type MentionType = :users | :roles | :everyone | {:unknown, String}
+
+  pub fn code(value: MentionType) :: String do
+    case value do
+      :users -> "users"
+      :roles -> "roles"
+      :everyone -> "everyone"
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: String) :: MentionType do
+    case code do
+      "users" -> :users
+      "roles" -> :roles
+      "everyone" -> :everyone
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: MentionType do
+  pub fn encode(value, inout e), do: Encoder.string(&e, MentionType.code(value))
+end
+
+impl Decode, for: MentionType do
+  pub fn decode(inout d) do
+    case Decoder.string(&d) do
+      {:ok, code} -> {:ok, MentionType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

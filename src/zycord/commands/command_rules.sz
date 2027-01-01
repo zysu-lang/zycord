@@ -1,0 +1,358 @@
+# What Discord would refuse in commands. Works only on values, so that it runs at compile time and on opening.
+mod CommandRules do
+  pub fn faults(commands: [Declared]) :: [String], do: Fault.texts(found(commands))
+
+  pub fn found(commands: [Declared]) :: [Fault] do
+    let roots = Declared.by(commands, fn one -> "#{one.kind} #{CommandJson.first_name(one)}" end)
+
+    List.flat_map(commands, fn one -> of_one(one) end) ++ repeated(commands) ++
+      List.flat_map(roots, fn root -> mixed(root) end) ++ crowded(commands)
+  end
+
+  fn in_group(group: Declared.Group, faults: [String]) :: [Fault] do
+    Fault.at({:group, group.name}, List.map(faults, fn why -> "the group \"#{group.name}\": #{why}" end))
+  end
+
+  fn in_option(owner: String, option: String, faults: [String]) :: [Fault] do
+    Fault.at({:option, owner, option}, List.map(faults, fn why -> "#{owner}: #{option}: #{why}" end))
+  end
+
+  fn of_one(command: Declared) :: [Fault] do
+    let chat = command.kind == :chat
+    let named = if (chat), do: NameRules.chat_fault(command.name), else: NameRules.menu_fault(command.name)
+    let about = if (chat) do
+      NameRules.about_fault(command.about, advice(command.by_value, "write a comment above the function"))
+    else
+      nil
+    end
+    let deep = if (List.length(command.path) > 2) do
+      "it is inside #{List.length(command.path)} groups, and Discord takes 2"
+    else
+      nil
+    end
+    let category = command.category
+    let filed = if (category != nil and outside?(category)) do
+      "its category: is empty, or of more than 100 characters"
+    else
+      nil
+    end
+    let spoken = List.flat_map(command.names, fn one -> translated(one, command.kind) end) ++ abouts(command.abouts)
+
+    Fault.of(command.owner, some([named, about, deep, filed]) ++ spoken) ++
+      List.flat_map(command.path, fn group -> of_group(group) end) ++ options(command.owner, command.options)
+  end
+
+  fn advice(by_value: Bool, written: String) :: String, do: if (by_value), do: "say what it is for", else: written
+
+  fn some(all: [String?]) :: [String], do: List.flat_map(all, fn one -> if (one == nil), do: [], else: [one] end)
+
+  fn translated(one: {locale, String}, kind: Declared.Kind) :: [String] do
+    let {_, name} = one
+
+    some([if (kind == :chat), do: NameRules.chat_fault(name), else: NameRules.menu_fault(name)])
+  end
+
+  fn abouts(all: Spoken) :: [String] do
+    List.flat_map(all, fn one ->
+      let {_, about} = one
+
+      some([NameRules.about_fault(about, "write it in abouts:, or take the language away")])
+    end)
+  end
+
+  fn of_group(group: Declared.Group) :: [Fault] do
+    let spoken = List.flat_map(group.names, fn one -> translated(one, :chat) end) ++ abouts(group.abouts)
+    let about = NameRules.about_fault(
+      group.about,
+      advice(group.by_value, "write about: in the @Bot.group(\"#{group.name}\")")
+    )
+
+    in_group(group, some([NameRules.chat_fault(group.name), about]) ++ spoken)
+  end
+
+  fn options(owner: String, options: [OptionDecl]) :: [Fault] do
+    let count = List.length(options)
+    let names = List.map(options, fn one -> one.name end)
+    let twice = List.uniq(List.filter(names, fn name -> List.count(names, fn other -> other == name end) > 1 end))
+    let many = case List.drop(options, 25) do
+      [] -> []
+      [first | _] -> Fault.at({:option, owner, first.name}, ["#{owner}: it has #{count} options, and Discord takes 25"])
+    end
+
+    many ++ List.flat_map(twice, fn name ->
+      Fault.at({:option, owner, name}, ["#{owner}: two of its options are called \"#{name}\""])
+    end) ++ order(owner, options, nil) ++
+      List.flat_map(options, fn one -> in_option(owner, one.name, of_option(one)) end)
+  end
+
+  # Required options must come first.
+  fn order(owner: String, options: [OptionDecl], free: String?) :: [Fault] do
+    case options do
+      [] -> []
+
+      [one | rest] when one.required and free != nil ->
+        let why = "#{owner}: #{one.name} is required and comes after #{free}, which is not; put it before"
+
+        Fault.at({:option, owner, one.name}, [why]) ++ order(owner, rest, free)
+
+      [one | rest] -> order(owner, rest, if (one.required or free != nil), do: free, else: one.name)
+    end
+  end
+
+  fn of_option(one: OptionDecl) :: [String] do
+    let spoken = List.flat_map(one.names, fn name -> translated(name, :chat) end) ++ abouts(one.abouts)
+
+    some(
+      [
+        NameRules.chat_fault(one.name),
+        NameRules.about_fault(one.about, advice(one.by_value, "write a comment above the parameter")),
+        choices(one),
+        suggested(one),
+        kinds(one),
+        files(one)
+      ]
+    ) ++ spoken ++ limits(one)
+  end
+
+  fn choices(one: OptionDecl) :: String? do
+    let found = one.choices
+
+    cond do
+      not one.chosen -> nil
+
+      found == nil ->
+        "@Bot.choice takes a union only of atoms, as :small | :big, with `derive Decode`; #{one.type_text} is none"
+
+      found == [] -> "it has no choices"
+
+      List.any?(found, fn choice -> outside?(choice.name) or outside?(choice.value) end) ->
+        "one of its choices has a name or a value that is empty, or of more than 100 characters"
+
+      List.length(found) > 25 -> "it has #{List.length(found)} choices, and Discord takes 25; use suggest: for more"
+
+      true -> nil
+    end
+  end
+
+  fn outside?(text: String) :: Bool do
+    let size = String.length(text)
+
+    size == 0 or size > 100
+  end
+
+  fn suggested(one: OptionDecl) :: String? do
+    let able = one.kind == :string or one.kind == :integer or one.kind == :number
+
+    if (one.suggests and not able), do: "suggest: is only of a String, an Int or a Float", else: nil
+  end
+
+  fn kinds(one: OptionDecl) :: String? do
+    if (one.kinds != [] and one.kind != :channel), do: "kinds: is only of a GuildChannel", else: nil
+  end
+
+  fn files(one: OptionDecl) :: String? do
+    let bad = List.find(one.files, fn file ->
+      not List.member?(["image", "video", "audio"], file) and
+        not (String.starts_with?(file, ".") and String.length(file) > 1)
+    end)
+
+    cond do
+      one.files == [] -> nil
+      one.kind != :attachment -> "files: is only of an Attachment"
+      List.length(one.files) > 10 -> "files: has #{List.length(one.files)} kinds, and Discord takes 10"
+      bad != nil -> "files: takes \"image\", \"video\", \"audio\" or an ending as \".pdf\", and not \"#{bad}\""
+      true -> nil
+    end
+  end
+
+  fn limits(one: OptionDecl) :: [String] do
+    let min = one.min
+    let max = one.max
+    let exact = one.min_float != nil or one.max_float != nil
+    let whole = one.kind == :integer or one.kind == :number
+    let text = one.kind == :string and not one.chosen
+    let any = min != nil or max != nil
+
+    some(
+      [
+        if (any and not whole and not text), do: "min: and max: are only of a String, an Int or a Float", else: nil,
+        if (exact and one.kind != :number), do: "min_float: and max_float: are only of a Float", else: nil,
+        if (min != nil and max != nil and min > max), do: "min: #{min} is more than max: #{max}", else: nil,
+        if (text and min != nil and (min < 0 or min > 6000)), do: "min: #{min} is not from 0 to 6000", else: nil,
+        if (text and max != nil and (max < 1 or max > 6000)), do: "max: #{max} is not from 1 to 6000", else: nil,
+        if (whole and beyond?(min)), do: "min: is more than Discord counts, 9007199254740991", else: nil,
+        if (whole and beyond?(max)), do: "max: is more than Discord counts, 9007199254740991", else: nil
+      ]
+    )
+  end
+
+  # The safe integers of JavaScript.
+  fn beyond?(n: Int?) :: Bool, do: n != nil and (n > 9007199254740991 or n < -9007199254740991)
+
+  fn repeated(commands: [Declared]) :: [Fault] do
+    let same = Declared.by(commands, fn one -> "#{one.kind} #{Declared.whole(one)}" end)
+
+    List.flat_map(same, fn all ->
+      case all do
+        [first | others] ->
+          List.flat_map(others, fn one ->
+            Fault.of(
+              one.owner,
+              ["#{shown(one)} is already the command of #{first.owner}; give one of them another name"]
+            )
+          end)
+
+        [] -> []
+      end
+    end)
+  end
+
+  fn shown(command: Declared) :: String do
+    case command.kind do
+      :chat -> "/#{Declared.whole(command)}"
+      :user -> "\"#{command.name}\" of the menu of a user"
+      :message -> "\"#{command.name}\" of the menu of a message"
+    end
+  end
+
+  # Commands that share a first name are one command for Discord: common settings must agree, and it cannot be used
+  # alone.
+  fn mixed(root: [Declared]) :: [Fault] do
+    let alone = List.filter(root, fn one -> one.path == [] end)
+
+    case List.filter(root, fn one -> one.path != [] end) do
+      [] -> []
+
+      [first | others] ->
+        let group = List.flat_map(alone, fn one ->
+          Fault.of(one.owner, ["/#{one.name} is also a group, with #{first.owner}; give it another name"])
+        end)
+
+        group ++ nested([first | others]) ++ List.flat_map(others, fn one -> unlike(first, one) end)
+    end
+  end
+
+  fn nested(inside: [Declared]) :: [Fault] do
+    let groups = Declared.by(List.filter(inside, fn one -> List.length(one.path) > 1 end), &second_name/1)
+
+    List.flat_map(groups, fn all ->
+      case all do
+        [] -> []
+
+        [deep | _] ->
+          let name = second_name(deep)
+          let beside = List.filter(inside, fn one -> List.length(one.path) == 1 and one.name == name end)
+
+          List.flat_map(beside, fn one ->
+            let both = "/#{Declared.whole(one)} and /#{Declared.whole(deep)}"
+
+            Fault.of(one.owner, ["#{both} give one name to a subcommand and to a group"])
+          end)
+      end
+    end)
+  end
+
+  fn second_name(command: Declared) :: String do
+    case command.path do
+      [_, group | _] -> group.name
+      _ -> command.name
+    end
+  end
+
+  fn unlike(first: Declared, one: Declared) :: [Fault] do
+    let same = first.permissions == one.permissions and first.guard.places == one.guard.places and
+      first.installs == one.installs and first.nsfw == one.nsfw
+    let name = CommandJson.first_name(one)
+
+    if (same) do
+      []
+    else
+      Fault.of(
+        one.owner,
+        [
+          "permissions:, where:, installs: and nsfw: are of all /#{name}, not as in #{first.owner}; write the same in " <>
+            "both, and needs: for what is only of one"
+        ]
+      )
+    end
+  end
+
+  fn crowded(commands: [Declared]) :: [Fault] do
+    let whole = CommandJson.all(commands)
+    let chat = List.count(whole, fn one -> one.kind == :chat end)
+    let user = List.count(whole, fn one -> one.kind == :user end)
+    let message = List.count(whole, fn one -> one.kind == :message end)
+    let many = some(
+      [
+        if (chat > 100) do
+          "the bot has #{chat} slash commands, and Discord takes 100; put some of them in a @Bot.group"
+        else
+          nil
+        end,
+        if (user > 15), do: "the bot has #{user} commands of the menu of a user, and Discord takes 15", else: nil,
+        if (message > 15) do
+          "the bot has #{message} commands of the menu of a message, and Discord takes 15"
+        else
+          nil
+        end
+      ]
+    )
+
+    Fault.at(:bot, many) ++ List.flat_map(whole, fn one ->
+      branches(one.name, one.name, one.options) ++ Fault.at({:group, one.name}, long(one))
+    end)
+  end
+
+  fn branches(whole: String, name: String, options: [CommandJson.Option]?) :: [Fault] do
+    let groups = if (options == nil) do
+      []
+    else
+      List.filter(options, fn one -> one.kind == :sub_command or one.kind == :sub_command_group end)
+    end
+    let count = List.length(groups)
+    let own = if (count > 25), do: ["/#{whole} has #{count} subcommands and groups, and Discord takes 25"], else: []
+
+    Fault.at({:group, name}, own) ++
+      List.flat_map(groups, fn one -> branches("#{whole} #{one.name}", one.name, one.options) end)
+  end
+
+  # The total size of a command. Each text counts with its longest translation.
+  fn long(one: CommandJson) :: [String] do
+    let own = weight(one.name, one.name_localizations) + described(one.description, one.description_localizations)
+    let size = own + inner(one.options)
+
+    if (size > 8000), do: ["/#{one.name} has #{size} characters in all its texts, and Discord takes 8000"], else: []
+  end
+
+  fn inner(options: [CommandJson.Option]?) :: Int do
+    if (options == nil) do
+      0
+    else
+      List.reduce(options, 0, fn one, sum ->
+        let choices = one.choices
+        let picked = if (choices == nil) do
+          0
+        else
+          List.reduce(choices, 0, fn choice, size ->
+            size + String.length(choice.name) + String.length(choice.value)
+          end)
+        end
+        let about = weight(one.description, one.description_localizations)
+
+        sum + weight(one.name, one.name_localizations) + about + picked + inner(one.options)
+      end)
+    end
+  end
+
+  fn described(text: String?, others: %{String => String}?) :: Int do
+    if (text == nil), do: 0, else: weight(text, others)
+  end
+
+  fn weight(text: String, others: %{String => String}?) :: Int do
+    if (others == nil) do
+      String.length(text)
+    else
+      List.reduce(Map.values(others), String.length(text), fn other, most -> Int.max(most, String.length(other)) end)
+    end
+  end
+end

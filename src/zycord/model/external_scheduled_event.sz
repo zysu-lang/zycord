@@ -1,0 +1,106 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.time import { Timestamptz }
+from std.codec import { Decode, Decoder }
+
+mod ExternalScheduledEvent do
+  pub struct
+    id: Id(ScheduledEvent),
+    guild_id: Id(Guild),
+    name: String,
+    description: String? = nil,
+    # nil when `entity_type` is :external.
+    channel_id: Id(Channel)?,
+    creator_id: Id(User)? = nil,
+    creator: User? = nil,
+    # Hash of the cover image.
+    image: String? = nil,
+    scheduled_start_time: Timestamptz,
+    scheduled_end_time: Timestamptz?,
+    status: ScheduledEventStatus,
+    entity_type: ScheduledEventPlace = :external,
+    entity_id: Id(Entity)?,
+    recurrence_rule: Recurrence?,
+    user_count: Int? = nil,
+    privacy_level: ScheduledEventPrivacy,
+    user_rsvp: ScheduledEventUser? = nil,
+    guild_scheduled_event_exceptions: [ScheduledEventException],
+    entity_metadata: ExternalPlace?
+end
+
+impl Decode, for: ExternalScheduledEvent do
+  pub fn decode(inout d) do
+    var one = %ExternalScheduledEvent{
+      id: Id.of(0),
+      guild_id: Id.of(0),
+      name: "",
+      channel_id: nil,
+      scheduled_start_time: Timestamptz.from_unix_ms(0),
+      scheduled_end_time: nil,
+      status: {:unknown, 0},
+      entity_id: nil,
+      recurrence_rule: nil,
+      privacy_level: {:unknown, 0},
+      guild_scheduled_event_exceptions: [],
+      entity_metadata: nil
+    }
+    var walk = Walk.start(
+      &d,
+      "ExternalScheduledEvent",
+      [
+        "id",
+        "guild_id",
+        "name",
+        "description",
+        "channel_id",
+        "creator_id",
+        "creator",
+        "image",
+        "scheduled_start_time",
+        "scheduled_end_time",
+        "status",
+        "entity_type",
+        "entity_id",
+        "recurrence_rule",
+        "user_count",
+        "privacy_level",
+        "user_rsvp",
+        "guild_scheduled_event_exceptions",
+        "entity_metadata"
+      ],
+      165127
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ExternalScheduledEvent, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.guild_id = %Id{number: Walk.id(&walk, &d)}
+        2 -> one.name = Walk.text(&walk, &d)
+        3 -> one.description = Walk.maybe_text(&walk, &d)
+        4 -> one.channel_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        5 -> one.creator_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        6 -> one.creator = Walk.maybe(&walk, &d)
+        7 -> one.image = Walk.maybe_text(&walk, &d)
+        8 -> one.scheduled_start_time = Walk.value(&walk, &d, one.scheduled_start_time)
+        9 -> one.scheduled_end_time = Walk.maybe(&walk, &d)
+        10 -> one.status = ScheduledEventStatus.of(Walk.int(&walk, &d))
+        11 -> one.entity_type = ScheduledEventPlace.of(Walk.int(&walk, &d))
+        12 -> one.entity_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        13 -> one.recurrence_rule = Walk.maybe(&walk, &d)
+        14 -> one.user_count = Walk.maybe_int(&walk, &d)
+        15 -> one.privacy_level = ScheduledEventPrivacy.of(Walk.int(&walk, &d))
+        16 -> one.user_rsvp = Walk.maybe(&walk, &d)
+        17 -> one.guild_scheduled_event_exceptions = Walk.value(&walk, &d, one.guild_scheduled_event_exceptions)
+        _ -> one.entity_metadata = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

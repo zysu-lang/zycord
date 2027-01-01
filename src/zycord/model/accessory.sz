@@ -1,0 +1,36 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Encode }
+
+mod Accessory do
+  pub type Accessory =
+    | {:button, Button}
+    | {:overflow_menu, OverflowMenu}
+    | {:thumbnail, Thumbnail}
+    | {:other, Json.Value}
+end
+
+impl Encode, for: Accessory do
+  pub fn encode(value, inout e) do
+    case value do
+      {:button, one} -> Encode.encode(one, &e)
+      {:overflow_menu, one} -> Encode.encode(one, &e)
+      {:thumbnail, one} -> Encode.encode(one, &e)
+      {:other, one} -> Encode.encode(one, &e)
+    end
+  end
+end
+
+impl Decode, for: Accessory do
+  pub fn decode(inout d) do
+    var ahead = d
+
+    case Tagged.number(&ahead, "type") do
+      {:error, e} -> {:error, e}
+      {:ok, 2} -> Tagged.wrapped(&d, fn one: Button -> {:button, one} end)
+      {:ok, 25} -> Tagged.wrapped(&d, fn one: OverflowMenu -> {:overflow_menu, one} end)
+      {:ok, 11} -> Tagged.wrapped(&d, fn one: Thumbnail -> {:thumbnail, one} end)
+      {:ok, _} -> Tagged.wrapped(&d, fn one: Json.Value -> {:other, one} end)
+    end
+  end
+end

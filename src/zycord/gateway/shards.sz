@@ -1,0 +1,474 @@
+from std.text import { Uuid }
+from std.codec import { DecodeError }
+from zycord.model import { Guild, Id }
+from std.os.GenServer import { Message }
+from zycord.rest import { Rest, RestError, Service }
+from zycord.gateway.events import { GuildMembersChunk }
+from std.os import { Counter, GenServer, Mailbox, Processes, Supervisor, Task }
+
+# The gateway connections of a bot.
+#
+#   let config = %GatewayConfig{token: token, intents: EventName.intents_for([:message_create])}
+#
+#   case Shards.open(config, rest, fn dispatch -> heard(dispatch) end) do
+#     {:ok, shards} -> print(GatewayError.show(Shards.wait(shards)))
+#     {:error, why} -> print(GatewayError.show(why))
+#   end
+mod Shards do
+  pub struct
+    fleet: Pid(Message(FleetMessage)),
+    supervisor: Pid(Supervisor.SupervisorMsg),
+    config: GatewayConfig,
+    ask: () -> Result(GatewayInfo, String),
+    hear: (Dispatch) -> :ok
+
+  type Part = {[Int], Int}
+
+  type Home = {Place, FleetMessage.Shard}
+
+  pub type MembersError = {:unsent, Outbox.SendError} | {:unanswered, Search.Problem} | :too_late
+
+  # Starts connecting and returns at once: see `ready` and `wait`. Ends with the calling process.
+  #
+  # `hear` runs for each event in its own process. Events of a guild keep their order; different guilds run in parallel,
+  # up to `config.workers` per shard.
+  #
+  # `turns` is for bots on several machines: see `IdentifyTurn.keeper`.
+  pub fn open(
+    config: GatewayConfig,
+    rest: Rest,
+    hear: (Dispatch) -> :ok,
+    turns: IdentifyTurn.Keeper? = nil
+  ) :: Result(Shards, GatewayError) do
+    open_asking(config, fn -> asked(rest) end, hear, turns: turns)
+  end
+
+  fn asked(rest: Rest) :: Result(GatewayInfo, String) do
+    case Rest.ask(rest, Service.get_bot_gateway()) do
+      {:error, why} -> {:error, RestError.show(why)}
+      {:ok, bot} -> {:ok, GatewayInfo.of(bot)}
+    end
+  end
+
+  pub fn open_asking(
+    config: GatewayConfig,
+    ask: () -> Result(GatewayInfo, String),
+    hear: (Dispatch) -> :ok,
+    turns: IdentifyTurn.Keeper? = nil
+  ) :: Result(Shards, GatewayError) do
+    case ask() do
+      {:error, why} -> {:error, {:no_information, why}}
+
+      {:ok, told} ->
+        with {:ok, part} <- Sharding.chosen(config.shards, told.shards) do
+          let {some, count} = part
+          let sessions = List.filter(config.sessions, fn one ->
+            one.count == count and List.member?(some, one.shard)
+          end)
+          let fleet = Fleet.start(
+            %Fleet.Start{
+              told: told,
+              config: config,
+              shards: some,
+              sessions: Map.from_pairs(List.map(sessions, fn one -> {Place.new(0, one.shard, count).key, one} end)),
+              ask: ask,
+              keeper: turns
+            }
+          )
+
+          supervised(%Shards{fleet: fleet, supervisor: nil, config: config, ask: ask, hear: hear}, part, sessions)
+        end
+    end
+  end
+
+  fn supervised(shards: Shards, part: Part, sessions: [Session]) :: Result(Shards, GatewayError) do
+    let me = self()
+
+    Processes.tie(shards.fleet, me)
+    case Supervisor.start([], max_restarts: 10, max_seconds: 60) do
+      {:error, _} -> {:error, :crashed}
+
+      {:ok, supervisor} ->
+        let opened = %Shards{shards | supervisor: supervisor}
+
+        Processes.tie(supervisor, me)
+        # Without the fleet a shard could not reconnect.
+        Processes.tie(supervisor, shards.fleet)
+        Processes.monitor(supervisor, shards.fleet, fn _, _ -> {:msg, :crashed} end)
+        GenServer.cast(shards.fleet, {:able, fn -> resize(opened) end})
+        begun(opened, 0, part, sessions)
+        {:ok, opened}
+    end
+  end
+
+  fn begun(shards: Shards, season: Int, part: Part, sessions: [Session]) :: :ok do
+    let {some, count} = part
+
+    List.each(some, fn shard ->
+      let session = List.find(sessions, fn one -> one.shard == shard end)
+      let place = Place.new(season, shard, count)
+      let plan = %Plan{
+        place: place,
+        config: shards.config,
+        fleet: shards.fleet,
+        delivered: Counter.new(start: if (session != nil), do: session.seq, else: 0),
+        # Session numbers never repeat, even in a later season.
+        sessions: Counter.new(start: season <<< 32),
+        hear: shards.hear
+      }
+      let child = %Supervisor.Child{id: place.key, start: fn -> started(plan) end, restart: :transient}
+      let _ = Supervisor.start_child(shards.supervisor, child)
+
+      :ok
+    end)
+  end
+
+  fn started(plan: Plan) :: AnyPid, do: Shard.start(plan)
+
+  # Closes all shards, after waiting `within_ms` for running handlers.
+  #
+  # With `keep` the bot stays online for a few minutes, and the returned sessions let the next run resume through
+  # `config.sessions` without losing events. Otherwise it goes offline and the list is empty.
+  pub fn close(shards: Shards, keep: Bool = false, within_ms: Int = 5000) :: [Session] do
+    let sessions = left(shards, nil, keep, within_ms)
+    let _ = GenServer.try_request(shards.fleet, fn r -> {:close, r} end)
+
+    Processes.demonitor(shards.supervisor)
+    let _ = Supervisor.stop(shards.supervisor)
+
+    GenServer.stop(shards.fleet)
+    sessions
+  end
+
+  fn left(shards: Shards, season: Int?, keep: Bool, within_ms: Int) :: [Session] do
+    let asks = List.map(places(shards, season), fn one ->
+      let {_, pid} = one
+
+      Task.async(fn -> asked_to_leave(pid, keep, within_ms) end)
+    end)
+
+    List.flat_map(asks, fn task ->
+      case Task.await(task, within_ms + 2000) do
+        nil -> []
+        session -> [session]
+      end
+    end)
+  end
+
+  fn asked_to_leave(shard: FleetMessage.Shard, keep: Bool, within_ms: Int) :: Session? do
+    let got = GenServer.try_request(shard, fn r -> {:leave, keep, within_ms, r} end, timeout: within_ms + 1000)
+
+    case got do
+      {:ok, session} -> session
+      {:error, _} -> nil
+    end
+  end
+
+  fn places(shards: Shards, season: Int?) :: [Home] do
+    let got = GenServer.try_request(shards.fleet, fn r ->
+      {:places, season, r}
+    end)
+
+    case got do
+      {:ok, found} -> found
+      {:error, _} -> []
+    end
+  end
+
+  # Waits for the end. One refused shard ends all, as they share token and intents. Call `close` afterwards.
+  pub fn wait(shards: Shards) :: GatewayError do
+    let got = GenServer.try_request(shards.fleet, fn r -> {:wait, r} end, timeout: -1)
+
+    case got do
+      {:ok, why} -> why
+      {:error, _} -> :crashed
+    end
+  end
+
+  # Waits until every shard has a session. Guilds come later: see `complete`.
+  pub fn ready(shards: Shards, within_ms: Int = -1) :: Result(:ok, GatewayError) do
+    settled(shards, nil, :ready, within_ms)
+  end
+
+  # Waits until all guilds came, are unavailable, or took longer than `config.guilds_ms`.
+  pub fn complete(shards: Shards, within_ms: Int = -1) :: Result(:ok, GatewayError) do
+    settled(shards, nil, :complete, within_ms)
+  end
+
+  fn settled(shards: Shards, season: Int?, state: FleetMessage.State, within_ms: Int) :: Result(:ok, GatewayError) do
+    let got = GenServer.try_request(shards.fleet, fn r -> {:settled, season, state, r} end, timeout: within_ms)
+
+    case got do
+      {:ok, {:ok, _}} -> {:ok, :ok}
+      {:ok, {:error, why}} -> {:error, why}
+      {:error, :timeout} -> {:error, :timeout}
+      {:error, _} -> {:error, :crashed}
+    end
+  end
+
+  pub fn seen(shards: Shards) :: ShardsSeen? do
+    let got = GenServer.try_request(shards.fleet, fn r -> {:seen, r} end)
+
+    case got do
+      {:ok, seen} -> seen
+      {:error, _} -> nil
+    end
+  end
+
+  pub fn each_seen(shards: Shards) :: [ShardMessage.Seen], do: seen_of(shards, nil)
+
+  fn seen_of(shards: Shards, season: Int?) :: [ShardMessage.Seen] do
+    List.flat_map(places(shards, season), fn one ->
+      let {_, pid} = one
+
+      let got = GenServer.try_request(pid, fn r -> {:seen, r} end)
+
+      case got do
+        {:ok, seen} -> [seen]
+        {:error, _} -> []
+      end
+    end)
+  end
+
+  # Shard 0 also gets what has no guild.
+  pub fn shard_of(guild: Id(Guild), count: Int) :: Int do
+    case UInt64.to_int(guild.number >>> 22) do
+      nil -> 0
+      number -> Int.rem(number, Int.max(count, 1))
+    end
+  end
+
+  # Sends through the right shard, within the rate limits. Presences go through all shards here.
+  pub fn send(shards: Shards, message: Outgoing.Message) :: Outbox.Answer do
+    let found = places(shards, nil)
+
+    case message do
+      {:presence, _} -> all_sent(List.map(found, fn one -> sent(one, message) end))
+      {:voice, move} -> sent_by(home(found, move.guild_id), message)
+      {:members, search} -> sent_by(home(found, search.guild_id), message)
+      {:channel_info, guild} -> sent_by(home(found, guild), message)
+      {:sounds, guilds} -> sounds_asked(found, guilds)
+    end
+  end
+
+  # All or nothing: fails if a guild is not on this machine.
+  fn sounds_asked(found: [Home], guilds: [Id(Guild)]) :: Outbox.Answer do
+    let homes = List.map(guilds, fn guild -> home(found, guild) end)
+    let problem = List.find(homes, fn one -> of_error(one) != nil end)
+
+    if (problem != nil) do
+      sent_by(problem, {:sounds, []})
+    else
+      all_sent(
+        List.flat_map(found, fn one ->
+          let {place, _} = one
+          let mine = List.filter(guilds, fn guild -> shard_of(guild, place.count) == place.shard end)
+
+          if (mine == []), do: [], else: [sent(one, {:sounds, mine})]
+        end)
+      )
+    end
+  end
+
+  # Only shards on this machine.
+  fn home(found: [Home], guild: Id(Guild)) :: Result(Home, Outbox.SendError) do
+    case found do
+      [] -> {:error, :closed}
+
+      _ ->
+        case List.find(found, fn one -> of?(one, guild) end) do
+          nil -> {:error, :elsewhere}
+          one -> {:ok, one}
+        end
+    end
+  end
+
+  fn of?(one: Home, guild: Id(Guild)) :: Bool do
+    let {place, _} = one
+
+    shard_of(guild, place.count) == place.shard
+  end
+
+  fn of_error(home: Result(Home, Outbox.SendError)) :: Outbox.SendError? do
+    case home do
+      {:ok, _} -> nil
+      {:error, why} -> why
+    end
+  end
+
+  fn all_sent(answers: [Outbox.Answer]) :: Outbox.Answer do
+    case List.find(answers, fn one -> one != {:ok, :ok} end) do
+      nil -> {:ok, :ok}
+      problem -> problem
+    end
+  end
+
+  fn sent_by(home: Result(Home, Outbox.SendError), message: Outgoing.Message) :: Outbox.Answer do
+    case home do
+      {:error, why} -> {:error, why}
+      {:ok, one} -> sent(one, message)
+    end
+  end
+
+  fn sent(one: Home, message: Outgoing.Message) :: Outbox.Answer do
+    let {_, pid} = one
+    let presence = case message do
+      {:presence, _} -> true
+      _ -> false
+    end
+
+    case Outgoing.written(message) do
+      {:error, why} -> {:error, {:refused, why}}
+
+      {:ok, text} ->
+        let got = GenServer.try_request(pid, fn r -> {:send, text, presence, r} end, timeout: -1)
+
+        case got do
+          {:ok, answer} -> answer
+          {:error, _} -> {:error, :closed}
+        end
+    end
+  end
+
+  # Searches members. `each` gets every part, in order; returns after the last. The parts skip the event handler.
+  pub fn members(
+    shards: Shards,
+    search: Outgoing.MemberSearch,
+    each: (GuildMembersChunk) -> :ok,
+    within_ms: Int = 60000
+  ) :: Result(:ok, MembersError) do
+    member_parts(shards, search, fn dispatch -> parted(dispatch, each) end, within_ms: within_ms)
+  end
+
+  pub fn member_parts(
+    shards: Shards,
+    search: Outgoing.MemberSearch,
+    each: (Dispatch) -> :ok,
+    within_ms: Int = 60000
+  ) :: Result(:ok, MembersError) do
+    let nonce = String.slice(Uuid.v4().text, 0, 32)
+    let box: Mailbox(Result(:ok, Search.Problem)) = Mailbox.open()
+    let to = Mailbox.pid(box)
+
+    case home(places(shards, nil), search.guild_id) do
+      {:error, why} -> {:error, {:unsent, why}}
+
+      {:ok, one} ->
+        let {_, pid} = one
+
+        GenServer.cast(pid, {:search, nonce, %Search{each: each, tell: fn result -> Processes.post(to, result) end}})
+        let answer = case sent(one, {:members, %Outgoing.MemberSearch{search | nonce: nonce}}) do
+          {:error, why} -> {:error, {:unsent, why}}
+          {:ok, _} -> heard(Mailbox.take(box, within_ms))
+        end
+
+        GenServer.cast(pid, {:forget, nonce})
+        answer
+    end
+  end
+
+  fn heard(got: Processes.Taken(Result(:ok, Search.Problem))) :: Result(:ok, MembersError) do
+    case got do
+      {:value, {:ok, _}} -> {:ok, :ok}
+      {:value, {:error, why}} -> {:error, {:unanswered, why}}
+      :empty -> {:error, :too_late}
+    end
+  end
+
+  fn parted(dispatch: Dispatch, each: (GuildMembersChunk) -> :ok) :: :ok do
+    let got: Result(GuildMembersChunk, DecodeError) = Dispatch.read(GuildMembersChunk, dispatch)
+
+    case got do
+      {:ok, chunk} -> each(chunk)
+      {:error, _} -> exit(:unreadable_members)
+    end
+  end
+
+  # Changes the number of shards while running. New shards start silently beside the old ones, and take over once
+  # complete. On several machines each one changes its own.
+  #
+  # Handlers of the old shards get `within_ms` to finish first. Events during the change may come twice or be lost. On
+  # an error the old shards stay. Uses one session of the daily limit per new shard.
+  pub fn resize(shards: Shards, to: Sharding = :auto, within_ms: Int = 600000) :: Result(Int, GatewayError) do
+    let ask = shards.ask
+
+    case ask() do
+      {:error, why} -> {:error, {:no_information, why}}
+
+      {:ok, told} ->
+        case Sharding.chosen(to, told.shards) do
+          {:error, why} -> {:error, why}
+          {:ok, part} -> grown(shards, told, part, within_ms)
+        end
+    end
+  end
+
+  fn grown(shards: Shards, told: GatewayInfo, part: Part, within_ms: Int) :: Result(Int, GatewayError) do
+    let {some, _} = part
+    let here = List.length(some)
+    let got = GenServer.try_request(shards.fleet, fn r -> {:grow, told, here, r} end)
+
+    case got do
+      {:error, _} -> {:error, :crashed}
+      {:ok, season} -> resized(shards, season, part, within_ms)
+    end
+  end
+
+  fn resized(shards: Shards, season: Int, part: Part, within_ms: Int) :: Result(Int, GatewayError) do
+    let {_, count} = part
+
+    begun(shards, season, part, [])
+    case settled(shards, season, :complete, within_ms) do
+      {:error, why} ->
+        retired(shards, season)
+        {:error, why}
+
+      {:ok, _} ->
+        let old = List.uniq(List.map(places(shards, nil), fn one -> season_of(one) end))
+        let _ = GenServer.try_request(shards.fleet, fn r ->
+          {:switch, season, within_ms, r}
+        end)
+
+        drained(shards, old, Ticks.now() + within_ms)
+        let _ = GenServer.try_request(shards.fleet, fn r -> {:drained, season, r} end)
+
+        List.each(old, fn one -> retired(shards, one) end)
+        {:ok, count}
+    end
+  end
+
+  # Reports events not handled in time.
+  fn drained(shards: Shards, seasons: [Int], until: Int) :: :ok do
+    let held = List.sum(List.flat_map(seasons, fn season ->
+      List.map(seen_of(shards, season), fn one -> one.held end)
+    end))
+    let news = shards.config.news
+
+    cond do
+      held == 0 -> :ok
+
+      Ticks.now() < until ->
+        let quiet: Mailbox(Bool) = Mailbox.open()
+        let _ = Mailbox.take(quiet, 10)
+
+        drained(shards, seasons, until)
+
+      true ->
+        if (news != nil), do: news(%News{shard: nil, count: List.length(seasons), what: {:dropped, held}})
+        :ok
+    end
+  end
+
+  fn season_of(one: Home) :: Int do
+    let {place, _} = one
+
+    place.season
+  end
+
+  fn retired(shards: Shards, season: Int) :: :ok do
+    let _ = left(shards, season, false, 5000)
+    let _ = GenServer.try_request(shards.fleet, fn r -> {:drop, season, r} end)
+
+    :ok
+  end
+end

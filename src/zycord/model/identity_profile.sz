@@ -1,0 +1,34 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder }
+
+mod IdentityProfile do
+  pub struct
+    username: String?,
+    metadata: %{String => Json.Value}?,
+    data: ProfileData?
+end
+
+impl Decode, for: IdentityProfile do
+  pub fn decode(inout d) do
+    var one = %IdentityProfile{username: nil, metadata: nil, data: nil}
+    var walk = Walk.start(&d, "IdentityProfile", ["username", "metadata", "data"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: IdentityProfile, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.username = Walk.maybe_text(&walk, &d)
+        1 -> one.metadata = Walk.maybe(&walk, &d)
+        _ -> one.data = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

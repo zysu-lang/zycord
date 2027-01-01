@@ -1,0 +1,35 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod EntitlementOwnerType do
+  pub type EntitlementOwnerType = :guild | :user | {:unknown, Int}
+
+  pub fn code(value: EntitlementOwnerType) :: Int do
+    case value do
+      :guild -> 1
+      :user -> 2
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: EntitlementOwnerType do
+    case code do
+      1 -> :guild
+      2 -> :user
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: EntitlementOwnerType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, EntitlementOwnerType.code(value))
+end
+
+impl Decode, for: EntitlementOwnerType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, EntitlementOwnerType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

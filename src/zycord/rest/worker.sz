@@ -1,0 +1,188 @@
+from std.net.tls import { Tls }
+from std.net import { IoDeadline }
+from std.net.http2 import { H2Client, H2Frame, Http2 }
+from std.net.http import { Http, HttpClient, HttpIo, HttpPooled, HttpResponse, HttpTransport }
+
+# A process with one persistent connection, which sends one request at a time for the gate.
+mod Worker do
+  pub type Message = {:go, Int, Request.Sent} | :leave
+
+  pub type Outcome = {:answer, HttpResponse} | {:unsent, Http.Error} | {:unsure, Http.Error}
+
+  pub fn run(config: RestConfig, tell: (Int, Outcome) -> :ok) :: :ok receives Message do
+    working(client(config), config, tell)
+  end
+
+  const rest_ms: Int = 30000
+
+  fn client(config: RestConfig) :: HttpClient do
+    let base = Http.with_response_limit(Http.client(), config.answer_bytes)
+    let timed = Http.with_client_timeouts(base, config.connect_ms, config.request_ms, rest_ms)
+
+    # h2c for a test server without TLS.
+    trusting(Http.with_h2c(timed, String.starts_with?(config.address, "http://")), config)
+  end
+
+  fn trusting(client: HttpClient, config: RestConfig) :: HttpClient do
+    case config.tls do
+      nil -> client
+
+      given ->
+        case Tls.with_alpn(given, ["h2", "http/1.1"]) do
+          {:ok, tls} -> Http.with_tls(client, tls)
+          {:error, _} -> Http.with_tls(client, given)
+        end
+    end
+  end
+
+  fn working(sink client: HttpClient, config: RestConfig, tell: (Int, Outcome) -> :ok) :: :ok receives Message do
+    receive do
+      {:go, number, request} ->
+        var mine = client
+        let outcome = asked(&mine, config, request)
+
+        tell(number, outcome)
+        working(mine, config, tell)
+
+      :leave ->
+        var mine = client
+
+        Http.close_client(&mine)
+    end
+  end
+
+  fn asked(inout client: HttpClient, config: RestConfig, request: Request.Sent) :: Outcome do
+    let {media, body} = case request.body do
+      {:ready, media, body} -> {[{"content-type", media}], body}
+      _ -> {[], Binary.new(0)}
+    end
+    let url = config.address <> request.path <> Query.written(request.query)
+    let fields = [{"user-agent", RestConfig.agent(config)}] ++ authorization(config, request) ++
+      reason(request.reason) ++ media
+
+    case done(&client, {request.method, url, fields, body}) do
+      {:ok, response} -> {:answer, response}
+      {:error, why} -> if (unsent?(why)), do: {:unsent, why}, else: {:unsure, why}
+    end
+  end
+
+  # Sends only once; retries are decided by the gate. `Http.request` would itself repeat a PUT or DELETE on a dropped
+  # connection, so HTTP/2 uses `Http.request_all`, and HTTP/1.1 a new connection for these two.
+  fn done(
+    inout client: HttpClient,
+    what: {String, String, [{String, String}], Binary}
+  ) :: Result(HttpResponse, Http.Error) do
+    let {method, url, fields, body} = what
+
+    client = alive(client)
+    if (List.length(client.h2) > 0) do
+      case Http.request_all(&client, [what]) do
+        [answer] -> answer
+        _ -> {:error, :bad_response}
+      end
+    else
+      if (method == "PUT" or method == "DELETE") do
+        List.each(client.idle, fn one -> ended(one.transport) end)
+        client = %HttpClient{client | idle: []}
+        :ok
+      end
+      Http.request(&client, method, url, fields, body)
+    end
+  end
+
+  # Drops idle connections that ended, so that requests are not lost on them. One may still end right after this check,
+  # and then the request counts as maybe run.
+  fn alive(client: HttpClient) :: HttpClient do
+    let h2 = List.filter(List.map(client.h2, fn one -> looked(one) end), fn one -> usable?(one) end)
+    let idle = List.filter(client.idle, fn one -> quiet?(one) end)
+
+    %HttpClient{client | h2: h2, idle: idle}
+  end
+
+  fn usable?(one: H2Client) :: Bool do
+    if (Http2.usable?(one)) do
+      true
+    else
+      ended(one.transport)
+      false
+    end
+  end
+
+  # Reads what came while idle: data, the end, or a GOAWAY.
+  fn looked(one: H2Client) :: H2Client do
+    case arrived(one.transport) do
+      {:error, :timeout} -> if (leaving?(one.buffer, one.at)), do: %H2Client{one | dead: true}, else: one
+      {:error, _} -> %H2Client{one | dead: true}
+      {:ok, more} -> looked(%H2Client{one | buffer: Binary.concat(rest_of(one), more), at: 0})
+    end
+  end
+
+  fn rest_of(one: H2Client) :: Binary do
+    let size = Binary.size(one.buffer)
+
+    if (one.at >= size), do: Binary.new(0), else: Binary.slice(one.buffer, one.at, size - one.at)
+  end
+
+  fn leaving?(buffer: Binary, at: Int) :: Bool do
+    case H2Frame.next(buffer, at, 16384) do
+      {:frame, frame, next} -> frame.kind == H2Frame.goaway() or leaving?(buffer, next)
+      _ -> false
+    end
+  end
+
+  # An idle HTTP/1.1 server says nothing, so any data means the end.
+  fn quiet?(one: HttpPooled) :: Bool do
+    case arrived(one.transport) do
+      {:error, :timeout} -> true
+
+      _ ->
+        ended(one.transport)
+        false
+    end
+  end
+
+  # Reads without waiting; 1 ms is the shortest limit. Ignores whether it passed, as the read may have found the end.
+  fn arrived(transport: HttpTransport) :: HttpIo.Read do
+    let read = transport.read
+    let {got, _} = IoDeadline.read_guarded(transport.fd, 1, fn -> read(65536) end)
+
+    got
+  end
+
+  fn ended(transport: HttpTransport) :: :ok do
+    let close = transport.close
+
+    close()
+  end
+
+  fn authorization(config: RestConfig, request: Request.Sent) :: [{String, String}] do
+    if (request.open) do
+      []
+    else
+      case config.auth do
+        {:bot, token} -> [{"authorization", "Bot " <> token}]
+        {:bearer, token} -> [{"authorization", "Bearer " <> token}]
+        :none -> []
+      end
+    end
+  end
+
+  fn reason(reason: String?) :: [{String, String}] do
+    case reason do
+      nil -> []
+      text -> [{"x-audit-log-reason", Percent.encoded(text)}]
+    end
+  end
+
+  fn unsent?(why: Http.Error) :: Bool do
+    case why do
+      :resolve_failed -> true
+      :connect_failed -> true
+      :tls_failed -> true
+      :bad_url -> true
+      :unsupported_scheme -> true
+      :bad_field -> true
+      _ -> false
+    end
+  end
+end

@@ -1,0 +1,36 @@
+from std.codec import { Decode }
+
+# The few fields that a shard needs from Discord's messages.
+mod Hello do
+  pub struct heartbeat_interval: Int
+  derive Decode
+
+  pub struct Started do
+    hidden session_id: String
+    resume_gateway_url: String = ""
+    guilds: [Known] = []
+    derive Decode
+  end
+
+  pub struct Known do
+    id: String
+    derive Decode
+  end
+
+  pub struct Away do
+    unavailable: Bool = false
+    derive Decode
+  end
+
+  pub struct Part do
+    nonce: String? = nil
+    chunk_count: Int = 1
+    derive Decode
+  end
+
+  pub struct Limited do
+    retry_after: Float = 0.0
+    meta: Part? = nil
+    derive Decode
+  end
+end

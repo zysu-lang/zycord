@@ -1,0 +1,16 @@
+from std.codec import { Decode }
+from zycord.model import { ScheduledEvent, Tagged, Tagged }
+
+mod GuildScheduledEventDelete do
+  pub struct event: ScheduledEvent
+end
+
+impl Decode, for: GuildScheduledEventDelete do
+  pub fn decode(inout d) do
+    Tagged.wrapped(&d, fn event: ScheduledEvent -> %GuildScheduledEventDelete{event: event} end)
+  end
+end
+
+impl GatewayEvent, for: GuildScheduledEventDelete do
+  pub fn name(type self), do: :guild_scheduled_event_delete
+end

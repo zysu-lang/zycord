@@ -1,0 +1,57 @@
+from std.io import { Log }
+from std.os import { Processes }
+from zycord.model import { Guild, Id }
+from zycord.gateway import { Dispatch, Outgoing, Shards }
+from zycord.cache import { Cache, CacheOptions, Notice, View }
+
+# The cache at start: its log lines, and the initial request for members.
+mod Remembering do
+  pub fn said(app: App, options: CacheOptions) :: :ok do
+    for (line in Notice.lines(app.cache, app.intents, options, app.cache_named)) do
+      Log.info(line)
+    end
+    :ok
+  end
+
+  # Waits in the background for all servers, and logs how much there is.
+  pub fn begun(cache: Cache?, shards: Shards, options: CacheOptions) :: :ok do
+    if (cache != nil) do
+      let waiting = spawn fn -> complete(cache, shards, options) end
+
+      Processes.tie(waiting, self())
+    end
+    :ok
+  end
+
+  fn complete(cache: Cache, shards: Shards, options: CacheOptions) :: :ok do
+    case Shards.complete(shards) do
+      {:error, _} ->
+        :ok
+
+      {:ok, _} ->
+        Log.info("cache: #{Cache.show(cache)}")
+        if (options.members_at_start) do
+          for (view in Cache.views(cache)) do
+            asked(cache, shards, View.guild_id(view))
+          end
+          Log.info("cache: with the members that were asked for, #{Cache.show(cache)}")
+        end
+        :ok
+    end
+  end
+
+  fn asked(cache: Cache, shards: Shards, guild: Id(Guild)) :: :ok do
+    let search = %Outgoing.MemberSearch{guild_id: guild, query: "", limit: 0}
+
+    case Shards.member_parts(shards, search, fn part -> kept(cache, part) end) do
+      {:ok, _} -> :ok
+      {:error, why} -> Log.warning("cache: the members of the server #{Id.show(guild)} did not come: #{why}")
+    end
+  end
+
+  fn kept(cache: Cache, part: Dispatch) :: :ok do
+    let _ = Cache.change(cache, part)
+
+    :ok
+  end
+end

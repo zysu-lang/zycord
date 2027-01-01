@@ -1,0 +1,84 @@
+# Servers in stable slots. One is taken out while it changes, so that it has one owner and is not copied.
+mod Servers do
+  pub struct
+    all: Array(Home?),
+    places: Table(Int),
+    free: [Int]
+
+  pub fn new() :: Servers do
+    let none: Array(Home?) = Array.new()
+
+    %Servers{all: none, places: Table.new(), free: []}
+  end
+
+  pub fn has?(servers: Servers, guild: Int) :: Bool, do: Table.has?(servers.places, guild)
+
+  pub fn keys(servers: Servers) :: [Int], do: Table.keys(servers.places)
+
+  pub fn get(servers: Servers, guild: Int) :: Home? do
+    let at = Table.get(servers.places, guild)
+
+    if (at == nil), do: nil, else: Array.at(servers.all, at)
+  end
+
+  pub fn values(servers: Servers) :: [Home] do
+    Array.reduce(servers.all, [], fn home, some -> if (home == nil), do: some, else: [home | some] end)
+  end
+
+  pub fn take(inout servers: Servers, guild: Int) :: Home? do
+    let at = Table.get(servers.places, guild)
+
+    if (at == nil) do
+      nil
+    else
+      let none: Home? = nil
+      let home = Array.at(servers.all, at)
+
+      servers.all = Array.set(servers.all, at, none)
+      home
+    end
+  end
+
+  pub fn put(inout servers: Servers, guild: Int, home: Home) :: :ok do
+    let at = Table.get(servers.places, guild)
+
+    if (at != nil) do
+      servers.all = Array.set(servers.all, at, home)
+      :ok
+    else
+      var places = servers.places
+
+      servers.places = Table.new()
+      case servers.free do
+        [] ->
+          Table.put(&places, guild, Array.length(servers.all))
+          servers.all = Array.push(servers.all, home)
+          :ok
+
+        [place | rest] ->
+          Table.put(&places, guild, place)
+          servers.all = Array.set(servers.all, place, home)
+          servers.free = rest
+          :ok
+      end
+      servers.places = places
+      :ok
+    end
+  end
+
+  pub fn leave(inout servers: Servers, guild: Int) :: :ok do
+    let at = Table.get(servers.places, guild)
+
+    if (at != nil) do
+      let none: Home? = nil
+      var places = servers.places
+
+      servers.places = Table.new()
+      Table.delete(&places, guild)
+      servers.places = places
+      servers.all = Array.set(servers.all, at, none)
+      servers.free = [at | servers.free]
+    end
+    :ok
+  end
+end

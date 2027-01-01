@@ -1,0 +1,252 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from zycord.model import {
+  Channel,
+  GithubWebhook,
+  Guild,
+  Id,
+  IncomingWebhook,
+  Message,
+  NewWebhook,
+  SlackWebhook,
+  Webhook,
+  WebhookEdit,
+  WebhookEditByToken,
+  WebhookMessage,
+  WebhookMessageEdit
+}
+
+mod Webhooks do
+  pub fn list_channel_webhooks(channel_id: Id(Channel)) :: Request([Webhook]) do
+    %Request{
+      method: "GET",
+      route: "/channels/{channel_id}/webhooks",
+      path: "/channels/#{Id.show(channel_id)}/webhooks",
+      empty: :list
+    }
+  end
+
+  pub fn create_webhook(channel_id: Id(Channel), body: NewWebhook, reason: String? = nil) :: Request(IncomingWebhook) do
+    %Request{
+      method: "POST",
+      route: "/channels/{channel_id}/webhooks",
+      path: "/channels/#{Id.show(channel_id)}/webhooks",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn get_guild_webhooks(guild_id: Id(Guild)) :: Request([Webhook]) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/webhooks",
+      path: "/guilds/#{Id.show(guild_id)}/webhooks",
+      empty: :list
+    }
+  end
+
+  pub fn get_webhook(webhook_id: Id(Webhook)) :: Request(Webhook) do
+    %Request{method: "GET", route: "/webhooks/{webhook_id}", path: "/webhooks/#{Id.show(webhook_id)}"}
+  end
+
+  pub fn update_webhook(webhook_id: Id(Webhook), body: WebhookEdit, reason: String? = nil) :: Request(Webhook) do
+    %Request{
+      method: "PATCH",
+      route: "/webhooks/{webhook_id}",
+      path: "/webhooks/#{Id.show(webhook_id)}",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn delete_webhook(webhook_id: Id(Webhook), reason: String? = nil) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/webhooks/{webhook_id}",
+      path: "/webhooks/#{Id.show(webhook_id)}",
+      reason: reason
+    }
+  end
+
+  pub fn get_webhook_by_token(webhook_id: Id(Webhook), webhook_token: String) :: Request(Webhook) do
+    %Request{
+      method: "GET",
+      route: "/webhooks/{webhook_id}/{webhook_token}",
+      path: "/webhooks/#{Id.show(webhook_id)}/#{Percent.encoded(webhook_token)}",
+      open: true
+    }
+  end
+
+  pub fn execute_webhook(
+    webhook_id: Id(Webhook),
+    webhook_token: String,
+    body: WebhookMessage,
+    wait: Bool? = nil,
+    thread_id: Id(Channel)? = nil,
+    with_components: Bool? = nil
+  ) :: Request(Message?) do
+    %Request{
+      method: "POST",
+      route: "/webhooks/{webhook_id}/{webhook_token}",
+      path: "/webhooks/#{Id.show(webhook_id)}/#{Percent.encoded(webhook_token)}",
+      query: List.flatten(
+        [Query.flag("wait", wait), Query.id("thread_id", thread_id), Query.flag("with_components", with_components)]
+      ),
+      body: Payload.json(body),
+      open: true,
+      empty: :maybe
+    }
+  end
+
+  pub fn update_webhook_by_token(
+    webhook_id: Id(Webhook),
+    webhook_token: String,
+    body: WebhookEditByToken
+  ) :: Request(Webhook) do
+    %Request{
+      method: "PATCH",
+      route: "/webhooks/{webhook_id}/{webhook_token}",
+      path: "/webhooks/#{Id.show(webhook_id)}/#{Percent.encoded(webhook_token)}",
+      body: Payload.json(body),
+      open: true
+    }
+  end
+
+  pub fn delete_webhook_by_token(webhook_id: Id(Webhook), webhook_token: String) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/webhooks/{webhook_id}/{webhook_token}",
+      path: "/webhooks/#{Id.show(webhook_id)}/#{Percent.encoded(webhook_token)}",
+      open: true
+    }
+  end
+
+  pub fn execute_github_compatible_webhook(
+    webhook_id: Id(Webhook),
+    webhook_token: String,
+    body: GithubWebhook,
+    wait: Bool? = nil,
+    thread_id: Id(Channel)? = nil
+  ) :: Request(Done) do
+    %Request{
+      method: "POST",
+      route: "/webhooks/{webhook_id}/{webhook_token}/github",
+      path: "/webhooks/#{Id.show(webhook_id)}/#{Percent.encoded(webhook_token)}/github",
+      query: List.flatten([Query.flag("wait", wait), Query.id("thread_id", thread_id)]),
+      body: Payload.json(body),
+      open: true
+    }
+  end
+
+  pub fn get_original_webhook_message(
+    webhook_id: Id(Webhook),
+    webhook_token: String,
+    thread_id: Id(Channel)? = nil
+  ) :: Request(Message) do
+    %Request{
+      method: "GET",
+      route: "/webhooks/{webhook_id}/{webhook_token}/messages/@original",
+      path: "/webhooks/#{Id.show(webhook_id)}/#{Percent.encoded(webhook_token)}/messages/@original",
+      query: List.flatten([Query.id("thread_id", thread_id)]),
+      open: true
+    }
+  end
+
+  pub fn update_original_webhook_message(
+    webhook_id: Id(Webhook),
+    webhook_token: String,
+    body: WebhookMessageEdit,
+    thread_id: Id(Channel)? = nil,
+    with_components: Bool? = nil,
+    files: [Upload] = []
+  ) :: Request(Message) do
+    %Request{
+      method: "PATCH",
+      route: "/webhooks/{webhook_id}/{webhook_token}/messages/@original",
+      path: "/webhooks/#{Id.show(webhook_id)}/#{Percent.encoded(webhook_token)}/messages/@original",
+      query: List.flatten([Query.id("thread_id", thread_id), Query.flag("with_components", with_components)]),
+      body: Payload.with_files(body, files),
+      open: true
+    }
+  end
+
+  pub fn delete_original_webhook_message(
+    webhook_id: Id(Webhook),
+    webhook_token: String,
+    thread_id: Id(Channel)? = nil
+  ) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/webhooks/{webhook_id}/{webhook_token}/messages/@original",
+      path: "/webhooks/#{Id.show(webhook_id)}/#{Percent.encoded(webhook_token)}/messages/@original",
+      query: List.flatten([Query.id("thread_id", thread_id)]),
+      open: true
+    }
+  end
+
+  pub fn get_webhook_message(
+    webhook_id: Id(Webhook),
+    webhook_token: String,
+    message_id: Id(Message),
+    thread_id: Id(Channel)? = nil
+  ) :: Request(Message) do
+    %Request{
+      method: "GET",
+      route: "/webhooks/{webhook_id}/{webhook_token}/messages/{message_id}",
+      path: "/webhooks/#{Id.show(webhook_id)}/#{Percent.encoded(webhook_token)}/messages/#{Id.show(message_id)}",
+      query: List.flatten([Query.id("thread_id", thread_id)]),
+      open: true
+    }
+  end
+
+  pub fn update_webhook_message(
+    webhook_id: Id(Webhook),
+    webhook_token: String,
+    message_id: Id(Message),
+    body: WebhookMessageEdit,
+    thread_id: Id(Channel)? = nil,
+    with_components: Bool? = nil,
+    files: [Upload] = []
+  ) :: Request(Message) do
+    %Request{
+      method: "PATCH",
+      route: "/webhooks/{webhook_id}/{webhook_token}/messages/{message_id}",
+      path: "/webhooks/#{Id.show(webhook_id)}/#{Percent.encoded(webhook_token)}/messages/#{Id.show(message_id)}",
+      query: List.flatten([Query.id("thread_id", thread_id), Query.flag("with_components", with_components)]),
+      body: Payload.with_files(body, files),
+      open: true
+    }
+  end
+
+  pub fn delete_webhook_message(
+    webhook_id: Id(Webhook),
+    webhook_token: String,
+    message_id: Id(Message),
+    thread_id: Id(Channel)? = nil
+  ) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/webhooks/{webhook_id}/{webhook_token}/messages/{message_id}",
+      path: "/webhooks/#{Id.show(webhook_id)}/#{Percent.encoded(webhook_token)}/messages/#{Id.show(message_id)}",
+      query: List.flatten([Query.id("thread_id", thread_id)]),
+      open: true
+    }
+  end
+
+  pub fn execute_slack_compatible_webhook(
+    webhook_id: Id(Webhook),
+    webhook_token: String,
+    body: SlackWebhook,
+    wait: Bool? = nil,
+    thread_id: Id(Channel)? = nil
+  ) :: Request(String?) do
+    %Request{
+      method: "POST",
+      route: "/webhooks/{webhook_id}/{webhook_token}/slack",
+      path: "/webhooks/#{Id.show(webhook_id)}/#{Percent.encoded(webhook_token)}/slack",
+      query: List.flatten([Query.flag("wait", wait), Query.id("thread_id", thread_id)]),
+      body: Payload.json(body),
+      open: true,
+      empty: :maybe
+    }
+  end
+end

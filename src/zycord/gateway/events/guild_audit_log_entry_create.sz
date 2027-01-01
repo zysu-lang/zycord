@@ -1,0 +1,25 @@
+from std.codec import { Decode }
+from zycord.model import { AuditLogEntry, Guild, Id }
+
+mod GuildAuditLogEntryCreate do
+  pub struct
+    entry: AuditLogEntry,
+    guild_id: Id(Guild)
+
+  pub struct Extra do
+    guild_id: Id(Guild)
+    derive Decode
+  end
+end
+
+impl Decode, for: GuildAuditLogEntryCreate do
+  pub fn decode(inout d) do
+    Both.read(&d, fn entry: AuditLogEntry, extra: GuildAuditLogEntryCreate.Extra ->
+      %GuildAuditLogEntryCreate{entry: entry, guild_id: extra.guild_id}
+    end)
+  end
+end
+
+impl GatewayEvent, for: GuildAuditLogEntryCreate do
+  pub fn name(type self), do: :guild_audit_log_entry_create
+end

@@ -1,0 +1,37 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod InviteType do
+  pub type InviteType = :guild | :group_dm | :friend | {:unknown, Int}
+
+  pub fn code(value: InviteType) :: Int do
+    case value do
+      :guild -> 0
+      :group_dm -> 1
+      :friend -> 2
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: InviteType do
+    case code do
+      0 -> :guild
+      1 -> :group_dm
+      2 -> :friend
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: InviteType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, InviteType.code(value))
+end
+
+impl Decode, for: InviteType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, InviteType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

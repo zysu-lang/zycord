@@ -1,0 +1,39 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod ThreadSortingMode do
+  pub type ThreadSortingMode = :relevance | :creation_time | :last_message_time | :archive_time | {:unknown, String}
+
+  pub fn code(value: ThreadSortingMode) :: String do
+    case value do
+      :relevance -> "relevance"
+      :creation_time -> "creation_time"
+      :last_message_time -> "last_message_time"
+      :archive_time -> "archive_time"
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: String) :: ThreadSortingMode do
+    case code do
+      "relevance" -> :relevance
+      "creation_time" -> :creation_time
+      "last_message_time" -> :last_message_time
+      "archive_time" -> :archive_time
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: ThreadSortingMode do
+  pub fn encode(value, inout e), do: Encoder.string(&e, ThreadSortingMode.code(value))
+end
+
+impl Decode, for: ThreadSortingMode do
+  pub fn decode(inout d) do
+    case Decoder.string(&d) do
+      {:ok, code} -> {:ok, ThreadSortingMode.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

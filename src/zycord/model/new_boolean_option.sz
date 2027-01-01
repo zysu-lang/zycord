@@ -1,0 +1,49 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewBooleanOption do
+  pub struct @json(name: "type")
+    kind: OptionType = :boolean,
+    name: String,
+    @json(omit_nil: true)
+    name_localizations: %{String => String}? = nil,
+    description: String,
+    @json(omit_nil: true)
+    description_localizations: %{String => String}? = nil,
+    @json(omit_nil: true)
+    required: Bool? = nil
+  derive Encode
+end
+
+impl Decode, for: NewBooleanOption do
+  pub fn decode(inout d) do
+    var one = %NewBooleanOption{name: "", description: ""}
+    var walk = Walk.start(
+      &d,
+      "NewBooleanOption",
+      ["type", "name", "name_localizations", "description", "description_localizations", "required"],
+      10
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewBooleanOption, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = OptionType.of(Walk.int(&walk, &d))
+        1 -> one.name = Walk.text(&walk, &d)
+        2 -> one.name_localizations = Walk.maybe(&walk, &d)
+        3 -> one.description = Walk.text(&walk, &d)
+        4 -> one.description_localizations = Walk.maybe(&walk, &d)
+        _ -> one.required = Walk.maybe_bool(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

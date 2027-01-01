@@ -1,0 +1,14 @@
+from std.codec import { Decode }
+from zycord.model import { Guild, Id }
+
+mod GuildDelete do
+  pub struct
+    id: Id(Guild),
+    # true: an outage. false: the bot left.
+    unavailable: Bool = false
+  derive Decode
+end
+
+impl GatewayEvent, for: GuildDelete do
+  pub fn name(type self), do: :guild_delete
+end

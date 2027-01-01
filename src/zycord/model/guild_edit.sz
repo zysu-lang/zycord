@@ -1,0 +1,49 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+
+mod GuildEdit do
+  pub struct @json(omit_nil: true)
+    name: String? = nil,
+    @json(omit_nil: true)
+    description: Change(String)? = nil,
+    @json(omit_nil: true)
+    region: Change(String)? = nil,
+    @json(omit_nil: true)
+    icon: Change(DataUri)? = nil,
+    @json(omit_nil: true)
+    verification_level: Change(VerificationLevel)? = nil,
+    @json(omit_nil: true)
+    default_message_notifications: Change(NotificationLevel)? = nil,
+    @json(omit_nil: true)
+    explicit_content_filter: Change(GuildExplicitContentFilterType)? = nil,
+    @json(omit_nil: true)
+    preferred_locale: Change(Locale)? = nil,
+    @json(omit_nil: true)
+    afk_timeout: Change(AfkTimeout)? = nil,
+    @json(omit_nil: true)
+    afk_channel_id: Change(Id(Channel))? = nil,
+    @json(omit_nil: true)
+    system_channel_id: Change(Id(Channel))? = nil,
+    @json(omit_nil: true)
+    splash: Change(DataUri)? = nil,
+    @json(omit_nil: true)
+    banner: Change(DataUri)? = nil,
+    @json(omit_nil: true)
+    system_channel_flags: Change(Flags(SystemChannelFlag))? = nil,
+    @json(omit_nil: true)
+    features: Change([String])? = nil,
+    @json(omit_nil: true)
+    discovery_splash: Change(DataUri)? = nil,
+    @json(omit_nil: true)
+    home_header: Change(DataUri)? = nil,
+    @json(omit_nil: true)
+    rules_channel_id: Change(Id(Channel))? = nil,
+    @json(omit_nil: true)
+    safety_alerts_channel_id: Change(Id(Channel))? = nil,
+    @json(omit_nil: true)
+    public_updates_channel_id: Change(Id(Channel))? = nil,
+    @json(omit_nil: true)
+    premium_progress_bar_enabled: Change(Bool)? = nil
+  derive Encode
+end

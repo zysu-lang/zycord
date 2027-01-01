@@ -1,0 +1,41 @@
+from zycord import { Turn, Outcome }
+from zycord.components import { Pattern }
+from zycord.gateway.events import { EventName }
+
+# A function of the bot with its annotation.
+mod Route do
+  pub type What = {:command, Declared}
+    # Kind, pattern, and whether a seal is required.
+    | {:part, Part, Result(Pattern, String), Bool} | {:event, EventName?} | {:every, Int}
+    # Cron fields and zone.
+    | {:at, String, String} | {:suggests, String, String}
+
+  pub type Part = :button | :menu | :form
+
+  pub type Around = (Turn, (Turn) -> Outcome) -> Outcome
+
+  pub type Defer = :no | :everybody | :only_you | :change
+
+  pub struct
+    owner: String,
+    what: What,
+    seen: [Seen] = [],
+    run: (Turn) -> Outcome,
+    guard: Guard,
+    around: [Around] = [],
+    defer: Defer = :no,
+    # Suggestion functions of a command made by value, by option.
+    lines: [{String, (Turn) -> Outcome}] = []
+
+  # Wraps the run: functions of the bot outermost, and the first of each list outside the next.
+  pub fn through(outside: [Around], route: Route, turn: Turn) :: Outcome do
+    wrapped(outside ++ route.around, route.run, turn)
+  end
+
+  fn wrapped(around: [Around], run: (Turn) -> Outcome, turn: Turn) :: Outcome do
+    case around do
+      [] -> run(turn)
+      [first | rest] -> first(turn, fn given -> wrapped(rest, run, given) end)
+    end
+  end
+end

@@ -1,0 +1,46 @@
+# Why the shards stopped for good: retrying would fail again.
+mod GatewayError do
+  pub type GatewayError = :token_refused
+    # 4010 and 4011. With the number that Discord recommends, if known.
+    | {:invalid_shard, Int?} | {:sharding_required, Int?} | {:bad_shards, String} | :invalid_version
+    # 4013 and 4014: a privileged intent is not enabled or not approved.
+    | :invalid_intents | :disallowed_intents | {:closed, Int, String} | {:no_information, String}
+    # Sessions kept ending at once. With the sessions left today.
+    | {:looping, Int} | :timeout | :crashed | :ended
+
+  pub fn show(error: GatewayError) :: String do
+    case error do
+      :token_refused -> "Discord refused the token of the bot (4004)"
+
+      {:invalid_shard, number} -> "Discord refused this number of shards (4010)#{recommended(number)}"
+
+      {:sharding_required, number} -> "the bot is in too many guilds for so few shards (4011)#{recommended(number)}"
+
+      {:bad_shards, why} -> "the shards of the configuration cannot be: #{why}"
+
+      :invalid_version -> "Discord does not speak this version of the gateway any more (4012)"
+
+      :invalid_intents -> "the intents are a number that Discord does not know (4013)"
+
+      :disallowed_intents ->
+        "the bot asked for a privileged intent that is not on in its page, under Bot, or was not approved (4014)"
+
+      {:closed, code, reason} -> "Discord closed the connection with #{code} #{reason}"
+
+      {:no_information, why} -> "the address of the gateway did not come: #{why}"
+
+      {:looping, left} ->
+        "each session ended as soon as it began, and #{left} are left today: they are kept for when the bot is mended"
+
+      :timeout -> "it took too long"
+
+      :crashed -> "a part of the gateway failed too often"
+
+      :ended -> "the shards were closed"
+    end
+  end
+
+  fn recommended(number: Int?) :: String do
+    if (number == nil), do: "", else: "; it recommends #{number}, or `shards: :auto` in the configuration"
+  end
+end

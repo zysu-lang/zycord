@@ -1,0 +1,29 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod VoiceStatusEdit do
+  pub struct @json(omit_nil: true)
+    status: String? = nil
+  derive Encode
+end
+
+impl Decode, for: VoiceStatusEdit do
+  pub fn decode(inout d) do
+    var one = %VoiceStatusEdit{}
+    var walk = Walk.start(&d, "VoiceStatusEdit", ["status"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: VoiceStatusEdit, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.status = Walk.maybe_text(&walk, &d)
+    end
+    :ok
+  end
+end

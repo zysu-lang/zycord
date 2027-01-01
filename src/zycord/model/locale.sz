@@ -1,0 +1,103 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod Locale do
+  pub type Known =
+    | :ar | :bg | :cs | :da | :de | :el | :en_gb | :en_us | :es_419 | :es_es | :fi | :fr | :he | :hi | :hr | :hu | :id
+    | :it | :ja | :ko | :lt | :nl | :no | :pl | :pt_br | :ro | :ru | :sv_se | :th | :tr | :uk | :vi | :zh_cn | :zh_tw
+
+  pub type Locale = Known | {:unknown, String}
+
+  pub fn code(value: Locale) :: String do
+    case value do
+      :ar -> "ar"
+      :bg -> "bg"
+      :cs -> "cs"
+      :da -> "da"
+      :de -> "de"
+      :el -> "el"
+      :en_gb -> "en-GB"
+      :en_us -> "en-US"
+      :es_419 -> "es-419"
+      :es_es -> "es-ES"
+      :fi -> "fi"
+      :fr -> "fr"
+      :he -> "he"
+      :hi -> "hi"
+      :hr -> "hr"
+      :hu -> "hu"
+      :id -> "id"
+      :it -> "it"
+      :ja -> "ja"
+      :ko -> "ko"
+      :lt -> "lt"
+      :nl -> "nl"
+      :no -> "no"
+      :pl -> "pl"
+      :pt_br -> "pt-BR"
+      :ro -> "ro"
+      :ru -> "ru"
+      :sv_se -> "sv-SE"
+      :th -> "th"
+      :tr -> "tr"
+      :uk -> "uk"
+      :vi -> "vi"
+      :zh_cn -> "zh-CN"
+      :zh_tw -> "zh-TW"
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: String) :: Locale do
+    case code do
+      "ar" -> :ar
+      "bg" -> :bg
+      "cs" -> :cs
+      "da" -> :da
+      "de" -> :de
+      "el" -> :el
+      "en-GB" -> :en_gb
+      "en-US" -> :en_us
+      "es-419" -> :es_419
+      "es-ES" -> :es_es
+      "fi" -> :fi
+      "fr" -> :fr
+      "he" -> :he
+      "hi" -> :hi
+      "hr" -> :hr
+      "hu" -> :hu
+      "id" -> :id
+      "it" -> :it
+      "ja" -> :ja
+      "ko" -> :ko
+      "lt" -> :lt
+      "nl" -> :nl
+      "no" -> :no
+      "pl" -> :pl
+      "pt-BR" -> :pt_br
+      "ro" -> :ro
+      "ru" -> :ru
+      "sv-SE" -> :sv_se
+      "th" -> :th
+      "tr" -> :tr
+      "uk" -> :uk
+      "vi" -> :vi
+      "zh-CN" -> :zh_cn
+      "zh-TW" -> :zh_tw
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: Locale do
+  pub fn encode(value, inout e), do: Encoder.string(&e, Locale.code(value))
+end
+
+impl Decode, for: Locale do
+  pub fn decode(inout d) do
+    case Decoder.string(&d) do
+      {:ok, code} -> {:ok, Locale.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

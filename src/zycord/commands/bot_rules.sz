@@ -1,0 +1,336 @@
+from zycord.model import { Intent }
+from zycord.processes import { Cron }
+from zycord.cache import { Cache, Kinds }
+from zycord.components import { Pattern }
+from zycord.gateway.events import { EventName }
+
+# All rules for a bot. Works only on values, so that it runs both at compile time (`ProgramCheck`) and on opening
+# (`Opening`).
+mod BotRules do
+  pub struct Asked do
+    answer_ms: Int
+    run_ms: Int
+    event_ms: Int
+    most_runs: Int
+    stop_ms: Int
+    message_content: Bool
+    intents: [Intent]
+    cache: [Remembered]
+    # Whether all functions are known. At compile time, those from `made:` are not.
+    whole: Bool = true
+  end
+
+  pub type Remembered =
+    | :none | :servers | :channels | :threads | :roles | :emojis | :stickers | :voice | :members | :presences
+    | :messages
+
+  pub fn faults(asked: Asked, all: [Sketch]) :: [Fault] do
+    let {_, wrong} = remembered(asked.cache, intents(asked, all))
+    let alone = if (all == [] and asked.whole) do
+      Fault.at(
+        :bot,
+        ["@Bot.app has nothing: name the modules of the bot in commands:, components:, events: and tasks:"]
+      )
+    else
+      []
+    end
+    let offers = List.flat_map(all, fn one ->
+      case one.what do
+        {:suggests, module, name} -> ["#{module}.#{name}"]
+        _ -> []
+      end
+    end)
+
+    alone ++ Fault.at(:bot, times(asked)) ++ CommandRules.found(Sketch.commands(all)) ++
+      List.flat_map(all, fn one -> of_function(one, offers) end) ++ met(all) ++
+      Fault.at(:bot, if (asked.whole), do: wrong, else: []) ++ without_cache(all, asked.cache)
+  end
+
+  fn events(all: [Sketch]) :: [EventName] do
+    List.uniq(List.flat_map(all, fn one ->
+      case one.what do
+        {:event, name} when name != nil -> [name]
+        _ -> []
+      end
+    end))
+  end
+
+  pub fn intents(asked: Asked, all: [Sketch]) :: [Intent] do
+    let text: [Intent] = if (asked.message_content), do: [:message_content], else: []
+
+    List.uniq(List.flat_map(events(all), fn name -> EventName.intents(name) end) ++ text ++ asked.intents)
+  end
+
+  pub fn remembered(asked: [Remembered], intents: [Intent]) :: {[Kinds.Kind], [String]} do
+    let named = List.flat_map(asked, fn one -> kind(one) end)
+
+    cond do
+      asked == [] -> {Cache.kinds_of(intents), []}
+
+      asked == [:none] -> {[], []}
+
+      List.member?(asked, :none) -> {[], ["@Bot.app: cache: has :none beside other kinds; write it alone"]}
+
+      true ->
+        case Cache.kinds(named, intents) do
+          {:ok, kinds} -> {kinds, []}
+
+          {:error, faults} ->
+            {[], List.map(faults, fn why -> "@Bot.app: #{why}; name it in intents:, or leave the kind out" end)}
+        end
+    end
+  end
+
+  fn kind(one: Remembered) :: [Kinds.Kind] do
+    case one do
+      :none -> []
+      :servers -> [:servers]
+      :channels -> [:channels]
+      :threads -> [:threads]
+      :roles -> [:roles]
+      :emojis -> [:emojis]
+      :stickers -> [:stickers]
+      :voice -> [:voice]
+      :members -> [:members]
+      :presences -> [:presences]
+      :messages -> [:messages]
+    end
+  end
+
+  fn without_cache(all: [Sketch], asked: [Remembered]) :: [Fault] do
+    if (asked != [:none]) do
+      []
+    else
+      List.flat_map(all, fn one ->
+        case List.find(["Cache", "before"], fn word -> List.member?(one.seen, {:place, word}) end) do
+          nil -> []
+
+          word ->
+            let why = "#{one.owner}: it reads the cache, and cache: of @Bot.app keeps nothing"
+
+            Fault.at({:reads, one.owner, word}, [why])
+        end
+      end)
+    end
+  end
+
+  fn times(note: Asked) :: [String] do
+    let answer = if (note.answer_ms < 1 or note.answer_ms > 3000) do
+      ["@Bot.app: answer_ms: #{note.answer_ms} is not from 1 to 3000, and Discord waits 3 s"]
+    else
+      []
+    end
+    let run = if (note.run_ms < note.answer_ms or note.run_ms > 900000) do
+      ["@Bot.app: run_ms: #{note.run_ms} is not from answer_ms: to 900000, and Discord takes answers for 15 minutes"]
+    else
+      []
+    end
+    let least = if (note.event_ms < 1 or note.most_runs < 1 or note.stop_ms < 0) do
+      ["@Bot.app: event_ms: and most_runs: are at least 1, and stop_ms: at least 0"]
+    else
+      []
+    end
+
+    answer ++ run ++ least
+  end
+
+  fn of_function(one: Sketch, offers: [String]) :: [Fault] do
+    let owner = one.owner
+    let faults = case one.what do
+      {:command, declared} -> of_command(declared, one.seen, offers)
+
+      {:part, part, pattern, _} -> of_part(owner, part, pattern, one.seen)
+
+      {:event, nil} ->
+        Fault.of(
+          owner,
+          ["it hears no event, or more than one: write one parameter as @Bot.event message: MessageCreate"]
+        )
+
+      {:event, {:unknown, written}} ->
+        let why = "#{owner}: #{written} is no event of Discord: write the type of one, as @Bot.event message: " <>
+          "MessageCreate; they are in zycord.gateway.events"
+
+        Fault.at({:reads, owner, "event"}, [why])
+
+      {:event, _} -> strange(owner, one.seen, ["event", "before", "Arrival", "Rest", "Cache", "CommandList"])
+
+      {:every, ms} ->
+        Fault.of(owner, if (ms < 1), do: ["@Bot.every(#{ms}) is not at least 1 ms"], else: []) ++
+          strange(owner, one.seen, ["Rest", "Cache", "CommandList"])
+
+      {:at, text, _} -> Fault.of(owner, clock(text)) ++ strange(owner, one.seen, ["Rest", "Cache", "CommandList"])
+
+      {:suggests, _, _} -> strange(owner, one.seen, ["typed", "Context", "Rest", "Cache", "CommandList"])
+    end
+
+    faults ++ Fault.of(owner, Guard.faults(one.guard))
+  end
+
+  fn clock(text: String) :: [String] do
+    case Cron.read(text) do
+      {:ok, _} -> []
+      {:error, why} -> [why]
+    end
+  end
+
+  pub fn word(seen: Seen) :: String do
+    case seen do
+      {:option, _} -> "option"
+      {:piece, _} -> "piece"
+      {:picked, _} -> "picked"
+      {:form, _} -> "form"
+      {:event, _} -> "event"
+      {:target, _} -> "target"
+      {:place, name} -> name
+    end
+  end
+
+  fn strange(owner: String, seen: [Seen], good: [String]) :: [Fault] do
+    let bad = List.filter(List.map(seen, fn one -> word(one) end), fn name -> not List.member?(good, name) end)
+
+    List.flat_map(List.uniq(bad), fn name ->
+      let why = case name do
+        "Context" -> "there is no Context here, for nobody used anything"
+        "Arrival" -> "an Arrival is only in a function with @Bot.on"
+        "before" -> "@Bot.before is only in a function with @Bot.on"
+        _ -> "@Bot.#{name} has nothing to read here"
+      end
+
+      Fault.at({:reads, owner, name}, ["#{owner}: #{why}"])
+    end)
+  end
+
+  fn of_command(declared: Declared, seen: [Seen], offers: [String]) :: [Fault] do
+    let owner = declared.owner
+
+    case declared.kind do
+      :chat ->
+        strange(owner, seen, ["option", "Context", "Rest", "Cache", "CommandList"]) ++
+          List.flat_map(declared.options, fn one -> suggested(owner, one, offers) end)
+
+      :user ->
+        strange(owner, seen, ["target", "Context", "Rest", "Cache", "CommandList"]) ++
+          target(owner, seen, :user, "@Bot.target who: User")
+
+      :message ->
+        strange(owner, seen, ["target", "Context", "Rest", "Cache", "CommandList"]) ++
+          target(owner, seen, :message, "@Bot.target message: Message")
+    end
+  end
+
+  fn target(owner: String, seen: [Seen], place: Declared.Kind, advice: String) :: [Fault] do
+    let other = List.any?(seen, fn one ->
+      case one do
+        {:target, found} -> found != place
+        _ -> false
+      end
+    end)
+
+    Fault.at(
+      {:reads, owner, "target"},
+      if (other), do: ["#{owner}: this menu gives something else: write #{advice}"], else: []
+    )
+  end
+
+  fn suggested(owner: String, option: OptionDecl, offers: [String]) :: [Fault] do
+    case option.suggest do
+      nil -> []
+
+      asked when List.member?(offers, "#{asked.module}.#{asked.name}") -> []
+
+      asked ->
+        let why = "#{owner}: #{option.name}: suggest: names #{asked.module}.#{asked.name}; it has no @Bot.suggests, " <>
+          "or its module is not in commands:"
+
+        Fault.at({:option, owner, option.name}, [why])
+    end
+  end
+
+  fn of_part(owner: String, part: Route.Part, pattern: Result(Pattern, String), seen: [Seen]) :: [Fault] do
+    let good = case part do
+      :button -> ["piece", "Context", "Rest", "Cache", "CommandList"]
+      :menu -> ["piece", "picked", "Context", "Rest", "Cache", "CommandList"]
+      :form -> ["piece", "form", "Context", "Rest", "Cache", "CommandList"]
+    end
+    let forms = List.flat_map(seen, fn one ->
+      case one do
+        {:form, shape} -> List.map(shape.faults, fn why -> "#{owner}: #{shape.name}: #{why}" end)
+        _ -> []
+      end
+    end)
+    let inside = List.count(seen, fn one -> List.member?(["picked", "form"], word(one)) end)
+    let none = cond do
+      part == :menu and inside == 0 ->
+        ["it does not say what the menu gives: write a parameter as @Bot.picked roles: [Role]"]
+
+      part == :form and inside == 0 ->
+        ["it does not say which form it is: write a parameter as @Bot.form report: Report"]
+
+      true -> []
+    end
+
+    strange(owner, seen, good) ++ Fault.at({:reads, owner, "form"}, forms) ++ Fault.of(owner, none) ++ case pattern do
+      {:error, why} -> Fault.of(owner, [why])
+      {:ok, read} -> named(owner, read, seen)
+    end
+  end
+
+  # Every {} needs a parameter, and every @Bot.piece a {}.
+  fn named(owner: String, pattern: Pattern, seen: [Seen]) :: [Fault] do
+    let asked = List.flat_map(seen, fn one ->
+      case one do
+        {:piece, name} -> [name]
+        _ -> []
+      end
+    end)
+    let written = Pattern.named(pattern.parts)
+    let unread = List.filter(written, fn name -> not List.member?(asked, name) end)
+
+    List.flat_map(List.filter(asked, fn name -> not List.member?(written, name) end), fn name ->
+      Fault.at({:param, owner, name}, ["#{owner}: \"#{pattern.text}\" has no {#{name}}"])
+    end) ++ Fault.of(
+      owner,
+      List.map(unread, fn name -> "no parameter reads the {#{name}} of \"#{pattern.text}\"" end)
+    )
+  end
+
+  fn met(all: [Sketch]) :: [Fault] do
+    let none: %{String => [Sketch]} = Map.new()
+    let {faults, _} = List.reduce(all, {[], none}, fn one, state ->
+      let {found, known} = state
+
+      case door(one.what) do
+        nil -> {found, known}
+
+        name ->
+          let before = Map.get(known, name)
+          let others = if (before == nil), do: [], else: before
+          let new = case List.find(List.reverse(others), fn other -> same?(other, one) end) do
+            nil -> []
+            first -> Fault.of(one.owner, ["#{first.owner} already hears the same custom_id"])
+          end
+
+          {new ++ found, Map.put(known, name, [one | others])}
+      end
+    end)
+
+    List.reverse(faults)
+  end
+
+  fn door(what: Route.What) :: String? do
+    case what do
+      {:part, part, {:ok, pattern}, sealed} ->
+        "#{part} #{sealed} #{List.length(pattern.parts)} #{List.take(pattern.parts, 1)}"
+
+      _ -> nil
+    end
+  end
+
+  fn same?(a: Sketch, b: Sketch) :: Bool do
+    case {a.what, b.what} do
+      {{:part, _, {:ok, first}, _}, {:part, _, {:ok, second}, _}} -> Pattern.meets?(first, second)
+      _ -> false
+    end
+  end
+end

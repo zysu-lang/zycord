@@ -1,0 +1,48 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod EmbeddedActivityInstance do
+  pub struct
+    application_id: Id(Application),
+    instance_id: String,
+    launch_id: String,
+    location: ActivityLocation,
+    users: [Id(User)]
+end
+
+impl Decode, for: EmbeddedActivityInstance do
+  pub fn decode(inout d) do
+    var one = %EmbeddedActivityInstance{
+      application_id: Id.of(0),
+      instance_id: "",
+      launch_id: "",
+      location: {:other, :null},
+      users: []
+    }
+    var walk = Walk.start(
+      &d,
+      "EmbeddedActivityInstance",
+      ["application_id", "instance_id", "launch_id", "location", "users"],
+      31
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: EmbeddedActivityInstance, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.application_id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.instance_id = Walk.text(&walk, &d)
+        2 -> one.launch_id = Walk.text(&walk, &d)
+        3 -> one.location = Walk.value(&walk, &d, one.location)
+        _ -> one.users = Walk.value(&walk, &d, one.users)
+      end
+    end
+    :ok
+  end
+end

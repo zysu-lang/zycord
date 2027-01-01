@@ -1,0 +1,68 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod NameplatePalette do
+  pub type NameplatePalette =
+    | :crimson
+    | :berry
+    | :sky
+    | :teal
+    | :forest
+    | :bubble_gum
+    | :violet
+    | :cobalt
+    | :clover
+    | :lemon
+    | :white
+    | :black
+    | {:unknown, String}
+
+  pub fn code(value: NameplatePalette) :: String do
+    case value do
+      :crimson -> "crimson"
+      :berry -> "berry"
+      :sky -> "sky"
+      :teal -> "teal"
+      :forest -> "forest"
+      :bubble_gum -> "bubble_gum"
+      :violet -> "violet"
+      :cobalt -> "cobalt"
+      :clover -> "clover"
+      :lemon -> "lemon"
+      :white -> "white"
+      :black -> "black"
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: String) :: NameplatePalette do
+    case code do
+      "crimson" -> :crimson
+      "berry" -> :berry
+      "sky" -> :sky
+      "teal" -> :teal
+      "forest" -> :forest
+      "bubble_gum" -> :bubble_gum
+      "violet" -> :violet
+      "cobalt" -> :cobalt
+      "clover" -> :clover
+      "lemon" -> :lemon
+      "white" -> :white
+      "black" -> :black
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: NameplatePalette do
+  pub fn encode(value, inout e), do: Encoder.string(&e, NameplatePalette.code(value))
+end
+
+impl Decode, for: NameplatePalette do
+  pub fn decode(inout d) do
+    case Decoder.string(&d) do
+      {:ok, code} -> {:ok, NameplatePalette.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

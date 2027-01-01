@@ -1,0 +1,45 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod RuleTriggerType do
+  pub type RuleTriggerType = :keyword | :ml_spam
+    # Word lists of Discord: see `KeywordPreset`.
+    | :default_keyword_list | :mention_spam
+    # Keywords in the profile of a member.
+    | :user_profile | {:unknown, Int}
+
+  pub fn code(value: RuleTriggerType) :: Int do
+    case value do
+      :keyword -> 1
+      :ml_spam -> 3
+      :default_keyword_list -> 4
+      :mention_spam -> 5
+      :user_profile -> 6
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: RuleTriggerType do
+    case code do
+      1 -> :keyword
+      3 -> :ml_spam
+      4 -> :default_keyword_list
+      5 -> :mention_spam
+      6 -> :user_profile
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: RuleTriggerType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, RuleTriggerType.code(value))
+end
+
+impl Decode, for: RuleTriggerType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, RuleTriggerType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

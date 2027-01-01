@@ -1,0 +1,26 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod BlockMessageDetail do
+  pub struct custom_message: String? = nil
+end
+
+impl Decode, for: BlockMessageDetail do
+  pub fn decode(inout d) do
+    var one = %BlockMessageDetail{}
+    var walk = Walk.start(&d, "BlockMessageDetail", ["custom_message"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: BlockMessageDetail, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.custom_message = Walk.maybe_text(&walk, &d)
+    end
+    :ok
+  end
+end

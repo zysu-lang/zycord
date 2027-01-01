@@ -1,0 +1,18 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+mod RoleFlag do
+  pub type RoleFlag = :in_prompt
+end
+
+impl Flag, for: RoleFlag do
+  pub fn bit(flag) do
+    case flag do
+      :in_prompt -> 0
+    end
+  end
+
+  pub fn all(type self) do
+    [:in_prompt]
+  end
+
+  pub fn text?(type self), do: false
+end

@@ -1,0 +1,35 @@
+from zycord.model import { Intent }
+
+# What a cache can keep, and the intents that keep it up to date.
+mod Kinds do
+  pub type Kind =
+    | :servers | :channels | :threads | :roles | :emojis | :stickers | :voice | :members | :presences | :messages
+
+  pub fn all() :: [Kind] do
+    [:servers, :channels, :threads, :roles, :emojis, :stickers, :voice, :members, :presences, :messages]
+  end
+
+  # Without one of these it would go stale unnoticed.
+  pub fn intents(kind: Kind) :: [Intent] do
+    case kind do
+      :servers -> [:guilds]
+      :channels -> [:guilds]
+      :threads -> [:guilds]
+      :roles -> [:guilds]
+      :emojis -> [:guilds, :guild_expressions]
+      :stickers -> [:guilds, :guild_expressions]
+      :voice -> [:guilds, :guild_voice_states]
+      :members -> [:guilds, :guild_members]
+      :presences -> [:guilds, :guild_presences]
+      :messages -> [:guild_messages]
+    end
+  end
+
+  pub fn missing(kind: Kind, asked: [Intent]) :: [Intent] do
+    if (kind == :messages and List.member?(asked, :direct_messages)) do
+      []
+    else
+      List.filter(intents(kind), fn one -> not List.member?(asked, one) end)
+    end
+  end
+end

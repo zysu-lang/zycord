@@ -1,0 +1,35 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod ThreadList do
+  pub struct
+    threads: [Thread],
+    members: [ThreadMember],
+    has_more: Bool,
+    first_messages: [Message]? = nil
+end
+
+impl Decode, for: ThreadList do
+  pub fn decode(inout d) do
+    var one = %ThreadList{threads: [], members: [], has_more: false}
+    var walk = Walk.start(&d, "ThreadList", ["threads", "members", "has_more", "first_messages"], 7)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ThreadList, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.threads = Walk.value(&walk, &d, one.threads)
+        1 -> one.members = Walk.value(&walk, &d, one.members)
+        2 -> one.has_more = Walk.bool(&walk, &d)
+        _ -> one.first_messages = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

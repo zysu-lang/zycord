@@ -1,0 +1,72 @@
+from zycord.model import { Entity }
+
+# A request as a value, sent by `Rest.ask`. `t` is the type of the answer.
+mod Request do
+  # What an empty answer means: :list gives [] for null, and :maybe gives nil.
+  pub type Empty = :wrong | :list | :maybe
+
+  pub struct Request(t) do
+    method: String
+    # The path as documented, "/channels/{channel_id}/messages". Safe for logs, unlike `path`, which may have a token.
+    route: String
+    hidden path: String
+    query: Query.Pairs = []
+    # May contain tokens and files.
+    hidden body: Payload = :none
+    # Sent without the bot token, because the path has its own.
+    open: Bool = false
+    # Set by `for_interaction`.
+    of_interaction: Bool = false
+    # Needs a user token, so a 401 says nothing about the bot token.
+    of_user: Bool = false
+    reason: String? = nil
+    empty: Empty = :wrong
+  end
+
+  pub type Sent = Request(Entity)
+
+  pub fn sent(request: Request(t)) :: Sent do
+    %Request{
+      method: request.method,
+      route: request.route,
+      path: request.path,
+      query: request.query,
+      body: request.body,
+      open: request.open,
+      of_interaction: request.of_interaction,
+      of_user: request.of_user,
+      reason: request.reason
+    }
+  end
+
+  # The global limit that counts it.
+  pub type Door = :token | :address | :interaction
+
+  pub fn door(request: Request(t)) :: Door do
+    cond do
+      request.of_interaction or String.starts_with?(request.route, "/interactions/") -> :interaction
+      request.open -> :address
+      true -> :token
+    end
+  end
+
+  # Marks a webhook request that answers an interaction, which Discord counts apart:
+  #
+  #   Rest.ask(rest, Request.for_interaction(Webhooks.execute_webhook(application, token, message)))
+  pub fn for_interaction(request: Request(t)) :: Request(t), do: %Request{request | of_interaction: true}
+
+  # The channel, guild or webhook that has its own limit.
+  pub fn resource(request: Request(t)) :: String do
+    let names = String.split(request.route, "/")
+    let values = String.split(request.path, "/")
+
+    case List.zip(names, values) do
+      [_, {"channels", _}, {_, id} | _] -> id
+      [_, {"guilds", _}, {"{guild_id}", id} | _] -> id
+      [_, {"webhooks", _}, {_, id}, {"{webhook_token}", token} | _] -> id <> "/" <> token
+      [_, {"webhooks", _}, {_, id} | _] -> id
+      [_, {"interactions", _}, {_, id} | _] -> id
+      _ -> ""
+    end
+  end
+end

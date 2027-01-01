@@ -1,0 +1,65 @@
+from std.text import { Json }
+from std.codec import { Decode }
+from zycord.model import {
+  Application,
+  Entitlement,
+  Flags,
+  Guild,
+  GuildChannel,
+  Id,
+  Interaction,
+  InteractionContextType,
+  InteractionType,
+  Locale,
+  Message,
+  OwnMember,
+  Permission,
+  User
+}
+
+# A command, component or modal was used. Must be answered in 3 seconds.
+mod InteractionCreate do
+  pub struct GuildBrief do
+    id: Id(Guild)
+    locale: Locale? = nil
+    features: [String] = []
+    derive Decode
+  end
+
+  pub struct
+    id: Id(Interaction),
+    application_id: Id(Application),
+    @json(name: "type")
+    kind: InteractionType,
+    data: InteractionData? = nil,
+    guild: GuildBrief? = nil,
+    guild_id: Id(Guild)? = nil,
+    channel: GuildChannel? = nil,
+    # `member` in a guild and `user` in a direct message: `who` covers both.
+    member: OwnMember? = nil,
+    user: User? = nil,
+    # Lets anyone answer as the app for 15 minutes.
+    hidden token: String,
+    version: Int = 1,
+    message: Message? = nil,
+    app_permissions: Flags(Permission)? = nil,
+    locale: Locale? = nil,
+    guild_locale: Locale? = nil,
+    entitlements: [Entitlement] = [],
+    # By installation type: "0" has the guild id, and "1" the user id.
+    authorizing_integration_owners: %{String => String} = %{},
+    context: InteractionContextType? = nil,
+    attachment_size_limit: Int? = nil
+  derive Decode
+
+  pub fn who(interaction: InteractionCreate) :: User? do
+    case interaction.member do
+      nil -> interaction.user
+      member -> member.user
+    end
+  end
+end
+
+impl GatewayEvent, for: InteractionCreate do
+  pub fn name(type self), do: :interaction_create
+end

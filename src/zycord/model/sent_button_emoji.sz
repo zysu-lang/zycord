@@ -1,0 +1,33 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod SentButtonEmoji do
+  pub struct
+    id: Id(Emoji)? = nil,
+    name: String,
+    animated: Bool? = nil
+end
+
+impl Decode, for: SentButtonEmoji do
+  pub fn decode(inout d) do
+    var one = %SentButtonEmoji{name: ""}
+    var walk = Walk.start(&d, "SentButtonEmoji", ["id", "name", "animated"], 2)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: SentButtonEmoji, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        1 -> one.name = Walk.text(&walk, &d)
+        _ -> one.animated = Walk.maybe_bool(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

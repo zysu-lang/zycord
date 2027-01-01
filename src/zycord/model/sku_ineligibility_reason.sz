@@ -1,0 +1,37 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod SKUIneligibilityReason do
+  pub type SKUIneligibilityReason = :other | :owns_sku_or_bundle_component | :platform_restriction | {:unknown, Int}
+
+  pub fn code(value: SKUIneligibilityReason) :: Int do
+    case value do
+      :other -> 0
+      :owns_sku_or_bundle_component -> 1
+      :platform_restriction -> 2
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: SKUIneligibilityReason do
+    case code do
+      0 -> :other
+      1 -> :owns_sku_or_bundle_component
+      2 -> :platform_restriction
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: SKUIneligibilityReason do
+  pub fn encode(value, inout e), do: Encoder.int(&e, SKUIneligibilityReason.code(value))
+end
+
+impl Decode, for: SKUIneligibilityReason do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, SKUIneligibilityReason.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

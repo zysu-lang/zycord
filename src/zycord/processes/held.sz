@@ -1,0 +1,64 @@
+from std.io import { Log }
+from std.os import { Processes }
+from std.os.Processes import { ExitReason }
+
+# A value with a `close:`, as a transaction. A separate process owns it, so it is closed even if the function fails or
+# times out.
+mod Held do
+  pub type Made(t, stop) = {:made, t} | {:stopped, stop} | :closed
+
+  pub type Message(t, stop) =
+    | {:value, Reply(Made(t, stop))}
+    | {:close, Reply(Made(t, stop))}
+    | {:DOWN, AnyPid, ExitReason}
+
+  pub fn hold(make: () -> Result(t, stop), close: (t) -> :ok, owner: Pid(x)) :: Pid(Message(t, stop)) do
+    spawn fn -> making(make, close, owner) end
+  end
+
+  pub fn value(held: Pid(Message(t, stop))) :: {:ok, t} | {:stopped, stop} | :broken do
+    case try_call(held, fn asker -> {:value, asker} end, timeout: -1) do
+      {:ok, {:made, value}} -> {:ok, value}
+      {:ok, {:stopped, why}} -> {:stopped, why}
+      _ -> :broken
+    end
+  end
+
+  pub fn close(held: Pid(Message(t, stop)), name: String) :: :ok do
+    case try_call(held, fn asker -> {:close, asker} end, timeout: -1) do
+      {:ok, _} -> :ok
+      {:error, why} -> Log.error("#{name} broke while its value was closed: #{why}")
+    end
+  end
+
+  fn making(make: () -> Result(t, stop), close: (t) -> :ok, owner: Pid(x)) :: :ok receives Message(t, stop) do
+    Processes.monitor(owner)
+    case make() do
+      {:ok, value} -> keeping(value, close)
+      {:error, why} -> stopping(why)
+    end
+  end
+
+  fn stopping(why: stop) :: :ok receives Message(t, stop) do
+    receive do
+      {:value, asker} -> reply asker, {:stopped, why}
+      {:close, asker} -> reply asker, :closed
+      {:DOWN, _, _} -> :ok
+    end
+  end
+
+  fn keeping(value: t, close: (t) -> :ok) :: :ok receives Message(t, stop) do
+    receive do
+      {:value, asker} ->
+        reply asker, {:made, value}
+        keeping(value, close)
+
+      {:close, asker} ->
+        close(value)
+        reply asker, :closed
+
+      {:DOWN, _, _} ->
+        close(value)
+    end
+  end
+end

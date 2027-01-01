@@ -1,0 +1,16 @@
+from std.codec import { Decode }
+from zycord.model import { Subscription, Tagged, Tagged }
+
+mod SubscriptionUpdate do
+  pub struct subscription: Subscription
+end
+
+impl Decode, for: SubscriptionUpdate do
+  pub fn decode(inout d) do
+    Tagged.wrapped(&d, fn subscription: Subscription -> %SubscriptionUpdate{subscription: subscription} end)
+  end
+end
+
+impl GatewayEvent, for: SubscriptionUpdate do
+  pub fn name(type self), do: :subscription_update
+end

@@ -1,0 +1,14 @@
+from std.codec import { Decode }
+from zycord.model import { Channel, Guild, Id }
+
+mod InviteDelete do
+  pub struct
+    channel_id: Id(Channel),
+    guild_id: Id(Guild)? = nil,
+    code: String
+  derive Decode
+end
+
+impl GatewayEvent, for: InviteDelete do
+  pub fn name(type self), do: :invite_delete
+end

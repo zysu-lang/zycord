@@ -1,0 +1,63 @@
+from zycord import { Bot }
+from std.codec import { Codec }
+from std.compile.annotations import { CompileError, TypeShape }
+
+# Checks forms and choices at compile time.
+mod NoteCheck do
+  pub type Shape = TypeShape(Codec.NoNote, Codec.NoNote, Codec.NoNote, Bot.Field, Bot.Label)
+
+  type Line = TypeShape.FieldShape(Bot.Field)
+
+  type Variant = TypeShape.VariantShape(Codec.NoNote, Codec.NoNote, Codec.NoNote, Bot.Field, Bot.Label)
+
+  pub compile fn errors(shape: Shape) :: [CompileError] do
+    case shape do
+      {:struct, info, _, _, fields} ->
+        let count = List.length(fields)
+        let own = if (count > 5), do: ["the form #{info.name} has #{count} fields, and Discord takes 5"], else: []
+
+        List.map(own, fn why -> CompileError.at(info.at, why) end) ++ List.flat_map(fields, fn one -> of_line(one) end)
+
+      {:union, info, _, _, variants} ->
+        let count = List.length(variants)
+        let own = if (count > 25), do: ["#{info.name} has #{count} choices, and Discord takes 25"], else: []
+
+        List.map(own, fn why -> CompileError.at(info.at, why) end) ++
+          List.flat_map(variants, fn one -> of_variant(one) end)
+    end
+  end
+
+  compile fn of_line(line: Line) :: [CompileError] do
+    let {:field, info, note} = line
+
+    # A missing annotation leaves an empty label, also an error.
+    case FormKind.of(info.holds) do
+      nil -> [CompileError.at(info.at, FormRules.other_type(info.name, info.type_text))]
+
+      kind ->
+        List.map(FormRules.faults(note, kind), fn why -> CompileError.at(info.at, "#{info.name}: #{why}") end)
+    end
+  end
+
+  compile fn of_variant(variant: Variant) :: [CompileError] do
+    let {:variant, info, note, _} = variant
+    let said = note.text
+    let about = note.about
+    let size = if (said == nil), do: String.length(info.tag), else: String.length(said)
+    let more = if (about == nil), do: 1, else: String.length(about)
+
+    let bare = if (info.shape == :bare) do
+      []
+    else
+      [":#{info.tag} holds something, and a choice is only an atom"]
+    end
+    let name = if (size < 1 or size > 100) do
+      ["the text has #{size} characters, and Discord takes 1 to 100"]
+    else
+      []
+    end
+    let long = if (more < 1 or more > 100), do: ["about: has #{more} characters, and Discord takes 1 to 100"], else: []
+
+    List.map(bare ++ name ++ long, fn why -> CompileError.at(info.at, why) end)
+  end
+end

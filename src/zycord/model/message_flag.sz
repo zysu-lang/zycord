@@ -1,0 +1,47 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+mod MessageFlag do
+  pub type MessageFlag =
+    | :crossposted | :is_crosspost | :suppress_embeds | :source_message_deleted | :urgent | :has_thread | :ephemeral
+    | :loading | :failed_to_mention_some_roles_in_thread | :suppress_notifications | :is_voice_message | :has_snapshot
+    | :is_components_v2
+end
+
+impl Flag, for: MessageFlag do
+  pub fn bit(flag) do
+    case flag do
+      :crossposted -> 0
+      :is_crosspost -> 1
+      :suppress_embeds -> 2
+      :source_message_deleted -> 3
+      :urgent -> 4
+      :has_thread -> 5
+      :ephemeral -> 6
+      :loading -> 7
+      :failed_to_mention_some_roles_in_thread -> 8
+      :suppress_notifications -> 12
+      :is_voice_message -> 13
+      :has_snapshot -> 14
+      :is_components_v2 -> 15
+    end
+  end
+
+  pub fn all(type self) do
+    [
+      :crossposted,
+      :is_crosspost,
+      :suppress_embeds,
+      :source_message_deleted,
+      :urgent,
+      :has_thread,
+      :ephemeral,
+      :loading,
+      :failed_to_mention_some_roles_in_thread,
+      :suppress_notifications,
+      :is_voice_message,
+      :has_snapshot,
+      :is_components_v2
+    ]
+  end
+
+  pub fn text?(type self), do: false
+end

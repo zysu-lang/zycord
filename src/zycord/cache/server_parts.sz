@@ -1,0 +1,117 @@
+# Splits a GUILD_CREATE or GUILD_UPDATE in one pass into `Packed` things and the server itself, so that one bad thing
+# does not affect the others.
+mod ServerParts do
+  pub struct Part do
+    all: [{Int, String}]
+  end
+
+  pub struct
+    info: String,
+    lists: %{String => Part},
+    broken: Bool
+
+  # Where the things of each list have their id. nil: not a list of things.
+  fn own(name: String) :: Packer.Own? do
+    case name do
+      "channels" -> :id
+      "threads" -> :id
+      "roles" -> :id
+      "emojis" -> :id
+      "stickers" -> :id
+      "members" -> :user
+      "presences" -> :user
+      "voice_states" -> :user_id
+      _ -> nil
+    end
+  end
+
+  fn dropped?(name: String) :: Bool do
+    name == "stage_instances" or name == "guild_scheduled_events" or name == "soundboard_sounds"
+  end
+
+  # Not kept: the server is known, and the last message id changes all the time.
+  pub fn without(name: String) :: [Int] do
+    case name do
+      "voice_states" -> [Fields.guild_id, Fields.member]
+      "presences" -> []
+      _ -> [Fields.guild_id, Fields.last_message_id]
+    end
+  end
+
+  pub fn read(text: String, guild: Int, bare: Bool, wanted: [String]) :: ServerParts do
+    var p = Packer.new(text, guild, bare)
+    var info = ""
+    var lists: %{String => Part} = Map.new()
+    var first = true
+    var open = Packer.taken?(&p, 123)
+
+    if (not open) do
+      p.broken = true
+    end
+    while (open) do
+      let {number, other} = Packer.next_key(&p, first)
+      let name = if (number >= 0 and number != Words.none), do: Words.key_name(number), else: other
+
+      first = false
+      cond do
+        number < 0 ->
+          open = false
+          :ok
+
+        dropped?(name) ->
+          Packer.skip(&p)
+
+        own(name) != nil and Packer.next(&p) == 91 ->
+          if (List.member?(wanted, name)) do
+            lists = Map.put(lists, name, %Part{all: things(&p, name, own(name))})
+            :ok
+          else
+            Packer.skip(&p)
+          end
+          # `Guild` reads these lists from here.
+          if (name == "roles" or name == "emojis" or name == "stickers") do
+            p.out = info
+            Packer.key(&p, number, other)
+            Packer.put(&p, Tag.list)
+            info = p.out
+          end
+          :ok
+
+        true ->
+          p.out = info
+          Packer.field(&p, number, other)
+          info = p.out
+          :ok
+      end
+    end
+    %ServerParts{info: String.slice(info, 0, String.byte_size(info)), lists: lists, broken: p.broken}
+  end
+
+  fn things(inout p: Packer, name: String, own: Packer.Own?) :: [{Int, String}] do
+    let bare = p.bare
+    var all: [{Int, String}] = []
+    var first = true
+
+    # Presences keep their nulls.
+    p.bare = name != "presences"
+    let _ = Packer.taken?(&p, 91)
+
+    while (not p.broken and not Packer.taken?(&p, 93)) do
+      if (not first and not Packer.taken?(&p, 44)) do
+        p.broken = true
+      end
+      first = false
+      all = [Packer.thing(&p, own, without(name)) | all]
+    end
+    p.bare = bare
+    all
+  end
+
+  pub fn list(parts: ServerParts, name: String) :: [{Int, String}] do
+    let found = Map.get(parts.lists, name)
+
+    if (found == nil), do: [], else: found.all
+  end
+
+  pub fn has?(parts: ServerParts, name: String) :: Bool, do: Map.get(parts.lists, name) != nil
+end

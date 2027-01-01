@@ -1,0 +1,45 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Encode }
+
+mod CollapsiblePart do
+  pub type CollapsiblePart =
+    | {:action_row, ActionRow}
+    | {:file_display, FileDisplay}
+    | {:media_gallery, MediaGallery}
+    | {:section, Section}
+    | {:separator, Separator}
+    | {:text_display, TextDisplay}
+    | {:other, Json.Value}
+end
+
+impl Encode, for: CollapsiblePart do
+  pub fn encode(value, inout e) do
+    case value do
+      {:action_row, one} -> Encode.encode(one, &e)
+      {:file_display, one} -> Encode.encode(one, &e)
+      {:media_gallery, one} -> Encode.encode(one, &e)
+      {:section, one} -> Encode.encode(one, &e)
+      {:separator, one} -> Encode.encode(one, &e)
+      {:text_display, one} -> Encode.encode(one, &e)
+      {:other, one} -> Encode.encode(one, &e)
+    end
+  end
+end
+
+impl Decode, for: CollapsiblePart do
+  pub fn decode(inout d) do
+    var ahead = d
+
+    case Tagged.number(&ahead, "type") do
+      {:error, e} -> {:error, e}
+      {:ok, 1} -> Tagged.wrapped(&d, fn one: ActionRow -> {:action_row, one} end)
+      {:ok, 13} -> Tagged.wrapped(&d, fn one: FileDisplay -> {:file_display, one} end)
+      {:ok, 12} -> Tagged.wrapped(&d, fn one: MediaGallery -> {:media_gallery, one} end)
+      {:ok, 9} -> Tagged.wrapped(&d, fn one: Section -> {:section, one} end)
+      {:ok, 14} -> Tagged.wrapped(&d, fn one: Separator -> {:separator, one} end)
+      {:ok, 10} -> Tagged.wrapped(&d, fn one: TextDisplay -> {:text_display, one} end)
+      {:ok, _} -> Tagged.wrapped(&d, fn one: Json.Value -> {:other, one} end)
+    end
+  end
+end

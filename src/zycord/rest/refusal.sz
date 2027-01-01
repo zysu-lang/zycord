@@ -1,0 +1,98 @@
+from std.text import { Json }
+
+# An error answer of Discord, with the problems of each field.
+mod Refusal do
+  pub struct Fault do
+    # As ["embeds", "0", "title"]. Empty for the whole body.
+    path: [String]
+    code: String
+    message: String
+  end
+
+  pub struct
+    status: Int,
+    # 0 when it did not come from the API, as from a proxy.
+    code: Int = 0,
+    message: String = "",
+    faults: [Fault] = []
+
+  # A redirect, not followed because it would leak the token.
+  pub fn elsewhere(status: Int) :: Refusal, do: %Refusal{status: status, message: "it sends to another place"}
+
+  pub fn read(status: Int, body: Binary) :: Refusal do
+    case Json.decode(Json.Value, body) do
+      {:ok, {:object, fields}} ->
+        %Refusal{
+          status: status,
+          code: number(Map.get(fields, "code")),
+          message: text(Map.get(fields, "message")),
+          faults: List.reverse(faults(Map.get(fields, "errors"), [], []))
+        }
+
+      _ -> %Refusal{status: status}
+    end
+  end
+
+  pub fn show(refusal: Refusal) :: String do
+    String.join(
+      ["#{refusal.status} #{refusal.code} #{refusal.message}" | List.map(refusal.faults, fn one -> shown(one) end)],
+      "; "
+    )
+  end
+
+  fn shown(fault: Fault) :: String do
+    if (fault.path == []), do: fault.message, else: "#{String.join(fault.path, ".")}: #{fault.message}"
+  end
+
+  # Flattens the error tree. Everything is in reverse.
+  fn faults(tree: Json.Value?, path: [String], sink found: [Fault]) :: [Fault] do
+    case tree do
+      {:object, fields} ->
+        List.reduce(Map.pairs(fields), found, fn pair, all ->
+          let {name, inner} = pair
+
+          if (name == "_errors"), do: here(inner, path, all), else: faults(inner, [name | path], all)
+        end)
+
+      # Older routes return a list of sentences.
+      {:array, _} -> here(tree, path, found)
+
+      {:text, message} -> [%Fault{path: List.reverse(path), code: "", message: message} | found]
+
+      _ -> found
+    end
+  end
+
+  fn here(errors: Json.Value?, path: [String], sink found: [Fault]) :: [Fault] do
+    case errors do
+      {:array, all} -> List.reduce(all, found, fn one, more -> [fault(one, path) | more] end)
+      _ -> found
+    end
+  end
+
+  fn fault(error: Json.Value, path: [String]) :: Fault do
+    let where = List.reverse(path)
+
+    case error do
+      {:object, fields} ->
+        %Fault{path: where, code: text(Map.get(fields, "code")), message: text(Map.get(fields, "message"))}
+
+      other -> %Fault{path: where, code: "", message: text(other)}
+    end
+  end
+
+  fn number(value: Json.Value?) :: Int do
+    case value do
+      {:int, found} -> found
+      _ -> 0
+    end
+  end
+
+  fn text(value: Json.Value?) :: String do
+    case value do
+      {:text, found} -> found
+      {:int, found} -> "#{found}"
+      _ -> ""
+    end
+  end
+end

@@ -1,0 +1,9 @@
+from zycord import { Bot }
+from std.codec import { Decode }
+
+mod Reason do
+  pub type Reason = @Bot.label("Spam") | :spam
+    @Bot.label("Was rude to others") | :rude
+    @Bot.label("Something else") | :other
+  derive Decode
+end

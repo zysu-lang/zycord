@@ -1,0 +1,168 @@
+from std.os import { Counter, Processes }
+from std.os.Processes import { ExitReason }
+from zycord.gateway.events import { InteractionCreate, InteractionData }
+
+# Functions waiting in `Wait`, each with its mailbox. Forgotten when they end.
+mod Waiting do
+  pub type Heard = {:event, String} | {:used, Taken}
+
+  pub struct Taken do
+    interaction: InteractionCreate
+    values: [String]
+    picked: [String]
+    parts: [InteractionData.SentPart]
+    hidden data: String
+    watch: Pid(Watch.Message)
+  end
+
+  pub struct Waiter do
+    box: Pid(Heard)
+    # The only user id allowed, or "" for anybody.
+    only: String
+    owner: AnyPid
+  end
+
+  pub type Offered = {:given, AnyPid} | :nobody | :not_yours | {:waiters, [Waiter]}
+
+  pub type Message =
+    | {:wait, String, Waiter, AnyPid, Reply(Offered)}
+    | {:find, String, Reply(Offered)}
+    | {:offer, String, String, Taken, Reply(Offered)}
+    | {:drop, String, Pid(Heard), Reply(Offered)}
+    | {:DOWN, AnyPid, ExitReason}
+    | :close
+
+  pub struct
+    keeper: Pid(Message),
+    # Waits for events, so that bots without any skip the lookup.
+    events: Counter
+
+  type Waiters = %{String => [Waiter]}
+
+  type Owned = %{String => [{String, Pid(Heard)}]}
+
+  pub fn start() :: Waiting do
+    let events = Counter.new()
+
+    # Messages contain whole interactions.
+    let keeper: Pid(Message) = spawn fn -> keeping(events, Map.new(), Map.new()) end, stack: Watch.stack()
+
+    Processes.tie(keeper, self())
+    %Waiting{keeper: keeper, events: events}
+  end
+
+  pub fn close(waiting: Waiting) :: :ok do
+    send waiting.keeper, :close
+    :ok
+  end
+
+  # Keys of an event in a server, and of a dialog.
+  pub fn event_key(name: String, guild: String) :: String, do: "event #{name} #{guild}"
+
+  pub fn dialog_key(name: String) :: String, do: "dialog #{name}"
+
+  # Once it returns, nothing later is missed.
+  pub fn wait(waiting: Waiting, key: String, waiter: Waiter) :: :ok do
+    let me: AnyPid = self()
+
+    case try_call(waiting.keeper, fn asker -> {:wait, key, waiter, me, asker} end, timeout: -1) do
+      _ -> :ok
+    end
+  end
+
+  pub fn find(waiting: Waiting, key: String) :: [Waiter] do
+    case try_call(waiting.keeper, fn asker -> {:find, key, asker} end, timeout: -1) do
+      {:ok, {:waiters, found}} -> found
+      _ -> []
+    end
+  end
+
+  # Gives it to the waiting function. Only the first one counts. Decided in this process, as `drop` is, so what was
+  # given is always in the mailbox.
+  pub fn offer(waiting: Waiting, key: String, who: String, taken: Taken) :: Offered do
+    case try_call(waiting.keeper, fn asker -> {:offer, key, who, taken, asker} end, timeout: -1) do
+      {:ok, offered} -> offered
+      {:error, _} -> :nobody
+    end
+  end
+
+  # Once it returns, nothing more comes.
+  pub fn drop(waiting: Waiting, key: String, box: Pid(Heard)) :: :ok do
+    case try_call(waiting.keeper, fn asker -> {:drop, key, box, asker} end, timeout: -1) do
+      _ -> :ok
+    end
+  end
+
+  fn event?(key: String) :: Bool, do: String.starts_with?(key, "event ")
+
+  fn keeping(events: Counter, sink waiters: Waiters, sink owned: Owned) :: :ok receives Message do
+    receive do
+      :close ->
+        :ok
+
+      {:wait, key, waiter, who, asker} ->
+        let pid = "#{Processes.pid_key(who)}"
+        let mine = listed(Map.get(owned, pid))
+        let others = listed(Map.get(waiters, key))
+        let _ = Counter.add(events, if (event?(key)), do: 1, else: 0)
+
+        if (mine == []), do: Processes.monitor(who)
+        reply asker, :nobody
+        let box = waiter.box
+
+        keeping(events, Map.put(waiters, key, [waiter | others]), Map.put(owned, pid, [{key, box} | mine]))
+
+      {:find, key, asker} ->
+        reply asker, {:waiters, listed(Map.get(waiters, key))}
+        keeping(events, waiters, owned)
+
+      {:offer, key, who, taken, asker} ->
+        case listed(Map.get(waiters, key)) do
+          [] ->
+            reply asker, :nobody
+            keeping(events, waiters, owned)
+
+          [waiter | _] when waiter.only != "" and waiter.only != who ->
+            reply asker, :not_yours
+            keeping(events, waiters, owned)
+
+          [waiter | _] ->
+            let box = waiter.box
+
+            Processes.post(box, {:used, taken})
+            reply asker, {:given, waiter.owner}
+            keeping(events, without(events, waiters, key, box), owned)
+        end
+
+      {:drop, key, box, asker} ->
+        reply asker, :nobody
+        keeping(events, without(events, waiters, key, box), owned)
+
+      {:DOWN, who, _} ->
+        let pid = "#{Processes.pid_key(who)}"
+        let mine = listed(Map.get(owned, pid))
+
+        keeping(events, without_all(events, waiters, mine), Map.delete(owned, pid))
+    end
+  end
+
+  fn listed(all: [t]?) :: [t], do: if (all == nil), do: [], else: all
+
+  fn without_all(events: Counter, sink waiters: Waiters, gone: [{String, Pid(Heard)}]) :: Waiters do
+    case gone do
+      [] -> waiters
+      [{key, box} | rest] -> without_all(events, without(events, waiters, key, box), rest)
+    end
+  end
+
+  # A dropped one is still in the list of its process, and must not be counted twice.
+  fn without(events: Counter, sink waiters: Waiters, key: String, box: Pid(Heard)) :: Waiters do
+    let before = listed(Map.get(waiters, key))
+    let id = Processes.pid_key(box)
+    let left = List.filter(before, fn one -> Processes.pid_key(one.box) != id end)
+    let fewer = List.length(left) - List.length(before)
+    let _ = Counter.add(events, if (event?(key)), do: fewer, else: 0)
+
+    if (left == []), do: Map.delete(waiters, key), else: Map.put(waiters, key, left)
+  end
+end

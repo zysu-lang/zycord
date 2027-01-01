@@ -1,0 +1,41 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod CommandType do
+  pub type CommandType = :chat | :user | :message
+    # The main way to use the app, as launching an Activity.
+    | :primary_entry_point | {:unknown, Int}
+
+  pub fn code(value: CommandType) :: Int do
+    case value do
+      :chat -> 1
+      :user -> 2
+      :message -> 3
+      :primary_entry_point -> 4
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: CommandType do
+    case code do
+      1 -> :chat
+      2 -> :user
+      3 -> :message
+      4 -> :primary_entry_point
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: CommandType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, CommandType.code(value))
+end
+
+impl Decode, for: CommandType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, CommandType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

@@ -1,0 +1,16 @@
+from std.codec import { Decode }
+from zycord.model import { SoundboardSound, Tagged, Tagged }
+
+mod GuildSoundboardSoundCreate do
+  pub struct sound: SoundboardSound
+end
+
+impl Decode, for: GuildSoundboardSoundCreate do
+  pub fn decode(inout d) do
+    Tagged.wrapped(&d, fn sound: SoundboardSound -> %GuildSoundboardSoundCreate{sound: sound} end)
+  end
+end
+
+impl GatewayEvent, for: GuildSoundboardSoundCreate do
+  pub fn name(type self), do: :guild_soundboard_sound_create
+end

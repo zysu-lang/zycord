@@ -1,0 +1,35 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod TeamMembershipState do
+  pub type TeamMembershipState = :invited | :accepted | {:unknown, Int}
+
+  pub fn code(value: TeamMembershipState) :: Int do
+    case value do
+      :invited -> 1
+      :accepted -> 2
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: TeamMembershipState do
+    case code do
+      1 -> :invited
+      2 -> :accepted
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: TeamMembershipState do
+  pub fn encode(value, inout e), do: Encoder.int(&e, TeamMembershipState.code(value))
+end
+
+impl Decode, for: TeamMembershipState do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, TeamMembershipState.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

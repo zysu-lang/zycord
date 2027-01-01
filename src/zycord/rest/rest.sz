@@ -1,0 +1,114 @@
+from std.text import { Json }
+from std.crypto import { Hmac }
+from std.codec import { Decode }
+from std.net.http import { HttpResponse }
+from std.os import { Loan, Mailbox, Processes }
+
+# The client of the Discord API. Open one per program: all processes share it and its rate limits. The modules beside
+# this one make the requests:
+#
+#   Rest.ask(rest, Messages.create_message(channel, %NewMessage{content: "hello"}))
+mod Rest do
+  pub struct
+    gate: Pid(Gate.Message),
+    # Signs buttons. Set by `Bot.start`.
+    hidden seal: Hmac? = nil,
+    address: String = "",
+    refusal: String? = nil
+
+  pub type Answer(t) = Result(t, RestError)
+
+  # Ends with the calling process. Fails a test that uses the real Discord (`Real`). A malformed token is never sent:
+  # each request returns the reason.
+  pub fn open(config: RestConfig) :: Rest do
+    let real = Real.discord?(config.address)
+
+    if (real and Real.forbidden?()) do
+      raise(:real_discord, "a test would speak with the real Discord: give address: to the RestConfig or the BotConfig")
+    end
+    let refusal = case config.auth do
+      {:bot, token} when real -> Token.fault(token)
+      _ -> nil
+    end
+    let gate: Pid(Gate.Message) = spawn fn -> Gate.run(config) end
+
+    Processes.tie(gate, self())
+    %Rest{gate: gate, address: config.address, refusal: refusal}
+  end
+
+  # Waiting callers get `:closed`.
+  pub fn close(rest: Rest) :: :ok do
+    send rest.gate, :close
+    :ok
+  end
+
+  pub fn seen(rest: Rest) :: Gate.Seen? do
+    case try_call(rest.gate, fn asker -> {:seen, asker} end) do
+      {:ok, seen} -> seen
+      {:error, _} -> nil
+    end
+  end
+
+  # Waits for the limits, sends, and decodes the answer. Not sent if the calling process ends before its turn.
+  pub fn ask(rest: Rest, request: Request(t)) :: Answer(t) when t: Readable do
+    with {:ok, response} <- raw(rest, request) do
+      if (response.status == 202), do: {:error, {:not_ready, seconds(response.body)}}, else: read(t, request, response)
+    end
+  end
+
+  fn read(type t, request: Request(t), response: HttpResponse) :: Answer(t) when t: Readable do
+    Readable.read(t, response, request.empty)
+  end
+
+  # The undecoded answer, with the same limits.
+  pub fn raw(rest: Rest, request: Request(t)) :: Answer(HttpResponse) do
+    let refusal = rest.refusal
+
+    case request.body do
+      _ when refusal != nil -> {:error, {:unwritable, refusal}}
+      {:wrong, why} -> {:error, {:unwritable, why}}
+      _ -> waited(rest, Request.sent(request))
+    end
+  end
+
+  fn waited(rest: Rest, request: Request.Sent) :: Answer(HttpResponse) do
+    let room: Mailbox(Ask.Told) = Mailbox.open()
+    let asker = Mailbox.pid(room)
+
+    send rest.gate, {:ask, request, asker, Loan.telling(asker, :lost)}
+    case Mailbox.take(room, -1) do
+      {:value, {:answer, answer}} -> answer
+      _ -> {:error, :closed}
+    end
+  end
+
+  # Sends even if the calling process ends, in the background. Only `on_error` learns of problems.
+  pub fn send_and_forget(rest: Rest, request: Request(t), on_error: ((RestError) -> :ok)? = nil) :: :ok do
+    let _ = spawn fn ->
+      case raw(rest, request) do
+        {:ok, _} -> :ok
+        {:error, why} -> if (on_error == nil), do: :ok, else: on_error(why)
+      end
+    end
+
+    :ok
+  end
+
+  struct Later do
+    retry_after: Float = 1.0
+    derive Decode
+  end
+
+  # At least 1, to avoid a busy loop.
+  fn seconds(body: Binary) :: Int do
+    case Json.decode(Later, body) do
+      {:ok, later} when later.retry_after >= 1.0 and later.retry_after < 86400.0 ->
+        case Float.to_int(Float.ceil(later.retry_after)) do
+          nil -> 1
+          found -> found
+        end
+
+      _ -> 1
+    end
+  end
+end

@@ -1,0 +1,29 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod ApplicationEmojiEdit do
+  pub struct @json(omit_nil: true)
+    name: String? = nil
+  derive Encode
+end
+
+impl Decode, for: ApplicationEmojiEdit do
+  pub fn decode(inout d) do
+    var one = %ApplicationEmojiEdit{}
+    var walk = Walk.start(&d, "ApplicationEmojiEdit", ["name"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ApplicationEmojiEdit, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.name = Walk.maybe_text(&walk, &d)
+    end
+    :ok
+  end
+end

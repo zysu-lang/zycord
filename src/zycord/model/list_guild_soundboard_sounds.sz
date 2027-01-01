@@ -1,0 +1,26 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod ListGuildSoundboardSounds do
+  pub struct items: [SoundboardSound]
+end
+
+impl Decode, for: ListGuildSoundboardSounds do
+  pub fn decode(inout d) do
+    var one = %ListGuildSoundboardSounds{items: []}
+    var walk = Walk.start(&d, "ListGuildSoundboardSounds", ["items"], 1)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ListGuildSoundboardSounds, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.items = Walk.value(&walk, &d, one.items)
+    end
+    :ok
+  end
+end

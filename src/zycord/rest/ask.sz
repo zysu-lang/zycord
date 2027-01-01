@@ -1,0 +1,21 @@
+from std.os import { Loan }
+from std.net.http import { HttpResponse }
+
+mod Ask do
+  pub type Answer = Result(HttpResponse, RestError)
+
+  # :lost: the gate ended while it had the request.
+  pub type Told = {:answer, Answer} | :lost
+
+  pub struct
+    request: Request.Sent,
+    asker: Pid(Told),
+    loan: Loan,
+    number: Int,
+    # Deadline, and earliest retry, in ns.
+    until: Int,
+    not_before: Int = 0,
+    tries: Int = 0,
+    refusals: Int = 0,
+    bucket: String = ""
+end

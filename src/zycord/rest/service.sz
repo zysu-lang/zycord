@@ -1,0 +1,16 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from zycord.model import { Gateway, GatewayBot, VoiceRegion }
+
+mod Service do
+  pub fn get_gateway() :: Request(Gateway) do
+    %Request{method: "GET", route: "/gateway", path: "/gateway"}
+  end
+
+  pub fn get_bot_gateway() :: Request(GatewayBot) do
+    %Request{method: "GET", route: "/gateway/bot", path: "/gateway/bot"}
+  end
+
+  pub fn list_voice_regions() :: Request([VoiceRegion]) do
+    %Request{method: "GET", route: "/voice/regions", path: "/voice/regions", empty: :list}
+  end
+end

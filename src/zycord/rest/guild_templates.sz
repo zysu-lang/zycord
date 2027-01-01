@@ -1,0 +1,51 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from zycord.model import { Guild, GuildTemplate, GuildTemplateEdit, Id, NewGuildTemplate }
+
+mod GuildTemplates do
+  pub fn get_guild_template(code: String) :: Request(GuildTemplate) do
+    %Request{method: "GET", route: "/guilds/templates/{code}", path: "/guilds/templates/#{Percent.encoded(code)}"}
+  end
+
+  pub fn list_guild_templates(guild_id: Id(Guild)) :: Request([GuildTemplate]) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/templates",
+      path: "/guilds/#{Id.show(guild_id)}/templates",
+      empty: :list
+    }
+  end
+
+  pub fn create_guild_template(guild_id: Id(Guild), body: NewGuildTemplate) :: Request(GuildTemplate) do
+    %Request{
+      method: "POST",
+      route: "/guilds/{guild_id}/templates",
+      path: "/guilds/#{Id.show(guild_id)}/templates",
+      body: Payload.json(body)
+    }
+  end
+
+  pub fn sync_guild_template(guild_id: Id(Guild), code: String) :: Request(GuildTemplate) do
+    %Request{
+      method: "PUT",
+      route: "/guilds/{guild_id}/templates/{code}",
+      path: "/guilds/#{Id.show(guild_id)}/templates/#{Percent.encoded(code)}"
+    }
+  end
+
+  pub fn update_guild_template(guild_id: Id(Guild), code: String, body: GuildTemplateEdit) :: Request(GuildTemplate) do
+    %Request{
+      method: "PATCH",
+      route: "/guilds/{guild_id}/templates/{code}",
+      path: "/guilds/#{Id.show(guild_id)}/templates/#{Percent.encoded(code)}",
+      body: Payload.json(body)
+    }
+  end
+
+  pub fn delete_guild_template(guild_id: Id(Guild), code: String) :: Request(GuildTemplate) do
+    %Request{
+      method: "DELETE",
+      route: "/guilds/{guild_id}/templates/{code}",
+      path: "/guilds/#{Id.show(guild_id)}/templates/#{Percent.encoded(code)}"
+    }
+  end
+end

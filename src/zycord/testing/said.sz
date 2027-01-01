@@ -1,0 +1,57 @@
+from std.text import { Json }
+
+# Something that a bot said in a test.
+mod Said do
+  pub type How = :answer | :change | :defer | :defer_change | :form | :lines | :edit | :follow | :delete | {:other, Int}
+
+  pub struct
+    how: How,
+    text: String = "",
+    only_you: Bool = false,
+    files: [String] = [],
+    body: Json.Value = :null
+
+  pub fn custom_id(said: Said, label: String) :: String? do
+    case List.find(parts(said.body), fn part -> text(part, "label") == label end) do
+      nil -> nil
+      part -> text(part, "custom_id")
+    end
+  end
+
+  pub fn menu(said: Said) :: Json.Value? do
+    List.find(parts(said.body), fn part ->
+      let kind = number(part, "type")
+
+      kind == 3 or (kind >= 5 and kind <= 8)
+    end)
+  end
+
+  pub fn parts(value: Json.Value) :: [Json.Value] do
+    case value do
+      {:array, all} -> List.flat_map(all, fn one -> parts(one) end)
+      {:object, fields} -> [value] ++ List.flat_map(Map.values(fields), fn one -> parts(one) end)
+      _ -> []
+    end
+  end
+
+  pub fn get(value: Json.Value, name: String) :: Json.Value? do
+    case value do
+      {:object, fields} -> Map.get(fields, name)
+      _ -> nil
+    end
+  end
+
+  pub fn text(value: Json.Value, name: String) :: String? do
+    case get(value, name) do
+      {:text, text} -> text
+      _ -> nil
+    end
+  end
+
+  pub fn number(value: Json.Value, name: String) :: Int do
+    case get(value, name) do
+      {:int, n} -> n
+      _ -> 0
+    end
+  end
+end

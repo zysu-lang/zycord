@@ -1,0 +1,37 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod MenuActionItemStyleType do
+  pub type MenuActionItemStyleType = :default | :danger | :link | {:unknown, Int}
+
+  pub fn code(value: MenuActionItemStyleType) :: Int do
+    case value do
+      :default -> 1
+      :danger -> 2
+      :link -> 3
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: MenuActionItemStyleType do
+    case code do
+      1 -> :default
+      2 -> :danger
+      3 -> :link
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: MenuActionItemStyleType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, MenuActionItemStyleType.code(value))
+end
+
+impl Decode, for: MenuActionItemStyleType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, MenuActionItemStyleType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

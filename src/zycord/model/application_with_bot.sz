@@ -1,0 +1,74 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod ApplicationWithBot do
+  pub struct
+    id: Id(Application),
+    name: String,
+    icon: String?,
+    description: String,
+    kind: ApplicationType?,
+    cover_image: String? = nil,
+    primary_sku_id: Id(Sku)? = nil,
+    flags: Flags(ApplicationFlag),
+    flags_new: Flags(ApplicationFlag),
+    conjure_project_id: Id(Entity)? = nil,
+    bot: User? = nil
+end
+
+impl Decode, for: ApplicationWithBot do
+  pub fn decode(inout d) do
+    var one = %ApplicationWithBot{
+      id: Id.of(0),
+      name: "",
+      icon: nil,
+      description: "",
+      kind: nil,
+      flags: Flags.none(),
+      flags_new: Flags.none()
+    }
+    var walk = Walk.start(
+      &d,
+      "ApplicationWithBot",
+      [
+        "id",
+        "name",
+        "icon",
+        "description",
+        "type",
+        "cover_image",
+        "primary_sku_id",
+        "flags",
+        "flags_new",
+        "conjure_project_id",
+        "bot"
+      ],
+      395
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ApplicationWithBot, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.name = Walk.text(&walk, &d)
+        2 -> one.icon = Walk.maybe_text(&walk, &d)
+        3 -> one.description = Walk.text(&walk, &d)
+        4 -> one.kind = Walk.maybe(&walk, &d)
+        5 -> one.cover_image = Walk.maybe_text(&walk, &d)
+        6 -> one.primary_sku_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        7 -> one.flags = Walk.flags_of(Walk.flags(&walk, &d))
+        8 -> one.flags_new = Walk.flags_of(Walk.flags(&walk, &d))
+        9 -> one.conjure_project_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        _ -> one.bot = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

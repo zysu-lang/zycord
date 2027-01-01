@@ -1,0 +1,47 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod InteractionType do
+  pub type InteractionType =
+    # Discord checks the HTTP endpoint.
+    | :ping | :application_command | :message_component | :application_command_autocomplete | :modal_submit
+    # Discord asks whether the user may buy it.
+    | :social_layer_sku_purchase_eligibility | {:unknown, Int}
+
+  pub fn code(value: InteractionType) :: Int do
+    case value do
+      :ping -> 1
+      :application_command -> 2
+      :message_component -> 3
+      :application_command_autocomplete -> 4
+      :modal_submit -> 5
+      :social_layer_sku_purchase_eligibility -> 6
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: InteractionType do
+    case code do
+      1 -> :ping
+      2 -> :application_command
+      3 -> :message_component
+      4 -> :application_command_autocomplete
+      5 -> :modal_submit
+      6 -> :social_layer_sku_purchase_eligibility
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: InteractionType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, InteractionType.code(value))
+end
+
+impl Decode, for: InteractionType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, InteractionType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

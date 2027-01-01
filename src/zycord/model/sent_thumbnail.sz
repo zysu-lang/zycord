@@ -1,0 +1,37 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod SentThumbnail do
+  pub struct
+    kind: ComponentType = :thumbnail,
+    id: Int? = nil,
+    media: SentMedia,
+    description: String? = nil,
+    spoiler: Bool? = nil
+end
+
+impl Decode, for: SentThumbnail do
+  pub fn decode(inout d) do
+    var one = %SentThumbnail{media: %SentMedia{id: Id.of(0), url: ""}}
+    var walk = Walk.start(&d, "SentThumbnail", ["type", "id", "media", "description", "spoiler"], 4)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: SentThumbnail, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = ComponentType.of(Walk.int(&walk, &d))
+        1 -> one.id = Walk.maybe_int(&walk, &d)
+        2 -> one.media = Walk.value(&walk, &d, one.media)
+        3 -> one.description = Walk.maybe_text(&walk, &d)
+        _ -> one.spoiler = Walk.maybe_bool(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

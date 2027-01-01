@@ -1,0 +1,59 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod MenuActionItem do
+  pub struct @json(name: "type")
+    kind: ComponentType = :menu_action_item,
+    @json(omit_nil: true)
+    id: Int? = nil,
+    label: String,
+    @json(omit_nil: true)
+    custom_id: String? = nil,
+    @json(omit_nil: true)
+    url: String? = nil,
+    @json(omit_nil: true)
+    style: MenuActionItemStyleType? = nil,
+    @json(omit_nil: true)
+    disabled: Bool? = nil,
+    @json(omit_nil: true)
+    description: String? = nil,
+    @json(omit_nil: true)
+    emoji: ButtonEmoji? = nil
+  derive Encode
+end
+
+impl Decode, for: MenuActionItem do
+  pub fn decode(inout d) do
+    var one = %MenuActionItem{label: ""}
+    var walk = Walk.start(
+      &d,
+      "MenuActionItem",
+      ["type", "id", "label", "custom_id", "url", "style", "disabled", "description", "emoji"],
+      4
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: MenuActionItem, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = ComponentType.of(Walk.int(&walk, &d))
+        1 -> one.id = Walk.maybe_int(&walk, &d)
+        2 -> one.label = Walk.text(&walk, &d)
+        3 -> one.custom_id = Walk.maybe_text(&walk, &d)
+        4 -> one.url = Walk.maybe_text(&walk, &d)
+        5 -> one.style = Walk.maybe(&walk, &d)
+        6 -> one.disabled = Walk.maybe_bool(&walk, &d)
+        7 -> one.description = Walk.maybe_text(&walk, &d)
+        _ -> one.emoji = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

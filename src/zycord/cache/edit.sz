@@ -1,0 +1,23 @@
+# One change to a server, already parsed, so a keeper applies it quickly. Texts are `Packed`; those of changed members
+# keep their nulls, for `Packed.merged`.
+mod Edit do
+  pub type Kind = :channels | :threads | :roles
+
+  pub type Edit =
+    # The server, and its roles, emojis and stickers. nil: unchanged.
+    | {:info, String?, Pages?, Pages?, Pages?}
+    | {:put, Kind, Int, String}
+    | {:gone, Kind, Int}
+    | {:pins, Int, String}
+    | {:in_thread, Int, Int, [Int], [Int]}
+    # The complete list of threads in these channels, or in the whole server.
+    | {:threads, [Int]?, Pages} | {:emojis, Pages} | {:stickers, Pages} | {:voice, Int, String} | {:no_voice, Int}
+    # Who joined. :counted: that many joined, but are not kept.
+    | {:joined, Int, String} | {:counted, Int}
+    # Members that we asked for: not new in the server.
+    | {:found, [{Int, String}]}
+    | {:changed, Int, String}
+    | {:left, Int}
+    | {:presence, Int, String}
+    | {:no_presence, Int}
+end

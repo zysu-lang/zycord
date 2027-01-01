@@ -1,0 +1,39 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Encode }
+
+mod NewRuleAction do
+  pub type NewRuleAction =
+    | {:block_message_action, NewBlockMessageAction}
+    | {:alert_action, NewAlertAction}
+    | {:quarantine_action, NewQuarantineAction}
+    | {:timeout_action, NewTimeoutAction}
+    | {:other, Json.Value}
+end
+
+impl Encode, for: NewRuleAction do
+  pub fn encode(value, inout e) do
+    case value do
+      {:block_message_action, one} -> Encode.encode(one, &e)
+      {:alert_action, one} -> Encode.encode(one, &e)
+      {:quarantine_action, one} -> Encode.encode(one, &e)
+      {:timeout_action, one} -> Encode.encode(one, &e)
+      {:other, one} -> Encode.encode(one, &e)
+    end
+  end
+end
+
+impl Decode, for: NewRuleAction do
+  pub fn decode(inout d) do
+    var ahead = d
+
+    case Tagged.number(&ahead, "type") do
+      {:error, e} -> {:error, e}
+      {:ok, 1} -> Tagged.wrapped(&d, fn one: NewBlockMessageAction -> {:block_message_action, one} end)
+      {:ok, 2} -> Tagged.wrapped(&d, fn one: NewAlertAction -> {:alert_action, one} end)
+      {:ok, 4} -> Tagged.wrapped(&d, fn one: NewQuarantineAction -> {:quarantine_action, one} end)
+      {:ok, 3} -> Tagged.wrapped(&d, fn one: NewTimeoutAction -> {:timeout_action, one} end)
+      {:ok, _} -> Tagged.wrapped(&d, fn one: Json.Value -> {:other, one} end)
+    end
+  end
+end

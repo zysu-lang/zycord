@@ -1,0 +1,38 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.time import { Timestamptz }
+from std.codec import { Decode, Decoder }
+
+mod MessageSnapshot do
+  pub struct message: MinimalContentMessage
+end
+
+impl Decode, for: MessageSnapshot do
+  pub fn decode(inout d) do
+    var one = %MessageSnapshot{
+      message: %MinimalContentMessage{
+        kind: {:unknown, 0},
+        content: "",
+        mentions: [],
+        mention_roles: [],
+        attachments: [],
+        embeds: [],
+        timestamp: Timestamptz.from_unix_ms(0),
+        edited_timestamp: nil
+      }
+    }
+    var walk = Walk.start(&d, "MessageSnapshot", ["message"], 1)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: MessageSnapshot, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.message = Walk.value(&walk, &d, one.message)
+    end
+    :ok
+  end
+end

@@ -1,0 +1,71 @@
+from std.os import { Clock, Processes }
+
+# Counts uses for `cooldown:`, in memory: a restart forgets them, and other programs do not see them.
+mod Cooldowns do
+  # `{:take, key, times, ms, asker}`: so many uses in any window of `ms`.
+  pub type Message = {:take, String, Int, Int, Reply(Int)} | :close
+
+  type Uses = %{String => [Int]}
+
+  pub fn start() :: Pid(Message) do
+    let cooldowns: Pid(Message) = spawn fn -> keeping(Map.new(), 1000) end
+
+    Processes.tie(cooldowns, self())
+    cooldowns
+  end
+
+  pub fn close(cooldowns: Pid(Message)) :: :ok do
+    send cooldowns, :close
+    :ok
+  end
+
+  # Counts a use and returns 0, or returns the ms left.
+  pub fn take(cooldowns: Pid(Message), key: String, times: Int, ms: Int) :: Int do
+    case try_call(cooldowns, fn asker -> {:take, key, times, ms, asker} end, timeout: -1) do
+      {:ok, left} -> left
+      {:error, _} -> 0
+    end
+  end
+
+  fn keeping(sink uses: Uses, room: Int) :: :ok receives Message do
+    receive do
+      :close ->
+        :ok
+
+      {:take, key, times, ms, asker} ->
+        let now = Clock.monotonic_ns() / 1000000
+        let before = recent(Map.get(uses, key), now)
+
+        if (List.length(before) >= times) do
+          reply asker, Int.max(1, soonest(before) - now)
+          keeping(uses, room)
+        else
+          reply asker, 0
+          let next = Map.put(uses, key, [now + ms | before])
+
+          if (Map.size(next) > room) do
+            let left = cleaned(next, now)
+            let size = Map.size(left)
+
+            keeping(left, Int.max(1000, size * 2))
+          else
+            keeping(next, room)
+          end
+        end
+    end
+  end
+
+  fn recent(uses: [Int]?, now: Int) :: [Int] do
+    if (uses == nil), do: [], else: List.filter(uses, fn until -> until > now end)
+  end
+
+  fn soonest(all: [Int]) :: Int, do: List.reduce(all, 9223372036854775807, fn one, least -> Int.min(one, least) end)
+
+  fn cleaned(uses: Uses, now: Int) :: Uses do
+    Map.from_pairs(List.filter(Map.pairs(uses), fn pair ->
+      let {_, all} = pair
+
+      List.any?(all, fn until -> until > now end)
+    end))
+  end
+end

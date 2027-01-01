@@ -1,0 +1,41 @@
+# The first byte of a `Packed` value:
+#
+#   0 to 63     that number                      64 to 111  a text of this size less 64
+#   112 to 114  null, false, true                115, 116   a text, with a size of 1 or 3 bytes
+#   117, 118    a number as text, the same       119 to 126 a number of 1 to 8 bytes
+#   127 to 135  a numeric text of 0 to 8 bytes   136        a negative number of 8 bytes
+#   137, 138    32 hex digits, and with "a_" before them
+#   139 to 141  an instant: in microseconds, in seconds with six zeros, in seconds alone
+#   142, 143    the id of the thing itself, and of its server
+#   144 to 146  a list: empty, or with a size of 1 or 3 bytes
+#   147 to 149  an object, the same              150 and up a text of `Words`
+#
+# Numbers are little-endian.
+mod Tag do
+  pub const text: Int = 64
+  pub const null: Int = 112
+  pub const no: Int = 113
+  pub const yes: Int = 114
+  pub const long_text: Int = 115
+  pub const spelled: Int = 117
+  pub const number: Int = 119
+  pub const digits: Int = 127
+  pub const below_zero: Int = 136
+  pub const hash: Int = 137
+  pub const moving_hash: Int = 138
+  pub const instant: Int = 139
+  pub const second: Int = 140
+  pub const bare_second: Int = 141
+  pub const itself: Int = 142
+  pub const server: Int = 143
+  pub const list: Int = 144
+  pub const object: Int = 147
+  pub const word: Int = 150
+
+  pub const instant_size: Int = 7
+  pub const second_size: Int = 5
+
+  # For keys that are not in `Words`: size of 1 or 3 bytes, and the text.
+  pub const other_key: Int = 254
+  pub const long_key: Int = 253
+end

@@ -1,0 +1,16 @@
+from std.codec import { Decode }
+from zycord.model import { Channel, Guild, Id, Thread, ThreadMember }
+
+mod ThreadListSync do
+  pub struct
+    guild_id: Id(Guild),
+    # The channels covered. nil: the whole guild.
+    channel_ids: [Id(Channel)]? = nil,
+    threads: [Thread],
+    members: [ThreadMember]
+  derive Decode
+end
+
+impl GatewayEvent, for: ThreadListSync do
+  pub fn name(type self), do: :thread_list_sync
+end

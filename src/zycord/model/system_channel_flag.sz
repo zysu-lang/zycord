@@ -1,0 +1,33 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+mod SystemChannelFlag do
+  pub type SystemChannelFlag =
+    | :suppress_join_notifications | :suppress_premium_subscriptions | :suppress_guild_reminder_notifications
+    | :suppress_join_notification_replies | :suppress_role_subscription_purchase_notifications
+    | :suppress_role_subscription_purchase_notification_replies
+end
+
+impl Flag, for: SystemChannelFlag do
+  pub fn bit(flag) do
+    case flag do
+      :suppress_join_notifications -> 0
+      :suppress_premium_subscriptions -> 1
+      :suppress_guild_reminder_notifications -> 2
+      :suppress_join_notification_replies -> 3
+      :suppress_role_subscription_purchase_notifications -> 4
+      :suppress_role_subscription_purchase_notification_replies -> 5
+    end
+  end
+
+  pub fn all(type self) do
+    [
+      :suppress_join_notifications,
+      :suppress_premium_subscriptions,
+      :suppress_guild_reminder_notifications,
+      :suppress_join_notification_replies,
+      :suppress_role_subscription_purchase_notifications,
+      :suppress_role_subscription_purchase_notification_replies
+    ]
+  end
+
+  pub fn text?(type self), do: false
+end

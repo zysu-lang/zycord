@@ -1,0 +1,34 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod StageInstanceEdit do
+  pub struct @json(omit_nil: true)
+    topic: String? = nil,
+    @json(omit_nil: true)
+    privacy_level: StagePrivacy? = nil
+  derive Encode
+end
+
+impl Decode, for: StageInstanceEdit do
+  pub fn decode(inout d) do
+    var one = %StageInstanceEdit{}
+    var walk = Walk.start(&d, "StageInstanceEdit", ["topic", "privacy_level"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: StageInstanceEdit, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.topic = Walk.maybe_text(&walk, &d)
+        _ -> one.privacy_level = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

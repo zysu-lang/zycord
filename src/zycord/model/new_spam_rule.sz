@@ -1,0 +1,64 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewSpamRule do
+  pub struct
+    name: String,
+    event_type: RuleEventType,
+    @json(omit_nil: true)
+    actions: [NewRuleAction]? = nil,
+    @json(omit_nil: true)
+    enabled: Bool? = nil,
+    @json(omit_nil: true)
+    exempt_roles: [Id(Role)]? = nil,
+    @json(omit_nil: true)
+    exempt_channels: [Id(Channel)]? = nil,
+    trigger_type: RuleTriggerType = :ml_spam,
+    @json(omit_nil: true)
+    trigger_metadata: %{String => Json.Value}? = nil
+  derive Encode
+end
+
+impl Decode, for: NewSpamRule do
+  pub fn decode(inout d) do
+    var one = %NewSpamRule{name: "", event_type: {:unknown, 0}}
+    var walk = Walk.start(
+      &d,
+      "NewSpamRule",
+      [
+        "name",
+        "event_type",
+        "actions",
+        "enabled",
+        "exempt_roles",
+        "exempt_channels",
+        "trigger_type",
+        "trigger_metadata"
+      ],
+      3
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewSpamRule, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.name = Walk.text(&walk, &d)
+        1 -> one.event_type = RuleEventType.of(Walk.int(&walk, &d))
+        2 -> one.actions = Walk.maybe(&walk, &d)
+        3 -> one.enabled = Walk.maybe_bool(&walk, &d)
+        4 -> one.exempt_roles = Walk.maybe(&walk, &d)
+        5 -> one.exempt_channels = Walk.maybe(&walk, &d)
+        6 -> one.trigger_type = RuleTriggerType.of(Walk.int(&walk, &d))
+        _ -> one.trigger_metadata = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

@@ -1,0 +1,39 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod SubscriptionResponseStatusType do
+  pub type SubscriptionResponseStatusType = :active | :inactive
+    # Active, but will not renew.
+    | :ending | {:unknown, Int}
+
+  pub fn code(value: SubscriptionResponseStatusType) :: Int do
+    case value do
+      :active -> 0
+      :inactive -> 1
+      :ending -> 2
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: SubscriptionResponseStatusType do
+    case code do
+      0 -> :active
+      1 -> :inactive
+      2 -> :ending
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: SubscriptionResponseStatusType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, SubscriptionResponseStatusType.code(value))
+end
+
+impl Decode, for: SubscriptionResponseStatusType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, SubscriptionResponseStatusType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

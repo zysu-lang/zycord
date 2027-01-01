@@ -1,0 +1,124 @@
+from std.text import { Json }
+from std.crypto import { Hmac }
+
+# Seals and validates the components of an outgoing message. Works on the JSON, so it covers any depth and unknown
+# components.
+mod Sealing do
+  # The error names the component, without its values.
+  pub fn ready(key: Hmac?, body: Json.Value) :: Result(Json.Value, String) do
+    let {done, faults, ids, count} = walked(key, body, {[], [], 0})
+
+    cond do
+      faults != [] -> {:error, String.join(faults, "; ")}
+      List.length(List.uniq(ids)) != List.length(ids) -> {:error, "two of its components have the same custom_id"}
+      count > 40 -> {:error, "it has #{count} components, and Discord takes 40"}
+      true -> {:ok, done}
+    end
+  end
+
+  fn walked(key: Hmac?, value: Json.Value, seen: {[String], [String], Int}) :: {Json.Value, [String], [String], Int} do
+    let {faults, ids, count} = seen
+
+    case value do
+      {:array, items} ->
+        let {done, state} = listed(key, items, seen, [])
+        let {faults, ids, count} = state
+
+        {{:array, done}, faults, ids, count}
+
+      {:object, fields} ->
+        let {done, state} = paired(key, made(fields), Map.pairs(fields), {faults, ids, count + component(fields)}, [])
+        let {faults, ids, count} = state
+
+        {{:object, Map.from_pairs(done)}, faults, ids, count}
+
+      other ->
+        {other, faults, ids, count}
+    end
+  end
+
+  fn made(fields: %{String => Json.Value}) :: Seal.Made do
+    case Map.get(fields, "type") do
+      {:int, number} -> {:component, number}
+      _ -> :form
+    end
+  end
+
+  # A component: a numeric type with a custom_id, components or content.
+  fn component(fields: %{String => Json.Value}) :: Int do
+    case Map.get(fields, "type") do
+      {:int, _} -> 1
+      _ -> 0
+    end
+  end
+
+  fn listed(
+    key: Hmac?,
+    left: [Json.Value],
+    seen: {[String], [String], Int},
+    sink done: [Json.Value]
+  ) :: {[Json.Value], {[String], [String], Int}} do
+    case left do
+      [] ->
+        {List.reverse(done), seen}
+
+      [first | rest] ->
+        let {value, faults, ids, count} = walked(key, first, seen)
+
+        listed(key, rest, {faults, ids, count}, [value | done])
+    end
+  end
+
+  fn paired(
+    key: Hmac?,
+    made: Seal.Made,
+    left: [{String, Json.Value}],
+    seen: {[String], [String], Int},
+    sink done: [{String, Json.Value}]
+  ) :: {[{String, Json.Value}], {[String], [String], Int}} do
+    case left do
+      [] ->
+        {done, seen}
+
+      [{"custom_id", {:text, text}} | rest] ->
+        let {faults, ids, count} = seen
+        let written = sealed(key, text, made)
+        let ready = if (written == nil), do: "", else: written
+        let size = String.length(ready)
+        let keyless = "its buttons need the key of the bot: use the Rest that @Bot.rest gives, or Buttons.unsealed"
+        let long = if (size < 1 or size > CustomId.most()), do: [long(ready, size)], else: []
+        let more = if (written == nil), do: [keyless], else: long
+
+        paired(key, made, rest, {faults ++ more, [ready | ids], count}, [{"custom_id", {:text, ready}} | done])
+
+      [{name, first} | rest] ->
+        let {value, faults, ids, count} = walked(key, first, seen)
+
+        paired(key, made, rest, {faults, ids, count}, [{copy name, value} | done])
+    end
+  end
+
+  fn sealed(key: Hmac?, text: String, made: Seal.Made) :: String? do
+    let mark = CustomId.unsealed()
+    let size = String.byte_size(mark)
+
+    if (String.starts_with?(text, mark)) do
+      if (key == nil) do
+        nil
+      else
+        Seal.sealed(key, String.slice(text, size, String.byte_size(text) - size), made: made)
+      end
+    else
+      copy text
+    end
+  end
+
+  fn long(text: String, size: Int) :: String do
+    let name = case String.split_once(text, ":") do
+      nil -> ""
+      {first, _} -> copy first
+    end
+
+    "the custom_id of \"#{name}\" has #{size} characters with its values and its seal, and Discord takes 1 to 100"
+  end
+end

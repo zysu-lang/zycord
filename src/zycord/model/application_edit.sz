@@ -1,0 +1,41 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+
+mod ApplicationEdit do
+  pub struct @json(omit_nil: true)
+    description: Change(DescriptionEdit)? = nil,
+    @json(omit_nil: true)
+    icon: Change(DataUri)? = nil,
+    @json(omit_nil: true)
+    cover_image: Change(DataUri)? = nil,
+    @json(omit_nil: true)
+    team_id: Change(Id(Team))? = nil,
+    @json(omit_nil: true)
+    flags: Change(Flags(ApplicationFlag))? = nil,
+    @json(omit_nil: true)
+    interactions_endpoint_url: Change(String)? = nil,
+    @json(omit_nil: true)
+    explicit_content_filter: Change(ApplicationExplicitContentFilterType)? = nil,
+    @json(omit_nil: true)
+    max_participants: Change(Int)? = nil,
+    @json(name: "type", omit_nil: true)
+    kind: Change(ApplicationType)? = nil,
+    @json(omit_nil: true)
+    tags: Change([String])? = nil,
+    @json(omit_nil: true)
+    custom_install_url: Change(String)? = nil,
+    @json(omit_nil: true)
+    install_params: Change(NewInstallParams)? = nil,
+    @json(omit_nil: true)
+    role_connections_verification_url: Change(String)? = nil,
+    @json(omit_nil: true)
+    integration_types_config: Change(%{String => NewInstallConfiguration?})? = nil,
+    @json(omit_nil: true)
+    event_webhooks_status: Change(ApplicationEventWebhooksStatus)? = nil,
+    @json(omit_nil: true)
+    event_webhooks_url: Change(String)? = nil,
+    @json(omit_nil: true)
+    event_webhooks_types: Change([WebhookEventAction])? = nil
+  derive Encode
+end

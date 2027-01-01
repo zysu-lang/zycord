@@ -1,0 +1,41 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod ActivityActionType do
+  pub type ActivityActionType = :join | :spectate | :listen | :join_request | :stream_request | {:unknown, Int}
+
+  pub fn code(value: ActivityActionType) :: Int do
+    case value do
+      :join -> 1
+      :spectate -> 2
+      :listen -> 3
+      :join_request -> 5
+      :stream_request -> 6
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: ActivityActionType do
+    case code do
+      1 -> :join
+      2 -> :spectate
+      3 -> :listen
+      5 -> :join_request
+      6 -> :stream_request
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: ActivityActionType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, ActivityActionType.code(value))
+end
+
+impl Decode, for: ActivityActionType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, ActivityActionType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

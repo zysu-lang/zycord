@@ -1,0 +1,29 @@
+# A turn to start a session, with `bucket` and `group` as Discord defines them.
+mod IdentifyTurn do
+  pub struct
+    shard: Int,
+    count: Int,
+    bucket: Int,
+    group: Int,
+    # Estimated sessions left today, and ms until the reset. At 0 no turn is requested.
+    remaining: Int = 0,
+    reset_ms: Int = 0
+
+  pub fn of(place: Place, concurrency: Int) :: IdentifyTurn do
+    let many = Int.max(concurrency, 1)
+
+    %IdentifyTurn{shard: place.shard, count: place.count, bucket: Int.rem(place.shard, many), group: place.shard / many}
+  end
+
+  pub struct Keeper do
+    take: (IdentifyTurn) -> Result(:ok, String)
+    over: (IdentifyTurn, Bool) -> :ok
+  end
+
+  pub fn keeper(turns: t) :: Keeper when t: IdentifyTurns do
+    %Keeper{
+      take: fn turn -> IdentifyTurns.take(turns, turn) end,
+      over: fn turn, used -> IdentifyTurns.over(turns, turn, used) end
+    }
+  end
+end

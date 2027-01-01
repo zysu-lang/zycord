@@ -1,0 +1,154 @@
+from std.os.Processes import { ExitReason }
+from std.os import { Counter, Mailbox, Processes }
+
+# The in-memory store: processes that each own the servers whose ids map to them.
+mod Keepers do
+  pub struct
+    pids: Array(Pid(Keeper.Message)),
+    kinds: [Kinds.Kind],
+    options: CacheOptions,
+    say: (String) -> :ok,
+    loads: Loads,
+    me: Counter,
+    ticking: [AnyPid]
+
+  # Linked to the process that opens them, in both directions: a cache that lost a part would wrongly say that servers
+  # do not exist.
+  pub fn open(kinds: [Kinds.Kind], options: CacheOptions, say: (String) -> :ok) :: Keepers do
+    let asked = options.keepers
+    let many = if (asked == nil), do: Int.max(1, Int.min(4, Processes.workers())), else: asked
+    let loads = Loads.new(many, options)
+    let pids = List.map(List.range(0, many), fn at ->
+      Keeper.start(%Keeper.Plan{at: at, keepers: many, loads: loads, options: options})
+    end)
+
+    for (pid in pids) do
+      Processes.link(pid, self())
+      Processes.post(pid, {:peers, pids})
+    end
+    %Keepers{
+      pids: Array.from_list(pids),
+      kinds: kinds,
+      options: options,
+      say: say,
+      loads: loads,
+      me: Counter.new(),
+      ticking: ticker(pids, options)
+    }
+  end
+
+  fn ticker(pids: [Pid(Keeper.Message)], options: CacheOptions) :: [AnyPid] do
+    let all = List.flat_map([options.members_idle_ms, options.presences_idle_ms, options.messages_idle_ms], fn ms ->
+      if (ms == nil), do: [], else: [ms]
+    end)
+
+    case List.min(all) do
+      nil -> []
+
+      least ->
+        let clock = spawn fn -> ticking(pids, Int.max(250, least / 4)) end
+
+        Processes.tie(clock, self())
+        [clock]
+    end
+  end
+
+  fn ticking(pids: [Pid(Keeper.Message)], ms: Int) :: :ok do
+    let quiet: Mailbox(Bool) = Mailbox.open()
+
+    while (true) do
+      let _ = Mailbox.take(quiet, ms)
+
+      for (pid in pids) do
+        Processes.post(pid, :tick)
+      end
+    end
+    :ok
+  end
+
+  pub fn close(keepers: Keepers) :: :ok do
+    for (clock in keepers.ticking) do
+      Processes.kill(clock)
+    end
+    # Not killed, because that would take this process down too.
+    Array.each(keepers.pids, fn pid -> Processes.post(pid, :close) end)
+  end
+
+  pub fn count(keepers: Keepers) :: Int, do: Array.length(keepers.pids)
+
+  pub fn keeps?(keepers: Keepers, kind: Kinds.Kind) :: Bool, do: List.member?(keepers.kinds, kind)
+
+  pub fn order(keepers: Keepers, key: Int, order: Order) :: Order.Done do
+    order_at(keepers, Key.keeper(key, count(keepers)), order)
+  end
+
+  pub fn order_at(keepers: Keepers, at: Int, order: Order) :: Order.Done do
+    let got: Result(Keeper.Answer, ExitReason) = try_call(
+      Array.at(keepers.pids, at),
+      fn asker -> {:order, order, asker} end,
+      timeout: -1
+    )
+
+    case got do
+      {:ok, {:done, done}} -> done
+      _ -> :done
+    end
+  end
+
+  pub fn tell_once(keepers: Keepers, line: String) :: :ok do
+    if (order_at(keepers, 0, {:tell, line}) == :done) do
+      let say = keepers.say
+
+      say(line)
+    end
+    :ok
+  end
+
+  # Logs fields that we could not understand, by name and never by value.
+  pub fn left_out(keepers: Keepers, event: String, list: String, fields: [String]) :: :ok do
+    let place = if (list == ""), do: "", else: "#{list}."
+
+    for (field in fields) do
+      tell_once(
+        keepers,
+        "cache: #{place}#{field} of a #{event} is not understood: it is left out, and the rest is kept"
+      )
+    end
+    :ok
+  end
+
+  pub fn ask(keepers: Keepers, at: Int, question: Question) :: Question.Found do
+    let got: Result(Keeper.Answer, ExitReason) = try_call(
+      Array.at(keepers.pids, at),
+      fn asker -> {:ask, question, asker} end,
+      timeout: -1
+    )
+
+    case got do
+      {:ok, {:found, found}} -> found
+      _ -> :none
+    end
+  end
+end
+
+impl CacheStore, for: Keepers do
+  pub fn find(store, question) do
+    let many = Keepers.count(store)
+    let at = case question do
+      {:view, key} -> Key.keeper(key, many)
+      {:view_with, key} -> Key.keeper(key, many)
+      {:member, guild, _} -> Key.keeper(guild, many)
+      {:member_at, channel, _} -> Key.keeper(channel, many)
+      {:members, guild} -> Key.keeper(guild, many)
+      {:homes, user} -> Key.keeper(user, many)
+      {:presence, guild, _} -> Key.keeper(guild, many)
+      {:message, key} -> Key.keeper(key, many)
+      :me -> 0
+      {:part, n} -> n
+    end
+
+    if (at >= many or at < 0), do: :none, else: Keepers.ask(store, at, question)
+  end
+
+  pub fn change(store, dispatch), do: Writer.change(store, dispatch)
+end

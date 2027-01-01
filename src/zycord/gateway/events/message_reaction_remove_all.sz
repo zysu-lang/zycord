@@ -1,0 +1,14 @@
+from std.codec import { Decode }
+from zycord.model import { Channel, Guild, Id, Message }
+
+mod MessageReactionRemoveAll do
+  pub struct
+    channel_id: Id(Channel),
+    message_id: Id(Message),
+    guild_id: Id(Guild)? = nil
+  derive Decode
+end
+
+impl GatewayEvent, for: MessageReactionRemoveAll do
+  pub fn name(type self), do: :message_reaction_remove_all
+end

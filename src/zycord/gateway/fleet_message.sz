@@ -1,0 +1,35 @@
+from std.os.GenServer import { Message }
+
+# Messages to the fleet.
+mod FleetMessage do
+  # :complete once its guilds came.
+  pub type State = :connecting | :ready | :complete | :stopped
+
+  pub type Shard = Pid(Message(ShardMessage))
+
+  pub type FleetMessage = {:here, Place, Shard} | {:session, Place, Session?}
+    # Waits for a turn (with its short sessions in a row), used it, or no longer needs it.
+    | {:turn, Place, Int}
+    | {:used, Place}
+    | {:unneeded, Place}
+    | {:state, Place, State}
+    | {:complete, Place, Int, Int}
+    | {:unreachable, Place}
+    | {:over, Place, GatewayError}
+    | {:born, Pid(Message(FleetMessage)), Pid(Bell.Message)}
+    | {:able, () -> Result(Int, GatewayError)}
+    | :tick
+    | {:granted, Place, Result(:ok, String)}
+    | {:informed, Result(GatewayInfo, String)}
+    # Discord refused the shard count. With its new recommendation.
+    | {:refused, GatewayError, Result(GatewayInfo, String)}
+    | {:changed, Result(Int, GatewayError)}
+    | :crashed
+    | {:places, Int?, Reply([{Place, Shard}])}
+    | {:seen, Reply(ShardsSeen)}
+    | {:wait, Reply(GatewayError)}
+    | {:grow, GatewayInfo, Int, Reply(Int)}
+    | {:settled, Int?, State, Reply(Result(:ok, GatewayError))}
+    # :switch moves the events to a season, :drained ends its wait, and :drop removes it.
+    | {:switch, Int, Int, Reply(:ok)} | {:drained, Int, Reply(:ok)} | {:drop, Int, Reply(:ok)} | {:close, Reply(:ok)}
+end

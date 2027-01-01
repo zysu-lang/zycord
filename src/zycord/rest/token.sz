@@ -1,0 +1,43 @@
+from std.text import { Base64 }
+
+# Checks the format of a bot token: three parts with dots, the first being the bot id in Base64. Malformed ones are
+# never sent, because Discord counts invalid requests.
+mod Token do
+  pub fn fault(token: String) :: String? do
+    let good = case String.split(token, ".") do
+      [id, made_at, proof] -> of_id?(id) and written?(made_at) and written?(proof)
+      _ -> false
+    end
+
+    if (good) do
+      nil
+    else
+      "the token does not have the form of one of a bot, three parts with a . between them: " <>
+        "copy it whole from the page of the app, under Bot, without \"Bot \" before it"
+    end
+  end
+
+  fn of_id?(part: String) :: Bool do
+    let bytes = Base64.decode_url(String.trim_end(String.replace(part, "=", "")))
+    let text = if (bytes == nil), do: nil, else: Binary.to_string(bytes)
+
+    if (text == nil) do
+      false
+    else
+      let size = String.byte_size(text)
+
+      size >= 17 and size <= 20 and List.all?(String.chars(text), fn one -> String.contains?("0123456789", one) end)
+    end
+  end
+
+  fn written?(part: String) :: Bool do
+    let good = List.all?(List.range(0, String.byte_size(part)), fn at ->
+      let byte = String.byte_at(part, at)
+
+      byte == 45 or byte == 95 or (byte >= 48 and byte <= 57) or (byte >= 65 and byte <= 90) or
+        (byte >= 97 and byte <= 122)
+    end)
+
+    part != "" and good
+  end
+end

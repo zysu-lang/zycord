@@ -1,0 +1,35 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod ResolvedObjects do
+  pub struct
+    users: %{String => User}? = nil,
+    members: %{String => BasicMember}? = nil,
+    channels: %{String => Channel}? = nil,
+    roles: %{String => Role}? = nil
+end
+
+impl Decode, for: ResolvedObjects do
+  pub fn decode(inout d) do
+    var one = %ResolvedObjects{}
+    var walk = Walk.start(&d, "ResolvedObjects", ["users", "members", "channels", "roles"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ResolvedObjects, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.users = Walk.maybe(&walk, &d)
+        1 -> one.members = Walk.maybe(&walk, &d)
+        2 -> one.channels = Walk.maybe(&walk, &d)
+        _ -> one.roles = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

@@ -1,0 +1,27 @@
+from std.codec import { Decode }
+from std.time import { Timestamptz }
+from zycord.model import { Channel, Guild, Id, InviteTargetType, Role, User }
+
+mod InviteCreate do
+  pub struct
+    channel_id: Id(Channel),
+    code: String,
+    created_at: Timestamptz,
+    guild_id: Id(Guild)? = nil,
+    inviter: User? = nil,
+    # In seconds.
+    max_age: Int,
+    max_uses: Int,
+    target_type: InviteTargetType? = nil,
+    target_user: User? = nil,
+    target_application: AppBrief? = nil,
+    temporary: Bool,
+    uses: Int,
+    expires_at: Timestamptz? = nil,
+    role_ids: [Id(Role)]? = nil
+  derive Decode
+end
+
+impl GatewayEvent, for: InviteCreate do
+  pub fn name(type self), do: :invite_create
+end

@@ -1,0 +1,48 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod Emoji do
+  pub struct
+    id: Id(Emoji)?,
+    name: String?,
+    user: User? = nil,
+    roles: [Id(Role)]? = nil,
+    require_colons: Bool? = nil,
+    managed: Bool? = nil,
+    animated: Bool? = nil,
+    available: Bool? = nil
+end
+
+impl Decode, for: Emoji do
+  pub fn decode(inout d) do
+    var one = %Emoji{id: nil, name: nil}
+    var walk = Walk.start(
+      &d,
+      "Emoji",
+      ["id", "name", "user", "roles", "require_colons", "managed", "animated", "available"],
+      0
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: Emoji, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        1 -> one.name = Walk.maybe_text(&walk, &d)
+        2 -> one.user = Walk.maybe(&walk, &d)
+        3 -> one.roles = Walk.maybe(&walk, &d)
+        4 -> one.require_colons = Walk.maybe_bool(&walk, &d)
+        5 -> one.managed = Walk.maybe_bool(&walk, &d)
+        6 -> one.animated = Walk.maybe_bool(&walk, &d)
+        _ -> one.available = Walk.maybe_bool(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

@@ -1,0 +1,70 @@
+from std.os import { Processes }
+
+# Named timers for one process.
+mod Bell do
+  pub type Name = :beat | :hello | :retry | :send | :leave | :guilds | :hold
+
+  # `mark` comes back with the ring, to recognize outdated ones.
+  pub type Message = {:set, Name, Int, Int} | {:unset, Name} | :close
+
+  struct Time do
+    name: Name
+    at: Int
+    mark: Int
+  end
+
+  pub fn new(owner: Pid(x), ring: (Name, Int) -> :ok) :: Pid(Message) do
+    let bell: Pid(Message) = spawn fn -> waiting([], ring) end
+
+    Processes.tie(bell, owner)
+    bell
+  end
+
+  pub fn set(bell: Pid(Message), name: Name, ms: Int, mark: Int) :: :ok do
+    send bell, {:set, name, Ticks.now() + Int.max(ms, 0), mark}
+    :ok
+  end
+
+  pub fn unset(bell: Pid(Message), name: Name) :: :ok do
+    send bell, {:unset, name}
+    :ok
+  end
+
+  pub fn close(bell: Pid(Message)) :: :ok do
+    send bell, :close
+    :ok
+  end
+
+  fn waiting(times: [Time], ring: (Name, Int) -> :ok) :: :ok receives Message do
+    let wait = case times do
+      [] -> -1
+      [first | _] -> Int.max(first.at - Ticks.now(), 0)
+    end
+
+    receive do
+      {:set, name, at, mark} ->
+        waiting(
+          List.sort_by([%Time{name: name, at: at, mark: mark} | without(times, name)], fn one -> one.at end),
+          ring
+        )
+
+      {:unset, name} -> waiting(without(times, name), ring)
+
+      :close -> :ok
+    after
+      wait -> waiting(rung(times, ring), ring)
+    end
+  end
+
+  fn without(times: [Time], name: Name) :: [Time], do: List.filter(times, fn one -> one.name != name end)
+
+  fn rung(times: [Time], ring: (Name, Int) -> :ok) :: [Time] do
+    case times do
+      [] -> []
+
+      [first | rest] ->
+        ring(first.name, first.mark)
+        rest
+    end
+  end
+end

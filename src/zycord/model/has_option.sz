@@ -1,0 +1,86 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod HasOption do
+  pub type HasOption =
+    | :link
+    | :embed
+    | :file
+    | :image
+    | :video
+    | :sound
+    | :sticker
+    | :poll
+    | :snapshot
+    | :no_link
+    | :no_embed
+    | :no_file
+    | :no_image
+    | :no_video
+    | :no_sound
+    | :no_sticker
+    | :no_poll
+    | :no_snapshot
+    | {:unknown, String}
+
+  pub fn code(value: HasOption) :: String do
+    case value do
+      :link -> "link"
+      :embed -> "embed"
+      :file -> "file"
+      :image -> "image"
+      :video -> "video"
+      :sound -> "sound"
+      :sticker -> "sticker"
+      :poll -> "poll"
+      :snapshot -> "snapshot"
+      :no_link -> "-link"
+      :no_embed -> "-embed"
+      :no_file -> "-file"
+      :no_image -> "-image"
+      :no_video -> "-video"
+      :no_sound -> "-sound"
+      :no_sticker -> "-sticker"
+      :no_poll -> "-poll"
+      :no_snapshot -> "-snapshot"
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: String) :: HasOption do
+    case code do
+      "link" -> :link
+      "embed" -> :embed
+      "file" -> :file
+      "image" -> :image
+      "video" -> :video
+      "sound" -> :sound
+      "sticker" -> :sticker
+      "poll" -> :poll
+      "snapshot" -> :snapshot
+      "-link" -> :no_link
+      "-embed" -> :no_embed
+      "-file" -> :no_file
+      "-image" -> :no_image
+      "-video" -> :no_video
+      "-sound" -> :no_sound
+      "-sticker" -> :no_sticker
+      "-poll" -> :no_poll
+      "-snapshot" -> :no_snapshot
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: HasOption do
+  pub fn encode(value, inout e), do: Encoder.string(&e, HasOption.code(value))
+end
+
+impl Decode, for: HasOption do
+  pub fn decode(inout d) do
+    case Decoder.string(&d) do
+      {:ok, code} -> {:ok, HasOption.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

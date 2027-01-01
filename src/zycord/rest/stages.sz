@@ -1,0 +1,41 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from zycord.model import { Channel, Id, NewStageInstance, StageInstance, StageInstanceEdit }
+
+mod Stages do
+  pub fn create_stage_instance(body: NewStageInstance, reason: String? = nil) :: Request(StageInstance) do
+    %Request{
+      method: "POST",
+      route: "/stage-instances",
+      path: "/stage-instances",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn get_stage_instance(channel_id: Id(Channel)) :: Request(StageInstance) do
+    %Request{method: "GET", route: "/stage-instances/{channel_id}", path: "/stage-instances/#{Id.show(channel_id)}"}
+  end
+
+  pub fn update_stage_instance(
+    channel_id: Id(Channel),
+    body: StageInstanceEdit,
+    reason: String? = nil
+  ) :: Request(StageInstance) do
+    %Request{
+      method: "PATCH",
+      route: "/stage-instances/{channel_id}",
+      path: "/stage-instances/#{Id.show(channel_id)}",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn delete_stage_instance(channel_id: Id(Channel), reason: String? = nil) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/stage-instances/{channel_id}",
+      path: "/stage-instances/#{Id.show(channel_id)}",
+      reason: reason
+    }
+  end
+end

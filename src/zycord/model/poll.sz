@@ -1,0 +1,52 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.time import { Timestamptz }
+from std.codec import { Decode, Decoder }
+
+mod Poll do
+  pub struct
+    # Only `text` is supported.
+    question: PollMedia,
+    answers: [PollAnswer],
+    expiry: Timestamptz?,
+    allow_multiselect: Bool,
+    layout_type: PollLayoutType,
+    results: PollResults? = nil
+end
+
+impl Decode, for: Poll do
+  pub fn decode(inout d) do
+    var one = %Poll{
+      question: %PollMedia{},
+      answers: [],
+      expiry: nil,
+      allow_multiselect: false,
+      layout_type: {:unknown, 0}
+    }
+    var walk = Walk.start(
+      &d,
+      "Poll",
+      ["question", "answers", "expiry", "allow_multiselect", "layout_type", "results"],
+      27
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: Poll, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.question = Walk.value(&walk, &d, one.question)
+        1 -> one.answers = Walk.value(&walk, &d, one.answers)
+        2 -> one.expiry = Walk.maybe(&walk, &d)
+        3 -> one.allow_multiselect = Walk.bool(&walk, &d)
+        4 -> one.layout_type = PollLayoutType.of(Walk.int(&walk, &d))
+        _ -> one.results = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

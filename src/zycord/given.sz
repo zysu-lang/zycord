@@ -1,0 +1,39 @@
+from zycord.rest import { Rest }
+from zycord.cache import { Cache }
+
+# The types for @Bot.context: `Context` in interactions, `Arrival` in events, and `CommandList` anywhere.
+protocol Given do
+  fn word(type self) :: String
+
+  fn from_turn(type self, turn: Turn) :: self?
+end
+
+impl Given, for: Context do
+  fn word(type self), do: "Context"
+
+  fn from_turn(type self, turn), do: turn.here
+end
+
+impl Given, for: Arrival do
+  fn word(type self), do: "Arrival"
+
+  fn from_turn(type self, turn), do: turn.arrival
+end
+
+impl Given, for: Rest do
+  fn word(type self), do: "Rest"
+
+  fn from_turn(type self, turn), do: turn.rest
+end
+
+impl Given, for: CommandList do
+  fn word(type self), do: "CommandList"
+
+  fn from_turn(type self, turn), do: turn.commands
+end
+
+impl Given, for: Cache do
+  fn word(type self), do: "Cache"
+
+  fn from_turn(type self, turn), do: turn.cache
+end

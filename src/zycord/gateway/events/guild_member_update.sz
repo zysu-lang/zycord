@@ -1,0 +1,26 @@
+from std.codec import { Decode }
+from std.time import { Timestamptz }
+from zycord.model import { Guild, Id, Role, User, UserAvatarDecoration, UserCollectibles }
+
+mod GuildMemberUpdate do
+  pub struct
+    guild_id: Id(Guild),
+    roles: [Id(Role)],
+    user: User,
+    nick: String? = nil,
+    avatar: String? = nil,
+    banner: String? = nil,
+    joined_at: Timestamptz? = nil,
+    premium_since: Timestamptz? = nil,
+    deaf: Bool? = nil,
+    mute: Bool? = nil,
+    pending: Bool? = nil,
+    communication_disabled_until: Timestamptz? = nil,
+    avatar_decoration_data: UserAvatarDecoration? = nil,
+    collectibles: UserCollectibles? = nil
+  derive Decode
+end
+
+impl GatewayEvent, for: GuildMemberUpdate do
+  pub fn name(type self), do: :guild_member_update
+end

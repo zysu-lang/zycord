@@ -1,0 +1,14 @@
+from std.codec import { Decode }
+from zycord.model import { StageInstance, Tagged, Tagged }
+
+mod StageInstanceDelete do
+  pub struct stage: StageInstance
+end
+
+impl Decode, for: StageInstanceDelete do
+  pub fn decode(inout d), do: Tagged.wrapped(&d, fn stage: StageInstance -> %StageInstanceDelete{stage: stage} end)
+end
+
+impl GatewayEvent, for: StageInstanceDelete do
+  pub fn name(type self), do: :stage_instance_delete
+end

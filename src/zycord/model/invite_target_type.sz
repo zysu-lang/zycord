@@ -1,0 +1,37 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod InviteTargetType do
+  pub type InviteTargetType = :stream | :embedded_application | :role_subscriptions_purchase | {:unknown, Int}
+
+  pub fn code(value: InviteTargetType) :: Int do
+    case value do
+      :stream -> 1
+      :embedded_application -> 2
+      :role_subscriptions_purchase -> 3
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: InviteTargetType do
+    case code do
+      1 -> :stream
+      2 -> :embedded_application
+      3 -> :role_subscriptions_purchase
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: InviteTargetType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, InviteTargetType.code(value))
+end
+
+impl Decode, for: InviteTargetType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, InviteTargetType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

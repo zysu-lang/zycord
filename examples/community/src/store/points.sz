@@ -1,0 +1,39 @@
+from zycord import { Bot }
+from std.os import { Process }
+from zycord.model import { Id, User }
+
+# Points per person: in PostgreSQL when PGHOST is set, or else in memory.
+mod Points do
+  pub struct
+    add: (Int, Int) -> Result(Int, :store_away),
+    count: () -> Result(Int, :store_away),
+    close: () -> :ok
+
+  @Bot.provides(once: :bot, close: Points.shut)
+  pub fn open() :: Result(Points, String) do
+    if (Process.env("PGHOST") == nil), do: {:ok, MemoryPoints.open()}, else: DatabasePoints.open()
+  end
+
+  pub fn shut(points: Points) :: :ok do
+    let close = points.close
+
+    close()
+  end
+
+  # Returns the new total.
+  pub fn add(points: Points, who: Id(User), more: Int) :: Result(Int, :store_away) do
+    let add = points.add
+
+    # Ids fit in an Int until 2084.
+    case UInt64.to_int(who.number) do
+      nil -> {:error, :store_away}
+      id -> add(id, more)
+    end
+  end
+
+  pub fn count(points: Points) :: Result(Int, :store_away) do
+    let count = points.count
+
+    count()
+  end
+end

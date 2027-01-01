@@ -1,0 +1,10 @@
+from zycord import { Bot, BotConfig }
+
+# THIS BOT READS WHAT PEOPLE WRITE. Enable "Message Content Intent" in the developer portal, under Bot, or Discord
+# refuses the connection. Bots that reach many people need approval for it.
+#
+# Most bots do not need it: see `examples/community`, which only uses commands.
+@Bot.app(events: [Greeter], message_content: true)
+mod Main do
+  pub fn main(_args: [String]) :: :ok, do: Bot.run(Main, BotConfig.from_env())
+end

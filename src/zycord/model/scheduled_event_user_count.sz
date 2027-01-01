@@ -1,0 +1,42 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod ScheduledEventUserCount do
+  pub struct
+    guild_scheduled_event_count: Int,
+    # By the id of each exception.
+    guild_scheduled_event_exception_counts: %{String => Int}
+end
+
+impl Decode, for: ScheduledEventUserCount do
+  pub fn decode(inout d) do
+    var one = %ScheduledEventUserCount{
+      guild_scheduled_event_count: 0,
+      guild_scheduled_event_exception_counts: Map.new()
+    }
+    var walk = Walk.start(
+      &d,
+      "ScheduledEventUserCount",
+      ["guild_scheduled_event_count", "guild_scheduled_event_exception_counts"],
+      3
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ScheduledEventUserCount, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.guild_scheduled_event_count = Walk.int(&walk, &d)
+
+        _ ->
+          one.guild_scheduled_event_exception_counts = Walk.value(&walk, &d, one.guild_scheduled_event_exception_counts)
+      end
+    end
+    :ok
+  end
+end

@@ -1,0 +1,21 @@
+from std.io import { Log }
+from zycord import { Bot, Chat, Text }
+from zycord.rest import { Rest, RestError }
+from zycord.gateway.events import { MessageCreate }
+
+mod Greeter do
+  # Without the intent most messages come empty.
+  @Bot.on
+  pub fn hello(@Bot.event event: MessageCreate, @Bot.rest rest: Rest) :: :ok do
+    let message = event.message
+
+    if (message.author.bot != true and String.lower(message.content) == "hello") do
+      case Chat.reply(rest, message, "Hello, #{Text.escape(message.author.username)}!") do
+        {:ok, _} -> :ok
+        {:error, why} -> Log.error("no hello: #{RestError.show(why)}")
+      end
+    else
+      :ok
+    end
+  end
+end

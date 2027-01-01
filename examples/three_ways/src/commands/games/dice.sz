@@ -1,0 +1,15 @@
+from zycord import { Bot }
+from std.os import { Random }
+
+mod Dice do
+  # Throws a die.
+  @Bot.command
+  pub fn dice(
+    # How many sides it has.
+    @Bot.option(min: 2, max: 100) sides: Int = 6
+  ) :: String do
+    let thrown = Random.below_bytes(4)
+
+    if (thrown == nil), do: "It fell off the table.", else: "#{Int.rem(thrown, sides) + 1}"
+  end
+end

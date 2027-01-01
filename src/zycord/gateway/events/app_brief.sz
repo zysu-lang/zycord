@@ -1,0 +1,13 @@
+from std.codec import { Decode }
+from zycord.model import { Application, ApplicationFlag, Flags, Id }
+
+mod AppBrief do
+  pub struct
+    id: Id(Application),
+    name: String? = nil,
+    icon: String? = nil,
+    description: String? = nil,
+    flags: Flags(ApplicationFlag)? = nil,
+    flags_new: Flags(ApplicationFlag)? = nil
+  derive Decode
+end

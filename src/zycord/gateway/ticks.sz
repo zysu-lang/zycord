@@ -1,0 +1,6 @@
+from std.os import { Clock }
+
+# A monotonic clock in ms, for waits and limits.
+mod Ticks do
+  pub fn now() :: Int, do: Clock.monotonic_ns() / 1000000
+end

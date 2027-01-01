@@ -1,0 +1,39 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod SkuType do
+  pub type SkuType = :durable | :consumable | :subscription | :subscription_group | {:unknown, Int}
+
+  pub fn code(value: SkuType) :: Int do
+    case value do
+      :durable -> 2
+      :consumable -> 3
+      :subscription -> 5
+      :subscription_group -> 6
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: SkuType do
+    case code do
+      2 -> :durable
+      3 -> :consumable
+      5 -> :subscription
+      6 -> :subscription_group
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: SkuType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, SkuType.code(value))
+end
+
+impl Decode, for: SkuType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, SkuType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

@@ -1,0 +1,45 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod MessageRoleSubscriptionData do
+  pub struct
+    role_subscription_listing_id: Id(Entity),
+    tier_name: String,
+    total_months_subscribed: Int,
+    is_renewal: Bool
+end
+
+impl Decode, for: MessageRoleSubscriptionData do
+  pub fn decode(inout d) do
+    var one = %MessageRoleSubscriptionData{
+      role_subscription_listing_id: Id.of(0),
+      tier_name: "",
+      total_months_subscribed: 0,
+      is_renewal: false
+    }
+    var walk = Walk.start(
+      &d,
+      "MessageRoleSubscriptionData",
+      ["role_subscription_listing_id", "tier_name", "total_months_subscribed", "is_renewal"],
+      15
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: MessageRoleSubscriptionData, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.role_subscription_listing_id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.tier_name = Walk.text(&walk, &d)
+        2 -> one.total_months_subscribed = Walk.int(&walk, &d)
+        _ -> one.is_renewal = Walk.bool(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

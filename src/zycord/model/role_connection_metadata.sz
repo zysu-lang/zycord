@@ -1,0 +1,44 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod RoleConnectionMetadata do
+  pub struct
+    kind: MetadataItemType,
+    key: String,
+    name: String,
+    name_localizations: %{String => String}? = nil,
+    description: String,
+    description_localizations: %{String => String}? = nil
+end
+
+impl Decode, for: RoleConnectionMetadata do
+  pub fn decode(inout d) do
+    var one = %RoleConnectionMetadata{kind: {:unknown, 0}, key: "", name: "", description: ""}
+    var walk = Walk.start(
+      &d,
+      "RoleConnectionMetadata",
+      ["type", "key", "name", "name_localizations", "description", "description_localizations"],
+      23
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: RoleConnectionMetadata, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = MetadataItemType.of(Walk.int(&walk, &d))
+        1 -> one.key = Walk.text(&walk, &d)
+        2 -> one.name = Walk.text(&walk, &d)
+        3 -> one.name_localizations = Walk.maybe(&walk, &d)
+        4 -> one.description = Walk.text(&walk, &d)
+        _ -> one.description_localizations = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

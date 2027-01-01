@@ -1,0 +1,138 @@
+from std.os import { Counter }
+
+# Shared counts of the limited kinds. Take room before adding a thing and give it back after removing it, so the limit
+# is never exceeded.
+mod Loads do
+  pub type Limited = :members | :presences | :messages
+
+  pub struct
+    members: Counter,
+    presences: Counter,
+    messages: Counter,
+    presence_octets: Counter,
+    message_octets: Counter,
+    # Per kind and keeper, a time not later than the last use of its oldest thing. 0: unknown. `never`: it has none.
+    oldest: Array(Counter),
+    told: Array(Counter),
+    options: CacheOptions,
+    keepers: Int
+
+  pub const never: Int = 9223372036854775807
+
+  pub fn new(keepers: Int, options: CacheOptions) :: Loads do
+    %Loads{
+      members: Counter.new(),
+      presences: Counter.new(),
+      messages: Counter.new(),
+      presence_octets: Counter.new(),
+      message_octets: Counter.new(),
+      oldest: made(keepers * 3),
+      told: made(3),
+      options: options,
+      keepers: keepers
+    }
+  end
+
+  fn made(count: Int) :: Array(Counter) do
+    Array.from_list(List.map(List.range(0, count), fn _ -> Counter.new() end))
+  end
+
+  fn at(kind: Limited) :: Int do
+    case kind do
+      :members -> 0
+      :presences -> 1
+      :messages -> 2
+    end
+  end
+
+  fn counter(loads: Loads, kind: Limited) :: Counter do
+    case kind do
+      :members -> loads.members
+      :presences -> loads.presences
+      :messages -> loads.messages
+    end
+  end
+
+  pub fn most(loads: Loads, kind: Limited) :: Int do
+    case kind do
+      :members -> loads.options.most_members
+      :presences -> loads.options.most_presences
+      :messages -> loads.options.most_messages
+    end
+  end
+
+  fn octets(loads: Loads, kind: Limited) :: Counter do
+    if (kind == :presences), do: loads.presence_octets, else: loads.message_octets
+  end
+
+  pub fn most_octets(loads: Loads, kind: Limited) :: Int do
+    case kind do
+      :members -> never
+      :presences -> loads.options.most_presence_octets
+      :messages -> loads.options.most_message_octets
+    end
+  end
+
+  pub fn total(loads: Loads, kind: Limited) :: Int, do: Counter.value(counter(loads, kind))
+
+  pub fn take?(loads: Loads, kind: Limited, count: Int, weight: Int) :: Bool do
+    if (not fits?(Counter.value(counter(loads, kind)), count, most(loads, kind))) do
+      false
+    else
+      if (not fits?(Counter.add(counter(loads, kind), count), count, most(loads, kind))) do
+        give(loads, kind, count, 0)
+        false
+      else
+        if (weight == 0 or fits?(Counter.add(octets(loads, kind), weight), weight, most_octets(loads, kind))) do
+          true
+        else
+          give(loads, kind, count, weight)
+          false
+        end
+      end
+    end
+  end
+
+  # Needing no room always fits, even when full.
+  fn fits?(before: Int, more: Int, most: Int) :: Bool, do: more <= 0 or before + more <= most
+
+  pub fn give(loads: Loads, kind: Limited, count: Int, weight: Int) :: :ok do
+    if (count != 0) do
+      let _ = Counter.add(counter(loads, kind), 0 - count)
+
+      :ok
+    end
+    if (weight != 0) do
+      let _ = Counter.add(octets(loads, kind), 0 - weight)
+
+      :ok
+    end
+    :ok
+  end
+
+  pub fn octets_over(loads: Loads, kind: Limited, more: Int) :: Int do
+    if (kind == :members) do
+      0
+    else
+      Int.max(0, Counter.value(octets(loads, kind)) + more - most_octets(loads, kind))
+    end
+  end
+
+  pub fn oldest(loads: Loads, kind: Limited, keeper: Int) :: Int do
+    Counter.value(Array.at(loads.oldest, keeper * 3 + at(kind)))
+  end
+
+  pub fn dated(loads: Loads, kind: Limited, keeper: Int, moment: Int) :: :ok do
+    let one = Array.at(loads.oldest, keeper * 3 + at(kind))
+    let was = Counter.value(one)
+
+    if (was != moment) do
+      let _ = Counter.add(one, moment - was)
+
+      :ok
+    end
+    :ok
+  end
+
+  pub fn news?(loads: Loads, kind: Limited) :: Bool, do: Counter.add(Array.at(loads.told, at(kind)), 1) == 0
+end

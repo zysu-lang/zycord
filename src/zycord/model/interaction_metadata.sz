@@ -1,0 +1,25 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode }
+
+mod InteractionMetadata do
+  pub type InteractionMetadata =
+    | {:command_metadata, CommandMetadata}
+    | {:component_metadata, ComponentMetadata}
+    | {:metadata, ModalMetadata}
+    | {:other, Json.Value}
+end
+
+impl Decode, for: InteractionMetadata do
+  pub fn decode(inout d) do
+    var ahead = d
+
+    case Tagged.number(&ahead, "type") do
+      {:error, e} -> {:error, e}
+      {:ok, 2} -> Tagged.wrapped(&d, fn one: CommandMetadata -> {:command_metadata, one} end)
+      {:ok, 3} -> Tagged.wrapped(&d, fn one: ComponentMetadata -> {:component_metadata, one} end)
+      {:ok, 5} -> Tagged.wrapped(&d, fn one: ModalMetadata -> {:metadata, one} end)
+      {:ok, _} -> Tagged.wrapped(&d, fn one: Json.Value -> {:other, one} end)
+    end
+  end
+end

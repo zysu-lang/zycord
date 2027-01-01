@@ -1,0 +1,150 @@
+from std.os import { Process }
+from std.time import { Timestamptz }
+from std.codec import { Decode, DecodeError }
+from zycord.gateway.events import { Presence }
+from zycord.model import {
+  Channel,
+  Emoji,
+  Guild,
+  GuildChannel,
+  GuildSticker,
+  Id,
+  Member,
+  Message,
+  Role,
+  Thread,
+  User,
+  VoiceState
+}
+
+# A `Packed` with the two ids that it omits. Decoded only on demand, in the calling process.
+mod Thing do
+  pub struct
+    key: Int,
+    guild: Int,
+    text: String
+
+  pub struct Heard do
+    user_id: Id(User)
+    channel_id: Id(Channel)? = nil
+    session_id: String
+    deaf: Bool = false
+    mute: Bool = false
+    self_deaf: Bool = false
+    self_mute: Bool = false
+    self_stream: Bool? = nil
+    self_video: Bool? = nil
+    suppress: Bool = false
+    request_to_speak_timestamp: Timestamptz? = nil
+    derive Decode
+  end
+
+  pub fn read(type t, thing: Thing) :: Result(t, DecodeError) when t: Decode do
+    var d = PackedDecoder.of(thing.text, thing.key, thing.guild)
+
+    Decode.decode(&d)
+  end
+
+  fn found(type t, thing: Thing) :: t? when t: Decode do
+    case read(t, thing) do
+      {:ok, value} -> value
+
+      # Mends new messages here; everything else was checked when it came.
+      {:error, _} ->
+        let mended = Mended.of(t, thing)
+
+        case read(t, %Thing{thing | text: mended.text}) do
+          {:ok, value} -> value
+          {:error, _} -> nil
+        end
+    end
+  end
+
+  fn server(thing: Thing) :: Id(Guild), do: Key.id(thing.guild)
+
+  pub fn channel(thing: Thing) :: GuildChannel? do
+    let channel = found(GuildChannel, thing)
+
+    if (channel == nil), do: nil, else: %GuildChannel{channel | guild_id: server(thing)}
+  end
+
+  pub fn thread(thing: Thing) :: Thread? do
+    let thread = found(Thread, thing)
+
+    if (thread == nil), do: nil, else: %Thread{thread | guild_id: server(thing)}
+  end
+
+  pub fn role(thing: Thing) :: Role?, do: found(Role, thing)
+
+  pub fn emoji(thing: Thing) :: Emoji?, do: found(Emoji, thing)
+
+  pub fn sticker(thing: Thing) :: GuildSticker? do
+    let sticker = found(GuildSticker, thing)
+
+    if (sticker == nil), do: nil, else: %GuildSticker{sticker | guild_id: server(thing)}
+  end
+
+  pub fn member(thing: Thing) :: Member?, do: found(Member, thing)
+
+  pub fn user(thing: Thing) :: User? do
+    let at = Packed.find(thing.text, Fields.user)
+
+    if (not Packed.object?(thing.text, at)) do
+      nil
+    else
+      let base = Packed.inside(thing.text, at)
+
+      found(User, %Thing{thing | text: String.slice(thing.text, base, Packed.past(thing.text, at) - base)})
+    end
+  end
+
+  pub fn presence(thing: Thing) :: Presence?, do: found(Presence, thing)
+
+  pub fn voice(thing: Thing) :: VoiceState? do
+    case found(Heard, thing) do
+      nil -> nil
+
+      heard ->
+        %VoiceState{
+          channel_id: heard.channel_id,
+          deaf: heard.deaf,
+          guild_id: server(thing),
+          mute: heard.mute,
+          request_to_speak_timestamp: heard.request_to_speak_timestamp,
+          suppress: heard.suppress,
+          self_stream: heard.self_stream,
+          self_deaf: heard.self_deaf,
+          self_mute: heard.self_mute,
+          self_video: heard.self_video,
+          session_id: heard.session_id,
+          user_id: heard.user_id
+        }
+    end
+  end
+
+  pub fn message(thing: Thing) :: Message? do
+    let {message, _} = message_and_faults(thing)
+
+    message
+  end
+
+  # Also returns the fields that could not be understood, as new messages are not checked before. Runs on a large stack,
+  # because decoding a message needs hundreds of KiB.
+  pub fn message_and_faults(thing: Thing) :: {Message?, [String]} do
+    Process.deep(1048576, 8388608, thing, fn one ->
+      let first: Result(Message, DecodeError) = read(Message, one)
+      let none: [String] = []
+
+      case first do
+        {:ok, message} -> {some(message), none}
+
+        {:error, _} ->
+          let mended = Mended.of(Message, one)
+
+          {found(Message, %Thing{one | text: mended.text}), mended.left}
+      end
+    end)
+  end
+
+  fn some(message: Message) :: Message?, do: message
+end

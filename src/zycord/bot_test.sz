@@ -1,0 +1,249 @@
+from std.text import { Json }
+from zycord.cache import { Cache }
+from zycord.commands import { Route }
+from zycord.rest import { Real, Rest }
+from std.os import { Counter, Mailbox }
+from zycord.gateway import { Dispatch }
+from zycord.model import { Guild, Id, User }
+from zycord.processes import { Runs, Watch }
+from zycord.gateway.events import { EventName }
+from zycord.testing import { Filled, Person, Place, Recorder, Said, Staged }
+
+# Runs a bot without Discord, through the same path as `Bot.run`, from the JSON that comes in to the one that goes out.
+#
+#   let bot = BotTest.open(Main)
+#   let said = BotTest.command(bot, "ban", [{"who", {:user, %Person{id: 7, name: "bia"}}}])
+#
+#   assert List.map(said, fn one -> one.text end) == ["bia is gone"]
+#
+# Time limits of @Bot.app apply here too.
+mod BotTest do
+  pub struct
+    running: Running,
+    recorder: Pid(Recorder.Message),
+    counter: Counter
+
+  # Fails the test if the bot cannot open. `rest:` is for @Bot.rest, and `owners:` for `owner_only`. From now on this
+  # program cannot reach the real Discord.
+  pub fn open(type m, rest: Rest? = nil, owners: [Int] = []) :: BotTest when m: Program do
+    Real.forbid()
+    if (rest != nil and Real.discord?(rest.address)) do
+      raise(:real_discord, "a test would speak with the real Discord: give address: to the RestConfig of its rest:")
+    end
+    let config = %BotConfig{token: "the token of a test", owners: List.map(owners, fn n -> user(n) end)}
+    let recorder = Recorder.start()
+    let started = with {:ok, app} <- Bot.open(m) do
+      Bot.start(app, config, rest: rest, outlet: Recorder.outlet(recorder))
+    end
+
+    case started do
+      {:ok, running} -> %BotTest{running: running, recorder: recorder, counter: Counter.new(start: 1000)}
+      {:error, why} -> raise(:bot_not_open, why)
+    end
+  end
+
+  fn user(n: Int) :: Id(User), do: Id.of(n)
+
+  pub fn close(bot: BotTest) :: :ok, do: Bot.stop(bot.running)
+
+  # A slash command, as "music queue add". Returns when its function ends. If it waits for somebody (`Wait`), `until: 1`
+  # returns after one answer, and then you can press a button or send an event.
+  pub fn command(
+    bot: BotTest,
+    name: String,
+    options: [{String, Filled}] = [],
+    by: Person? = nil,
+    until: Int? = nil
+  ) :: [Said] do
+    let written = List.map(options, fn one ->
+      let {name, filled} = one
+
+      Staged.option(name, filled, false)
+    end)
+
+    used(bot, 2, by, Staged.command(String.split(name, " "), 1, written, filled(options), nil), nil, until)
+  end
+
+  fn filled(options: [{String, Filled}]) :: [Filled] do
+    List.map(options, fn one ->
+      let {_, filled} = one
+
+      filled
+    end)
+  end
+
+  pub fn suggestions(bot: BotTest, name: String, option: String, typed: String, by: Person? = nil) :: [String] do
+    let written = [Staged.option(option, {:text, typed}, true)]
+
+    let said = used(bot, 4, by, Staged.command(String.split(name, " "), 1, written, [], nil), nil, nil)
+
+    List.flat_map(said, fn one ->
+      List.flat_map(Said.parts(one.body), fn part ->
+        let line = Said.text(part, "name")
+
+        if (line == nil), do: [], else: [line]
+      end)
+    end)
+  end
+
+  pub fn user_command(bot: BotTest, name: String, on: Person, by: Person? = nil) :: [Said] do
+    used(bot, 2, by, Staged.command([name], 2, [], [{:user, on}], on.id), nil, nil)
+  end
+
+  pub fn press(bot: BotTest, said: Said, label: String, by: Person? = nil, until: Int? = nil) :: [Said] do
+    case Said.custom_id(said, label) do
+      nil -> raise(:no_button, "nothing here has a button \"#{label}\"")
+      custom_id -> press_id(bot, custom_id, by: by, until: until)
+    end
+  end
+
+  pub fn press_id(bot: BotTest, custom_id: String, by: Person? = nil, until: Int? = nil) :: [Said] do
+    component(bot, 2, custom_id, [], by, until)
+  end
+
+  # `kind` of the menu: 3 texts, 5 users, 6 roles, 7 mentionables, 8 channels.
+  pub fn pick_id(
+    bot: BotTest,
+    custom_id: String,
+    kind: Int,
+    taken: [Filled],
+    by: Person? = nil,
+    until: Int? = nil
+  ) :: [Said] do
+    component(bot, kind, custom_id, taken, by, until)
+  end
+
+  # Picks these in the menu of `said`.
+  pub fn pick(bot: BotTest, said: Said, taken: [Filled], by: Person? = nil, until: Int? = nil) :: [Said] do
+    case Said.menu(said) do
+      nil -> raise(:no_menu, "nothing here has a menu")
+
+      menu ->
+        let custom_id = Said.text(menu, "custom_id")
+
+        component(bot, Said.number(menu, "type"), if (custom_id == nil), do: "", else: custom_id, taken, by, until)
+    end
+  end
+
+  fn component(bot: BotTest, kind: Int, custom_id: String, taken: [Filled], by: Person?, until: Int?) :: [Said] do
+    let data = Raw.object(
+      [
+        {"custom_id", {:text, custom_id}},
+        {"component_type", {:int, kind}},
+        {"values", {:array, List.map(taken, fn one -> Staged.as_text(one) end)}},
+        {"resolved", Staged.resolved(taken)}
+      ]
+    )
+
+    used(bot, 3, by, data, Staged.message(600, "a message", person(by)), until)
+  end
+
+  # Submits the form that the bot opened. Lines are by field name.
+  pub fn fill(bot: BotTest, said: Said, lines: [{String, Filled}], by: Person? = nil, until: Int? = nil) :: [Said] do
+    let modal = Said.get(said.body, "data")
+    let custom_id = if (modal == nil or said.how != :form), do: nil, else: Said.text(modal, "custom_id")
+
+    case custom_id do
+      nil -> raise(:no_form, "the bot opened no form here")
+      found -> fill_id(bot, found, said, lines, by: by, until: until)
+    end
+  end
+
+  pub fn fill_id(
+    bot: BotTest,
+    custom_id: String,
+    form: Said,
+    lines: [{String, Filled}],
+    by: Person? = nil,
+    until: Int? = nil
+  ) :: [Said] do
+    let written = List.map(lines, fn one ->
+      let {name, filled} = one
+      let part = List.find(Said.parts(form.body), fn part -> Said.text(part, "custom_id") == name end)
+
+      Staged.line(name, if (part == nil), do: 4, else: Said.number(part, "type"), filled)
+    end)
+    let data = Raw.object(
+      [
+        {"custom_id", {:text, custom_id}},
+        {"components", {:array, written}},
+        {"resolved", Staged.resolved(filled(lines))}
+      ]
+    )
+
+    used(bot, 5, by, data, nil, until)
+  end
+
+  # A gateway event, as JSON. Updates the cache first, and returns when its functions end.
+  pub fn event(bot: BotTest, name: EventName, data: String, guild: Int? = 100) :: :ok do
+    Whole.heard(bot.running, dispatch(name, data, guild))
+  end
+
+  fn dispatch(name: EventName, data: String, guild: Int?) :: Dispatch do
+    let server: Id(Guild)? = if (guild == nil), do: nil, else: Id.parse("#{guild}")
+
+    %Dispatch{name: name, data: data, seq: 1, shard: 0, count: 1, session: 1, guild_id: server}
+  end
+
+  pub fn know(bot: BotTest, place: Place) :: :ok do
+    let cache = bot.running.cache
+
+    if (cache == nil) do
+      raise(:no_cache, "this bot keeps nothing: no intent of it brings a server, or cache: is [:none]")
+    else
+      let _ = Cache.change(cache, dispatch(:guild_create, Place.text(place), place.id))
+
+      :ok
+    end
+  end
+
+  pub fn task(bot: BotTest, owner: String) :: :ok do
+    case List.find(bot.running.app.routes, fn route -> route.owner == owner and timed?(route) end) do
+      nil -> raise(:no_task, "#{owner} is no task of this bot")
+      route -> Watch.all([Desk.task(bot.running, route)])
+    end
+  end
+
+  fn timed?(route: Route) :: Bool do
+    case route.what do
+      {:every, _} -> true
+      {:at, _, _} -> true
+      _ -> false
+    end
+  end
+
+  fn person(by: Person?) :: Person, do: if (by == nil), do: %Person{}, else: by
+
+  fn used(bot: BotTest, kind: Int, by: Person?, data: Json.Value, message: Json.Value?, until: Int?) :: [Said] do
+    let text = Staged.interaction(Counter.add(bot.counter, 1), kind, person(by), data, message)
+
+    interaction(bot, text, until: until)
+  end
+
+  pub fn interaction(bot: BotTest, data: String, until: Int? = nil) :: [Said] do
+    case Desk.interaction(bot.running, Arrival.interaction(data)) do
+      nil -> :ok
+      plan -> if (Runs.begin(bot.running.runs, plan)), do: :ok, else: raise(:too_many, "as many as most_runs: run")
+    end
+    said(bot, until: until)
+  end
+
+  # What the bot said since the last call, for functions that wait for an event.
+  pub fn said(bot: BotTest, until: Int? = nil) :: [Said] do
+    if (until == nil), do: Runs.wait(bot.running.runs), else: heard(bot, until, 1000)
+    Recorder.take(bot.recorder)
+  end
+
+  # Polls every 5 ms, for up to 5 s.
+  fn heard(bot: BotTest, count: Int, left: Int) :: :ok do
+    let quiet: Mailbox(:ok) = Mailbox.open()
+
+    if (left > 0 and Recorder.count(bot.recorder) < count) do
+      let _ = Mailbox.take(quiet, 5)
+
+      heard(bot, count, left - 1)
+    else
+      :ok
+    end
+  end
+end

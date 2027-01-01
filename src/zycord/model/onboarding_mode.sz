@@ -1,0 +1,39 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod OnboardingMode do
+  pub type OnboardingMode =
+    # Only default channels count for the requirements.
+    | :onboarding_default
+    # Prompts count too.
+    | :onboarding_advanced | {:unknown, Int}
+
+  pub fn code(value: OnboardingMode) :: Int do
+    case value do
+      :onboarding_default -> 0
+      :onboarding_advanced -> 1
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: OnboardingMode do
+    case code do
+      0 -> :onboarding_default
+      1 -> :onboarding_advanced
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: OnboardingMode do
+  pub fn encode(value, inout e), do: Encoder.int(&e, OnboardingMode.code(value))
+end
+
+impl Decode, for: OnboardingMode do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, OnboardingMode.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

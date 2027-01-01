@@ -1,0 +1,48 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod ProvisionalToken do
+  pub struct
+    token_type: String,
+    hidden access_token: String,
+    expires_in: Int,
+    scope: String,
+    hidden id_token: String,
+    hidden refresh_token: String? = nil,
+    scopes: [String]? = nil,
+    expires_at_s: Int? = nil
+end
+
+impl Decode, for: ProvisionalToken do
+  pub fn decode(inout d) do
+    var one = %ProvisionalToken{token_type: "", access_token: "", expires_in: 0, scope: "", id_token: ""}
+    var walk = Walk.start(
+      &d,
+      "ProvisionalToken",
+      ["token_type", "access_token", "expires_in", "scope", "id_token", "refresh_token", "scopes", "expires_at_s"],
+      31
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ProvisionalToken, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.token_type = Walk.text(&walk, &d)
+        1 -> one.access_token = Walk.text(&walk, &d)
+        2 -> one.expires_in = Walk.int(&walk, &d)
+        3 -> one.scope = Walk.text(&walk, &d)
+        4 -> one.id_token = Walk.text(&walk, &d)
+        5 -> one.refresh_token = Walk.maybe_text(&walk, &d)
+        6 -> one.scopes = Walk.maybe(&walk, &d)
+        _ -> one.expires_at_s = Walk.maybe_int(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

@@ -1,0 +1,80 @@
+# Number of things in a cache, and bytes of their data. The program uses more: free memory, and some per processor.
+mod CacheNumbers do
+  pub struct
+    servers: Int = 0,
+    channels: Int = 0,
+    threads: Int = 0,
+    roles: Int = 0,
+    emojis: Int = 0,
+    stickers: Int = 0,
+    voice: Int = 0,
+    members: Int = 0,
+    presences: Int = 0,
+    messages: Int = 0,
+    octets: Int = 0
+
+  pub fn show(numbers: CacheNumbers) :: String do
+    let all = [
+      {numbers.servers, "servers"},
+      {numbers.channels, "channels"},
+      {numbers.threads, "threads"},
+      {numbers.roles, "roles"},
+      {numbers.emojis, "emojis"},
+      {numbers.stickers, "stickers"},
+      {numbers.voice, "in voice channels"},
+      {numbers.members, "members"},
+      {numbers.presences, "presences"},
+      {numbers.messages, "messages"}
+    ]
+    let said = List.flat_map(all, fn one ->
+      let {count, name} = one
+
+      if (count == 0), do: [], else: ["#{count} #{name}"]
+    end)
+
+    if (said == []), do: "nothing", else: "#{String.join(said, ", ")}, with #{size(numbers.octets)} of data"
+  end
+
+  pub fn size(octets: Int) :: String do
+    if (octets < 1048576), do: "#{octets / 1024} KB", else: "#{octets / 1048576} MB"
+  end
+
+  # Adds a tenth for the overhead of the allocator.
+  pub fn plus(numbers: CacheNumbers, homes: [Home], part: Question.Part) :: CacheNumbers do
+    let with_part = %CacheNumbers{
+      numbers | messages: numbers.messages + part.messages,
+      octets: numbers.octets + part.octets * 11 / 10
+    }
+
+    List.reduce(homes, with_part, fn home, sum -> with_home(sum, home) end)
+  end
+
+  fn with_home(sum: CacheNumbers, home: Home) :: CacheNumbers do
+    let more = %CacheNumbers{
+      sum | members: sum.members + Pages.size(home.members),
+      presences: sum.presences + Pages.size(home.presences),
+      octets: sum.octets + (Pages.octets(home.members) + Pages.octets(home.presences)) * 11 / 10
+    }
+
+    List.reduce(home.view, more, fn view, all -> with_view(all, view) end)
+  end
+
+  const bare: Int = 900
+
+  fn with_view(sum: CacheNumbers, view: View) :: CacheNumbers do
+    let sets = [view.bots, view.channels, view.threads, view.roles, view.emojis, view.stickers, view.voice]
+    let octets = List.reduce(sets, 0, fn one, all -> all + Pages.octets(one) end)
+    let info = view.info
+
+    %CacheNumbers{
+      sum | servers: sum.servers + 1,
+      channels: sum.channels + Pages.size(view.channels),
+      threads: sum.threads + Pages.size(view.threads),
+      roles: sum.roles + Pages.size(view.roles),
+      emojis: sum.emojis + Pages.size(view.emojis),
+      stickers: sum.stickers + Pages.size(view.stickers),
+      voice: sum.voice + Pages.size(view.voice),
+      octets: sum.octets + bare + octets * 11 / 10 + if (info == nil), do: 0, else: String.byte_size(info)
+    }
+  end
+end

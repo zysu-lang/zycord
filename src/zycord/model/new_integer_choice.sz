@@ -1,0 +1,36 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewIntegerChoice do
+  pub struct
+    name: String,
+    @json(omit_nil: true)
+    name_localizations: %{String => String}? = nil,
+    value: Int
+  derive Encode
+end
+
+impl Decode, for: NewIntegerChoice do
+  pub fn decode(inout d) do
+    var one = %NewIntegerChoice{name: "", value: 0}
+    var walk = Walk.start(&d, "NewIntegerChoice", ["name", "name_localizations", "value"], 5)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewIntegerChoice, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.name = Walk.text(&walk, &d)
+        1 -> one.name_localizations = Walk.maybe(&walk, &d)
+        _ -> one.value = Walk.int(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

@@ -1,0 +1,11 @@
+from zypg import { Zypg }
+from std.codec import { Encode }
+
+mod AddPoints do
+  @Zypg.query("insert into points (who, sum) values (:who, :more)
+    on conflict (who) do update set sum = points.sum + excluded.sum returning sum")
+  pub struct
+    who: Int,
+    more: Int
+  derive Encode
+end

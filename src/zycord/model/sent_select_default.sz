@@ -1,0 +1,23 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode }
+
+mod SentSelectDefault do
+  pub type SentSelectDefault =
+    | {:role_select_default, SentRoleSelectDefault}
+    | {:user_select_default, SentUserSelectDefault}
+    | {:other, Json.Value}
+end
+
+impl Decode, for: SentSelectDefault do
+  pub fn decode(inout d) do
+    var ahead = d
+
+    case Tagged.text(&ahead, "type") do
+      {:error, e} -> {:error, e}
+      {:ok, "role"} -> Tagged.wrapped(&d, fn one: SentRoleSelectDefault -> {:role_select_default, one} end)
+      {:ok, "user"} -> Tagged.wrapped(&d, fn one: SentUserSelectDefault -> {:user_select_default, one} end)
+      {:ok, _} -> Tagged.wrapped(&d, fn one: Json.Value -> {:other, one} end)
+    end
+  end
+end

@@ -1,0 +1,28 @@
+from std.os import { Counter }
+from zycord.rest import { Rest }
+from zycord.cache import { Cache }
+from zycord.model import { Id, User }
+from std.crypto import { Hmac, VerifyingKey }
+from zycord.processes import { Busy, Cooldowns, Once, Runs, Waiting }
+
+# A running bot, for `Bot.hear`. Ends with the process that started it, or with `Bot.stop`.
+mod Running do
+  pub struct
+    app: App,
+    commands: CommandList,
+    outlet: Outlet,
+    rest: Rest? = nil,
+    cache: Cache? = nil,
+    hidden key: Hmac,
+    public_key: VerifyingKey? = nil,
+    signature_ms: Int = 300000,
+    once: Pid(Once.Message),
+    runs: Pid(Runs.Message),
+    cooldowns: Pid(Cooldowns.Message),
+    busy: Pid(Busy.Message),
+    # Used by `Wait`.
+    waiting: Waiting,
+    going: Counter,
+    owners: [Id(User)] = [],
+    tasks: [AnyPid] = []
+end

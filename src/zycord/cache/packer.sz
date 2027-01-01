@@ -1,0 +1,616 @@
+from std.codec import { Decoder }
+from std.text import { JsonDecoder }
+
+# Converts JSON to `Packed` in one pass. Sets `broken` when it is not JSON.
+mod Packer do
+  pub struct
+    text: String,
+    at: Int = 0,
+    out: String = "",
+    guild: Int = 0,
+    # Drops nulls that say nothing to a model.
+    bare: Bool = false,
+    broken: Bool = false,
+    depth: Int = 0
+
+  # Where the id of the thing is: its own, that of its user, or `user_id`.
+  pub type Own = :id | :user | :user_id
+
+  const deepest: Int = 200
+
+  pub fn new(text: String, guild: Int, bare: Bool) :: Packer, do: %Packer{text: text, guild: guild, bare: bare}
+
+  pub fn byte(p: Packer) :: Int, do: if (p.at < String.byte_size(p.text)), do: String.byte_at(p.text, p.at), else: -1
+
+  pub fn blank(inout p: Packer) :: :ok do
+    while (blank?(byte(p))) do
+      p.at = p.at + 1
+    end
+    :ok
+  end
+
+  fn blank?(byte: Int) :: Bool, do: byte == 32 or byte == 10 or byte == 13 or byte == 9
+
+  pub fn put(inout p: Packer, byte: Int) :: :ok do
+    p.out = String.byte_appended(p.out, byte)
+    :ok
+  end
+
+  fn number(inout p: Packer, value: Int, octets: Int) :: :ok do
+    var left = value
+
+    for (_ in 1..octets) do
+      put(&p, left &&& 255)
+      left = left >>> 8
+    end
+    :ok
+  end
+
+  fn copied(inout p: Packer, base: Int, size: Int) :: :ok do
+    if (size > 12) do
+      p.out = String.appended(p.out, String.slice(p.text, base, size))
+      :ok
+    else
+      written(&p, base, size)
+    end
+  end
+
+  fn written(inout p: Packer, base: Int, size: Int) :: :ok do
+    for (at in base..base + size - 1) do
+      put(&p, String.byte_at(p.text, at))
+    end
+    :ok
+  end
+
+  pub fn taken?(inout p: Packer, wanted: Int) :: Bool do
+    blank(&p)
+    if (byte(p) == wanted) do
+      p.at = p.at + 1
+      true
+    else
+      false
+    end
+  end
+
+  # The next key as a `Words` number, or -1 at the end. Other keys give `Words.none`, and `name` says where they are.
+  pub fn next_key(inout p: Packer, first: Bool) :: {Int, String} do
+    if (taken?(&p, 125) or p.broken) do
+      {-1, ""}
+    else
+      if (not first and not taken?(&p, 44)) do
+        p.broken = true
+      end
+      blank(&p)
+      if (byte(p) != 34) do
+        p.broken = true
+      end
+      if (p.broken) do
+        {-1, ""}
+      else
+        let {base, size, plain} = quoted(&p)
+        let written = if (plain), do: "", else: unescaped(&p, base, size)
+        let key = if (plain), do: Words.key(p.text, base, size), else: Words.key(written, 0, String.byte_size(written))
+        let name = cond do
+          key != Words.none -> ""
+          plain -> String.slice(p.text, base, size)
+          true -> written
+        end
+
+        if (not taken?(&p, 58)) do
+          p.broken = true
+        end
+        {if (p.broken), do: -1, else: key, name}
+      end
+    end
+  end
+
+  pub fn key(inout p: Packer, known: Int, name: String) :: :ok do
+    let size = String.byte_size(name)
+
+    cond do
+      known != Words.none ->
+        put(&p, known)
+
+      size < 256 ->
+        put(&p, Tag.other_key)
+        put(&p, size)
+        p.out = String.appended(p.out, name)
+        :ok
+
+      true ->
+        put(&p, Tag.long_key)
+        number(&p, size, 3)
+        p.out = String.appended(p.out, name)
+        :ok
+    end
+  end
+
+  pub fn next(inout p: Packer) :: Int do
+    blank(&p)
+    byte(p)
+  end
+
+  pub fn field(inout p: Packer, number: Int, name: String) :: :ok do
+    if (p.bare and number != Words.none and not Words.null_stays?(number) and null?(&p)) do
+      p.at = p.at + 4
+      :ok
+    else
+      key(&p, number, name)
+      value(&p)
+    end
+  end
+
+  pub fn thing(inout p: Packer, own: Own?, dropped: [Int]) :: {Int, String} do
+    p.out = ""
+    if (taken?(&p, 123)) do
+      let id = fields(&p, own, dropped)
+
+      {id, String.slice(p.out, 0, String.byte_size(p.out))}
+    else
+      value(&p)
+      {0, ""}
+    end
+  end
+
+  pub fn read(text: String, guild: Int, bare: Bool, own: Own?, dropped: [Int]) :: {Int, String}? do
+    var p = new(text, guild, bare)
+    let one = thing(&p, own, dropped)
+
+    if (p.broken), do: nil, else: one
+  end
+
+  pub fn grown(text: String, guild: Int, bare: Bool, own: Own?, dropped: [Int]) :: {Int, String}? do
+    var p = new(text, guild, bare)
+    let id = if (taken?(&p, 123)), do: fields(&p, own, dropped), else: 0
+
+    if (p.broken or id == 0), do: nil, else: {id, p.out}
+  end
+
+  pub fn inside(text: String, guild: Int, name: String) :: {Int, String}? do
+    var p = new(text, guild, false)
+    var found = {0, ""}
+    var first = true
+    var open = taken?(&p, 123)
+
+    while (open) do
+      let {number, other} = next_key(&p, first)
+
+      first = false
+      cond do
+        number < 0 ->
+          open = false
+          :ok
+
+        other == name ->
+          found = thing(&p, :id, [])
+          :ok
+
+        true -> skip(&p)
+      end
+    end
+    let {id, _} = found
+
+    if (p.broken or id == 0), do: nil, else: found
+  end
+
+  # The opening byte was already taken. Returns the id, or 0.
+  pub fn fields(inout p: Packer, own: Own?, dropped: [Int]) :: Int do
+    var id = 0
+    var first = true
+    var open = true
+
+    while (open) do
+      let {number, name} = next_key(&p, first)
+
+      first = false
+      cond do
+        number < 0 ->
+          open = false
+          :ok
+
+        dropped != [] and List.member?(dropped, number) ->
+          skip(&p)
+
+        p.bare and not Words.null_stays?(number) and null?(&p) ->
+          p.at = p.at + 4
+          :ok
+
+        true ->
+          key(&p, number, name)
+          if (own != nil and owned?(own, number)) do
+            id = if (own == :user), do: whose(&p), else: itself(&p)
+            :ok
+          else
+            value(&p)
+          end
+      end
+    end
+    id
+  end
+
+  fn null?(inout p: Packer) :: Bool do
+    blank(&p)
+    byte(p) == 110 and String.matches_at?(p.text, p.at, "null")
+  end
+
+  fn owned?(own: Own, number: Int) :: Bool do
+    case own do
+      :id -> number == Fields.id
+      :user -> number == Fields.user
+      :user_id -> number == Fields.user_id
+    end
+  end
+
+  fn itself(inout p: Packer) :: Int do
+    blank(&p)
+    let start = p.at
+    let {base, size, plain} = if (byte(p) == 34), do: quoted(&p), else: {0, 0, false}
+    let id = if (plain and size > 0 and size < 21), do: counted(p.text, base, size), else: 0
+
+    if (id == 0) do
+      p.at = start
+      value(&p)
+    else
+      put(&p, Tag.itself)
+    end
+    id
+  end
+
+  fn whose(inout p: Packer) :: Int do
+    if (taken?(&p, 123)) do
+      let outer = begun(&p)
+      let id = fields(&p, :id, [])
+
+      ended(&p, outer, Tag.object)
+      id
+    else
+      value(&p)
+      0
+    end
+  end
+
+  fn begun(inout p: Packer) :: String do
+    let outer = p.out
+
+    p.out = ""
+    p.depth = p.depth + 1
+    if (p.depth > deepest) do
+      p.broken = true
+    end
+    outer
+  end
+
+  fn ended(inout p: Packer, sink outer: String, tag: Int) :: :ok do
+    let inside = p.out
+    let size = String.byte_size(inside)
+
+    p.out = outer
+    p.depth = p.depth - 1
+    cond do
+      size == 0 ->
+        put(&p, tag)
+
+      size < 256 ->
+        put(&p, tag + 1)
+        put(&p, size)
+        p.out = String.appended(p.out, inside)
+        :ok
+
+      true ->
+        put(&p, tag + 2)
+        number(&p, size, 3)
+        p.out = String.appended(p.out, inside)
+        :ok
+    end
+  end
+
+  pub fn value(inout p: Packer) :: :ok do
+    blank(&p)
+    case byte(p) do
+      34 ->
+        text(&p)
+
+      123 ->
+        p.at = p.at + 1
+        let outer = begun(&p)
+        let _ = fields(&p, nil, [])
+
+        ended(&p, outer, Tag.object)
+
+      91 ->
+        p.at = p.at + 1
+        if (taken?(&p, 93)) do
+          put(&p, Tag.list)
+        else
+          let outer = begun(&p)
+
+          items(&p)
+          ended(&p, outer, Tag.list)
+        end
+
+      116 ->
+        word(&p, "true", Tag.yes)
+
+      102 ->
+        word(&p, "false", Tag.no)
+
+      110 ->
+        word(&p, "null", Tag.null)
+
+      _ -> spelled(&p)
+    end
+  end
+
+  fn items(inout p: Packer) :: :ok do
+    value(&p)
+    while (not p.broken and taken?(&p, 44)) do
+      value(&p)
+    end
+    if (not taken?(&p, 93)) do
+      p.broken = true
+    end
+    :ok
+  end
+
+  fn word(inout p: Packer, name: String, tag: Int) :: :ok do
+    if (String.matches_at?(p.text, p.at, name)) do
+      p.at = p.at + String.byte_size(name)
+    else
+      p.broken = true
+    end
+    put(&p, tag)
+  end
+
+  pub fn skip(inout p: Packer) :: :ok do
+    var d = %JsonDecoder{JsonDecoder.new(p.text) | at: p.at}
+
+    case Decoder.skip_value(&d) do
+      {:ok, _} ->
+        p.at = d.at
+        :ok
+
+      {:error, _} ->
+        p.broken = true
+        :ok
+    end
+  end
+
+  fn digit?(byte: Int) :: Bool, do: byte >= 48 and byte <= 57
+
+  # A fraction or a too large number stays as text.
+  fn spelled(inout p: Packer) :: :ok do
+    let start = p.at
+    let negative = byte(p) == 45
+
+    if (negative) do
+      p.at = p.at + 1
+    end
+    let first = p.at
+    var whole = 0
+
+    while (digit?(byte(p))) do
+      if (p.at - first < 18) do
+        whole = whole * 10 + byte(p) - 48
+      end
+      p.at = p.at + 1
+    end
+    let size = p.at - first
+    let more = byte(p)
+
+    cond do
+      size == 0 or (size > 1 and String.byte_at(p.text, first) == 48) ->
+        p.broken = true
+        :ok
+
+      more == 46 or more == 101 or more == 69 or size > 18 ->
+        p.at = start
+        skip(&p)
+        sized(&p, Tag.spelled, start, p.at - start)
+
+      negative and whole > 0 ->
+        put(&p, Tag.below_zero)
+        number(&p, 0 - whole, 8)
+
+      whole < 64 ->
+        put(&p, whole)
+
+      true ->
+        let octets = Octets.needed(whole)
+
+        put(&p, Tag.number + octets - 1)
+        number(&p, whole, octets)
+    end
+  end
+
+  fn sized(inout p: Packer, tag: Int, base: Int, size: Int) :: :ok do
+    if (size < 256) do
+      put(&p, tag)
+      put(&p, size)
+    else
+      put(&p, tag + 1)
+      number(&p, size, 3)
+    end
+    copied(&p, base, size)
+  end
+
+  # Skips a text. Returns its start, its size, and whether it has no escapes.
+  fn quoted(inout p: Packer) :: {Int, Int, Bool} do
+    let start = p.at + 1
+    var plain = true
+    var open = true
+
+    p.at = start
+    while (open) do
+      let b = byte(p)
+
+      cond do
+        b == 34 ->
+          open = false
+          :ok
+
+        b == 92 ->
+          plain = false
+          p.at = p.at + 2
+          :ok
+
+        b < 32 ->
+          p.broken = true
+          open = false
+          :ok
+
+        true ->
+          p.at = p.at + 1
+          :ok
+      end
+    end
+    let size = p.at - start
+
+    p.at = p.at + 1
+    {start, if (p.broken), do: 0, else: size, plain}
+  end
+
+  fn unescaped(inout p: Packer, base: Int, size: Int) :: String do
+    var d = JsonDecoder.new(String.slice(p.text, base - 1, size + 2))
+
+    case Decoder.string(&d) do
+      {:ok, text} ->
+        text
+
+      {:error, _} ->
+        p.broken = true
+        ""
+    end
+  end
+
+  fn text(inout p: Packer) :: :ok do
+    let {base, size, plain} = quoted(&p)
+
+    if (plain) do
+      let first = if (size == 0), do: 0, else: String.byte_at(p.text, base)
+
+      cond do
+        digit?(first) and size < 21 and counted?(&p, base, size) -> :ok
+        digit?(first) and (size == 32 or size == 25) and timed?(&p, base, size) -> :ok
+        size == 32 and hashed?(&p, Tag.hash, base) -> :ok
+        size == 34 and String.matches_at?(p.text, base, "a_") and hashed?(&p, Tag.moving_hash, base + 2) -> :ok
+        size < 40 and named?(&p, base, size) -> :ok
+        size < 48 -> short(&p, base, size)
+        true -> sized(&p, Tag.long_text, base, size)
+      end
+    else
+      let said = unescaped(&p, base, size)
+      let long = String.byte_size(said)
+
+      if (long < 256) do
+        put(&p, Tag.long_text)
+        put(&p, long)
+      else
+        put(&p, Tag.long_text + 1)
+        number(&p, long, 3)
+      end
+      p.out = String.appended(p.out, said)
+      :ok
+    end
+  end
+
+  fn short(inout p: Packer, base: Int, size: Int) :: :ok do
+    put(&p, Tag.text + size)
+    copied(&p, base, size)
+  end
+
+  fn named?(inout p: Packer, base: Int, size: Int) :: Bool do
+    let number = if (size == 0), do: Words.none, else: Words.value(p.text, base, size)
+
+    if (number != Words.none), do: put(&p, Tag.word + number)
+    number != Words.none
+  end
+
+  # Stores a numeric text as a number, only if it converts back to the same digits.
+  fn counted?(inout p: Packer, base: Int, size: Int) :: Bool do
+    let whole = counted(p.text, base, size)
+
+    cond do
+      whole == 0 and (size > 1 or String.byte_at(p.text, base) != 48) ->
+        false
+
+      whole == p.guild and whole != 0 ->
+        put(&p, Tag.server)
+        true
+
+      whole == 0 ->
+        put(&p, Tag.digits)
+        true
+
+      true ->
+        let octets = Octets.needed(whole)
+
+        put(&p, Tag.digits + octets)
+        number(&p, whole, octets)
+        true
+    end
+  end
+
+  fn counted(text: String, base: Int, size: Int) :: Int do
+    var whole = 0
+    var at = 0
+
+    while (at < size and digit?(String.byte_at(text, base + at))) do
+      whole = whole *% 10 +% (String.byte_at(text, base + at) - 48)
+      at = at + 1
+    end
+    if (at < size or String.byte_at(text, base) == 48 or (size == 20 and not wide?(text, base))), do: 0, else: whole
+  end
+
+  fn wide?(text: String, base: Int) :: Bool do
+    let most = "18446744073709551615"
+    var at = 0
+
+    while (at < 20 and String.byte_at(text, base + at) == String.byte_at(most, at)) do
+      at = at + 1
+    end
+    at == 20 or String.byte_at(text, base + at) < String.byte_at(most, at)
+  end
+
+  fn timed?(inout p: Packer, base: Int, size: Int) :: Bool do
+    let micros = Instant.read(p.text, base, size)
+
+    cond do
+      micros < 0 ->
+        false
+
+      size == Instant.without_fraction ->
+        put(&p, Tag.bare_second)
+        number(&p, micros / 1000000, Tag.second_size)
+        true
+
+      Int.rem(micros, 1000000) == 0 ->
+        put(&p, Tag.second)
+        number(&p, micros / 1000000, Tag.second_size)
+        true
+
+      true ->
+        put(&p, Tag.instant)
+        number(&p, micros, Tag.instant_size)
+        true
+    end
+  end
+
+  fn hashed?(inout p: Packer, tag: Int, base: Int) :: Bool do
+    var at = 0
+
+    while (at < 32 and Octets.half(String.byte_at(p.text, base + at)) >= 0) do
+      at = at + 1
+    end
+    if (at < 32) do
+      false
+    else
+      put(&p, tag)
+      for (one in 0..15) do
+        let high = Octets.half(String.byte_at(p.text, base + one * 2))
+
+        put(&p, high <<< 4 ||| Octets.half(String.byte_at(p.text, base + one * 2 + 1)))
+      end
+      true
+    end
+  end
+end

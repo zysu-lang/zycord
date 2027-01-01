@@ -1,0 +1,26 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod WidgetActivity do
+  pub struct name: String
+end
+
+impl Decode, for: WidgetActivity do
+  pub fn decode(inout d) do
+    var one = %WidgetActivity{name: ""}
+    var walk = Walk.start(&d, "WidgetActivity", ["name"], 1)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: WidgetActivity, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.name = Walk.text(&walk, &d)
+    end
+    :ok
+  end
+end

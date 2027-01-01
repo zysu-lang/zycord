@@ -1,0 +1,62 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod ReplyType do
+  pub type ReplyType =
+    | :pong
+    | :channel_message_with_source
+    | :deferred_channel_message_with_source
+    | :deferred_update_message
+    | :update_message
+    | :application_command_autocomplete_result
+    | :modal
+    | :launch_activity
+    | :social_layer_sku_purchase_eligibility
+    | :premium_required
+    | {:unknown, Int}
+
+  pub fn code(value: ReplyType) :: Int do
+    case value do
+      :pong -> 1
+      :channel_message_with_source -> 4
+      :deferred_channel_message_with_source -> 5
+      :deferred_update_message -> 6
+      :update_message -> 7
+      :application_command_autocomplete_result -> 8
+      :modal -> 9
+      :launch_activity -> 12
+      :social_layer_sku_purchase_eligibility -> 13
+      :premium_required -> 10
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: ReplyType do
+    case code do
+      1 -> :pong
+      4 -> :channel_message_with_source
+      5 -> :deferred_channel_message_with_source
+      6 -> :deferred_update_message
+      7 -> :update_message
+      8 -> :application_command_autocomplete_result
+      9 -> :modal
+      12 -> :launch_activity
+      13 -> :social_layer_sku_purchase_eligibility
+      10 -> :premium_required
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: ReplyType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, ReplyType.code(value))
+end
+
+impl Decode, for: ReplyType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, ReplyType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

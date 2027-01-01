@@ -1,0 +1,365 @@
+# Applies an edit to a server. Also returns what was there before, and the ids that no longer lead to it.
+mod Change do
+  pub fn made(sink home: Home, edit: Edit, now: Int) :: {Home, Before, [Int]} do
+    case edit do
+      {:joined, key, text} -> joined(home, key, text, now)
+      {:found, all} -> found(home, all, now)
+      {:changed, key, news} -> changed(home, key, news, now)
+      {:left, key} -> left(home, key)
+      {:presence, key, text} -> presence(home, key, text, now)
+      {:no_presence, key} -> no_presence(home, key)
+      _ -> of_view(home, edit)
+    end
+  end
+
+  # Fills in what the presence does not say. Drops offline people, and presences larger than the whole limit.
+  pub fn resolved(home: Home, edit: Edit, most: Int) :: Edit do
+    case edit do
+      {:presence, key, news} ->
+        let old = Pages.get(home.presences, key)
+        let text = if (old == nil), do: news, else: Packed.merged(old, news)
+
+        if (offline?(text) or Pages.load_of(text) > most), do: {:no_presence, key}, else: {:presence, key, text}
+
+      _ -> edit
+    end
+  end
+
+  pub fn needed(home: Home, edit: Edit) :: {Int, Int} do
+    case edit do
+      {:joined, key, _} ->
+        {if (Pages.has?(home.members, key)), do: 0, else: 1, 0}
+
+      {:found, all} ->
+        {List.count(all, fn one -> not Pages.has?(home.members, key_of(one)) end), 0}
+
+      {:presence, key, text} ->
+        case Pages.get(home.presences, key) do
+          nil -> {1, Pages.load_of(text)}
+          old -> {0, Pages.load_of(text) - Pages.load_of(old)}
+        end
+
+      _ -> {0, 0}
+    end
+  end
+
+  fn key_of(one: {Int, String}) :: Int do
+    let {key, _} = one
+
+    key
+  end
+
+  fn of_view(sink home: Home, edit: Edit) :: {Home, Before, [Int]} do
+    case home.view do
+      [] -> {home, :nothing, []}
+
+      [view | _] ->
+        let {next, was, gone} = seen(view, edit)
+
+        {%Home{home | view: [next]}, was, gone}
+    end
+  end
+
+  fn seen(was: View, edit: Edit) :: {View, Before, [Int]} do
+    let none: [Int] = []
+
+    case edit do
+      {:info, info, roles, emojis, stickers} ->
+        let next = %View{
+          was | info: if (info == nil), do: was.info, else: Packed.merged("", info),
+          roles: if (roles == nil), do: was.roles, else: roles,
+          emojis: if (emojis == nil), do: was.emojis, else: emojis,
+          stickers: if (stickers == nil), do: was.stickers, else: stickers
+        }
+
+        {
+          next,
+          {:server, was},
+          lost(was.roles, next.roles) ++ lost(was.emojis, next.emojis) ++ lost(was.stickers, next.stickers)
+        }
+
+      {:put, :channels, key, news} ->
+        let {all, old} = with_thing(was.channels, key, news)
+        let next = %View{was | channels: all}
+
+        # No events come from a channel that the bot can no longer see, so its threads go.
+        if (Rights.hidden?(next, key)) do
+          let inside = threads_in(was, key)
+
+          {%View{next | threads: without(was.threads, inside)}, before(was, :channels, key, old), inside}
+        else
+          {next, before(was, :channels, key, old), none}
+        end
+
+      {:put, :threads, key, news} ->
+        let old = Pages.get(was.threads, key)
+        let all = with_text(was.threads, key, Invited.kept(old, Packed.merged("", news), was.me))
+
+        {%View{was | threads: all}, before(was, :threads, key, old), none}
+
+      {:put, :roles, key, news} ->
+        let {all, old} = with_thing(was.roles, key, news)
+
+        {%View{was | roles: all}, before(was, :roles, key, old), none}
+
+      {:gone, :channels, key} ->
+        # Discord does not report these one by one.
+        let inside = threads_in(was, key)
+        let there = Pages.fold(was.voice, none, fn user, text, all ->
+          if (Packed.id(text, Packed.find(text, Fields.channel_id), user, was.key) == key), do: [user | all], else: all
+        end)
+        let next = %View{
+          was | channels: without(was.channels, [key]),
+          threads: without(was.threads, inside),
+          voice: without(was.voice, there)
+        }
+
+        {next, before(was, :channels, key, Pages.get(was.channels, key)), [key | inside]}
+
+      {:gone, :threads, key} ->
+        {
+          %View{was | threads: without(was.threads, [key])},
+          before(was, :threads, key, Pages.get(was.threads, key)),
+          [key]
+        }
+
+      {:gone, :roles, key} ->
+        {%View{was | roles: without(was.roles, [key])}, before(was, :roles, key, Pages.get(was.roles, key)), [key]}
+
+      {:pins, key, moment} ->
+        let channel = Pages.get(was.channels, key)
+        let thread = Pages.get(was.threads, key)
+
+        cond do
+          channel != nil ->
+            let news = Packed.with_value(channel, Fields.last_pin_timestamp, moment)
+
+            {%View{was | channels: with_text(was.channels, key, news)}, before(was, :channels, key, channel), none}
+
+          thread != nil ->
+            let news = Packed.with_value(thread, Fields.last_pin_timestamp, moment)
+
+            {%View{was | threads: with_text(was.threads, key, news)}, before(was, :threads, key, thread), none}
+
+          true -> {was, :nothing, none}
+        end
+
+      {:in_thread, key, count, came, left} ->
+        let thread = Pages.get(was.threads, key)
+
+        if (thread == nil) do
+          {was, :nothing, none}
+        else
+          {
+            %View{was | threads: with_text(was.threads, key, Invited.changed(thread, count, came, left, was.me))},
+            :nothing,
+            none
+          }
+        end
+
+      {:threads, parents, all} ->
+        let stay = Pages.fold(was.threads, [], fn key, text, some ->
+          let parent = Packed.id(text, Packed.find(text, Fields.parent_id), key, was.key)
+
+          if (parents != nil and not List.member?(parents, parent)), do: [{key, text} | some], else: some
+        end)
+        let come = Pages.fold(all, stay, fn key, text, some ->
+          [{key, Invited.kept(Pages.get(was.threads, key), text, was.me)} | some]
+        end)
+        let table = Pages.of(come)
+
+        {%View{was | threads: table}, :nothing, lost(was.threads, table)}
+
+      {:emojis, all} ->
+        {%View{was | emojis: all}, {:emojis, View.things(was, was.emojis)}, lost(was.emojis, all)}
+
+      {:stickers, all} ->
+        {%View{was | stickers: all}, {:stickers, View.things(was, was.stickers)}, lost(was.stickers, all)}
+
+      # Replaces the old state: Discord omits false fields.
+      {:voice, key, text} ->
+        {%View{was | voice: with_text(was.voice, key, text)}, voice_before(was, key), none}
+
+      {:no_voice, key} ->
+        {%View{was | voice: without(was.voice, [key])}, voice_before(was, key), none}
+
+      {:counted, more} ->
+        {%View{was | member_count: Int.max(0, was.member_count + more)}, :nothing, none}
+
+      _ -> {was, :nothing, none}
+    end
+  end
+
+  fn threads_in(view: View, channel: Int) :: [Int] do
+    Pages.fold(view.threads, [], fn key, text, all ->
+      if (Packed.id(text, Packed.find(text, Fields.parent_id), key, view.key) == channel), do: [key | all], else: all
+    end)
+  end
+
+  fn before(was: View, kind: Edit.Kind, key: Int, old: String?) :: Before do
+    if (old == nil) do
+      :nothing
+    else
+      let thing = %Thing{key: key, guild: was.key, text: old}
+
+      case kind do
+        :channels -> {:channel, thing}
+        :threads -> {:thread, thing}
+        :roles -> {:role, thing}
+      end
+    end
+  end
+
+  fn voice_before(was: View, key: Int) :: Before do
+    let old = View.thing(was, was.voice, key)
+
+    if (old == nil), do: :nothing, else: {:voice, old}
+  end
+
+  fn with_text(all: Pages, key: Int, text: String) :: Pages do
+    var next = all
+    let _ = Pages.put(&next, key, text)
+
+    next
+  end
+
+  fn without(all: Pages, keys: [Int]) :: Pages do
+    var next = all
+
+    for (key in keys) do
+      Pages.delete(&next, key)
+    end
+    next
+  end
+
+  # Comes whole: a missing field is really gone.
+  fn with_thing(all: Pages, key: Int, news: String) :: {Pages, String?} do
+    let old = Pages.get(all, key)
+
+    {with_text(all, key, Packed.merged("", news)), old}
+  end
+
+  fn guild(home: Home) :: Int, do: List.reduce(home.view, 0, fn view, _ -> view.key end)
+
+  fn member_before(home: Home, key: Int, old: String?) :: Before do
+    if (old == nil), do: :nothing, else: {:member, %Thing{key: key, guild: guild(home), text: old}}
+  end
+
+  fn joined(sink home: Home, key: Int, text: String, now: Int) :: {Home, Before, [Int]} do
+    let old = Pages.get(home.members, key)
+    let was = member_before(home, key, old)
+
+    # After a lost connection Discord may report it twice.
+    var next = Home.with_view(home, fn view ->
+      %View{
+        view | member_count: if (old == nil), do: view.member_count + 1, else: view.member_count,
+        left: List.filter(view.left, fn one -> one != key end),
+        bots: if (key == view.me), do: with_text(view.bots, key, text), else: view.bots
+      }
+    end)
+    var members = next.members
+
+    next.members = Pages.new()
+    let _ = Pages.put(&members, key, text, now: now)
+
+    next.members = members
+    {next, was, []}
+  end
+
+  fn found(sink home: Home, all: [{Int, String}], now: Int) :: {Home, Before, [Int]} do
+    var next = home
+    var members = next.members
+
+    next.members = Pages.new()
+    for ({key, text} in all) do
+      let _ = Pages.put(&members, key, text, now: now)
+    end
+    next.members = members
+    {next, :nothing, []}
+  end
+
+  # The event is partial, so unknown members are not added.
+  fn changed(sink home: Home, key: Int, news: String, now: Int) :: {Home, Before, [Int]} do
+    let old = Pages.get(home.members, key)
+    let was = member_before(home, key, old)
+
+    # The bot itself is in the view too.
+    var next = Home.with_view(home, fn view ->
+      let bot = Pages.get(view.bots, key)
+
+      if (bot == nil), do: view, else: %View{view | bots: with_text(view.bots, key, Packed.merged(bot, news))}
+    end)
+
+    if (old != nil) do
+      var members = next.members
+
+      next.members = Pages.new()
+      let _ = Pages.put(&members, key, Packed.merged(old, news), now: now)
+
+      next.members = members
+    end
+    {next, was, []}
+  end
+
+  # Counts also an unknown member, as the cache may not have all; but nobody leaves twice.
+  fn left(sink home: Home, key: Int) :: {Home, Before, [Int]} do
+    let was = member_before(home, key, Pages.get(home.members, key))
+    var next = Home.with_view(home, fn view ->
+      %View{
+        view | voice: without(view.voice, [key]),
+        bots: without(view.bots, [key]),
+        member_count: if (List.member?(view.left, key)), do: view.member_count, else: Int.max(0, view.member_count - 1),
+        left: List.take([key | List.filter(view.left, fn one -> one != key end)], 16)
+      }
+    end)
+    var members = next.members
+    var presences = next.presences
+
+    next.members = Pages.new()
+    next.presences = Pages.new()
+    Pages.delete(&members, key)
+    Pages.delete(&presences, key)
+    next.members = members
+    next.presences = presences
+    {next, was, []}
+  end
+
+  fn presence_before(home: Home, key: Int) :: Before do
+    let old = Pages.get(home.presences, key)
+
+    if (old == nil), do: :nothing, else: {:presence, %Thing{key: key, guild: guild(home), text: old}}
+  end
+
+  fn presence(sink home: Home, key: Int, text: String, now: Int) :: {Home, Before, [Int]} do
+    let was = presence_before(home, key)
+    var next = home
+    var presences = next.presences
+
+    next.presences = Pages.new()
+    let _ = Pages.put(&presences, key, text, now: now)
+
+    next.presences = presences
+    {next, was, []}
+  end
+
+  fn no_presence(sink home: Home, key: Int) :: {Home, Before, [Int]} do
+    let was = presence_before(home, key)
+    var next = home
+    var presences = next.presences
+
+    next.presences = Pages.new()
+    Pages.delete(&presences, key)
+    next.presences = presences
+    {next, was, []}
+  end
+
+  pub fn offline?(presence: String) :: Bool do
+    let at = Packed.find(presence, Fields.status)
+
+    at < 0 or Packed.written(presence, at, 0, 0) == "offline"
+  end
+
+  fn lost(before: Pages, after_it: Pages) :: [Int] do
+    List.filter(Pages.keys(before), fn key -> not Pages.has?(after_it, key) end)
+  end
+end

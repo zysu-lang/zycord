@@ -1,0 +1,22 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+from std.time import { Timestamptz }
+
+mod MemberEdit do
+  pub struct @json(omit_nil: true)
+    nick: Change(String)? = nil,
+    @json(omit_nil: true)
+    roles: Change([Id(Role)])? = nil,
+    @json(omit_nil: true)
+    mute: Change(Bool)? = nil,
+    @json(omit_nil: true)
+    deaf: Change(Bool)? = nil,
+    @json(omit_nil: true)
+    channel_id: Change(Id(Channel))? = nil,
+    @json(omit_nil: true)
+    communication_disabled_until: Change(Timestamptz)? = nil,
+    @json(omit_nil: true)
+    flags: Change(Flags(MemberFlag))? = nil
+  derive Encode
+end

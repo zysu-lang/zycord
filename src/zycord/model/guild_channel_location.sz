@@ -1,0 +1,35 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod GuildChannelLocation do
+  pub struct
+    id: String,
+    kind: EmbeddedActivityLocationKind = :guild_channel,
+    channel_id: Id(Channel),
+    guild_id: Id(Guild)
+end
+
+impl Decode, for: GuildChannelLocation do
+  pub fn decode(inout d) do
+    var one = %GuildChannelLocation{id: "", channel_id: Id.of(0), guild_id: Id.of(0)}
+    var walk = Walk.start(&d, "GuildChannelLocation", ["id", "kind", "channel_id", "guild_id"], 13)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: GuildChannelLocation, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = Walk.text(&walk, &d)
+        1 -> one.kind = EmbeddedActivityLocationKind.of(Walk.text(&walk, &d))
+        2 -> one.channel_id = %Id{number: Walk.id(&walk, &d)}
+        _ -> one.guild_id = %Id{number: Walk.id(&walk, &d)}
+      end
+    end
+    :ok
+  end
+end

@@ -1,0 +1,281 @@
+from std.time import { Timestamptz }
+from zycord.model import { Flag, Flags, Permission }
+
+# Computes permissions with the rules of Discord: roles in the server, and then the overwrites of @everyone, of roles
+# and of the person. Reads only the fields it needs.
+mod Rights do
+  pub type Rights = Flags(Permission)
+
+  const administrator: Int = 1 <<< 3
+
+  const of_person: Int = 1
+
+  # All named permissions, precomputed: must equal `Flags.of(Flag.all(Permission))`.
+  const everything: Int = 8866461766385663
+
+  pub fn all() :: Rights, do: %Flags{bits: everything}
+
+  pub fn of_server(view: View, member: Thing, now: Timestamptz) :: Rights? do
+    let {_, given} = standing(view, member)
+
+    case if (doubted?(member.text)), do: nil, else: base(view, member, given) do
+      nil -> nil
+      rights when master?(rights) -> rights
+      rights -> silenced(member, rights, now)
+    end
+  end
+
+  # Also nil when the bot cannot see the channel, or when it is unknown who is in a private thread. Leaves out
+  # permissions that have no effect: without seeing the channel there are none, and without writing no attachments.
+  pub fn of_channel(view: View, member: Thing, channel: Int, now: Timestamptz) :: Rights? do
+    let thread = Pages.get(view.threads, channel)
+    let parent = if (thread == nil) do
+      channel
+    else
+      Packed.id(thread, Packed.find(thread, Fields.parent_id), channel, view.key)
+    end
+    let place = Pages.get(view.channels, parent)
+    let {roles, given} = standing(view, member)
+    let rights = if (place == nil or doubted?(member.text)), do: nil, else: base(view, member, given)
+
+    if (rights == nil or place == nil) do
+      nil
+    else
+      cond do
+        master?(rights) ->
+          rights
+
+        disguised?(place) or doubted?(place) ->
+          nil
+
+        true ->
+          let there = useful(overwritten(view, member, roles, place, rights), place, thread != nil)
+
+          case inside(view, member, thread, there) do
+            nil -> nil
+            rights -> silenced(member, rights, now)
+          end
+      end
+    end
+  end
+
+  # Private threads are for those invited and those with :manage_threads.
+  fn inside(view: View, member: Thing, thread: String?, rights: Rights) :: Rights? do
+    let nothing: Rights = Flags.none()
+
+    if (
+      thread == nil or
+      not Invited.private?(thread) or
+      not Flags.has?(rights, :view_channel) or
+      Flags.has?(rights, :manage_threads)
+    ) do
+      rights
+    else
+      case Invited.there?(thread, member.key, view.me) do
+        nil -> nil
+        true -> rights
+        false -> nothing
+      end
+    end
+  end
+
+  # The "computed permissions" of the documentation, before that.
+  pub fn computed(view: View, member: Thing, channel: Int) :: Rights? do
+    let place = Pages.get(view.channels, channel)
+    let {roles, given} = standing(view, member)
+    let rights = if (place == nil), do: nil, else: base(view, member, given)
+
+    cond do
+      rights == nil or place == nil -> nil
+      master?(rights) -> rights
+      disguised?(place) -> nil
+      true -> overwritten(view, member, roles, place, rights)
+    end
+  end
+
+  # A channel that the bot cannot see comes with false overwrites, marked by this flag.
+  fn disguised?(place: String) :: Bool do
+    Packed.int(place, Packed.find(place, Fields.flags), 0) >>> 17 &&& 1 == 1
+  end
+
+  pub fn hidden?(view: View, channel: Int) :: Bool do
+    case Pages.get(view.channels, channel) do
+      nil -> false
+      place -> disguised?(place)
+    end
+  end
+
+  # Part of its permission data could not be understood.
+  fn doubted?(text: String) :: Bool, do: Packed.true?(text, Packed.find(text, Fields.doubt))
+
+  fn master?(rights: Rights) :: Bool, do: rights.bits &&& administrator != 0
+
+  # Ignores deleted roles, which members and channels may still list. nil without @everyone.
+  fn standing(view: View, member: Thing) :: {[Int], Rights?} do
+    let list = Packed.find(member.text, Fields.roles)
+    var found: [Int] = []
+    var sum = permissions(view, view.key)
+
+    if (Packed.list?(member.text, list)) do
+      let past = Packed.past(member.text, list)
+      var at = Packed.inside(member.text, list)
+
+      while (at < past) do
+        let id = Packed.id(member.text, at, member.key, view.key)
+        let more = permissions(view, id)
+
+        if (more != nil) do
+          found = [id | found]
+          if (sum != nil) do
+            sum = Bits.plus(sum, more)
+          end
+        end
+        at = Packed.past(member.text, at)
+      end
+    end
+    {found, sum}
+  end
+
+  fn permissions(view: View, role: Int) :: Rights? do
+    let {text, start, past} = Pages.spot(view.roles, role)
+
+    if (past < 0), do: nil, else: Packed.flags(text, Packed.find(text, start, past, Fields.permissions), view.key)
+  end
+
+  # Before the timeout. Owners and administrators have everything.
+  fn base(view: View, member: Thing, given: Rights?) :: Rights? do
+    let info = view.info
+
+    cond do
+      info == nil -> nil
+      Packed.id(info, Packed.find(info, Fields.owner_id), view.key, view.key) == member.key -> all()
+      given != nil and master?(given) -> all()
+      true -> given
+    end
+  end
+
+  # In each step all denials apply first and then all allowances, so one role cannot revoke what another one allows.
+  fn overwritten(view: View, member: Thing, roles: [Int], place: String, rights: Rights) :: Rights do
+    let list = Packed.find(place, Fields.permission_overwrites)
+    let none: Rights = Flags.none()
+    var everyone = {none, none}
+    var some = {none, none}
+    var person = {none, none}
+
+    if (Packed.list?(place, list)) do
+      let past = Packed.past(place, list)
+      var at = Packed.inside(place, list)
+
+      while (at < past) do
+        let next = Packed.past(place, at)
+        var field = Packed.inside(place, at)
+        var id = 0
+        var of_whom = -1
+        var allow = -1
+        var deny = -1
+
+        while (field < next) do
+          let key = String.byte_at(place, field)
+          let value = Packed.after_key(place, field)
+
+          cond do
+            key == Fields.id ->
+              id = Packed.id(place, value, 0, view.key)
+              :ok
+
+            key == Fields.kind ->
+              of_whom = Packed.int(place, value, -1)
+              :ok
+
+            key == Fields.allow ->
+              allow = value
+              :ok
+
+            key == Fields.deny ->
+              deny = value
+              :ok
+
+            true -> :ok
+          end
+          field = Packed.past(place, value)
+        end
+        cond do
+          of_whom == of_person and id == member.key ->
+            person = joined(person, place, {allow, deny}, view.key)
+            :ok
+
+          of_whom == 0 and id == view.key ->
+            everyone = joined(everyone, place, {allow, deny}, view.key)
+            :ok
+
+          of_whom == 0 and List.member?(roles, id) ->
+            some = joined(some, place, {allow, deny}, view.key)
+            :ok
+
+          true -> :ok
+        end
+        at = next
+      end
+    end
+    # Only roles grant :administrator; in a channel the bit means nothing.
+    Flags.without(applied(applied(applied(rights, everyone), some), person), [:administrator])
+  end
+
+  fn joined(sum: {Rights, Rights}, place: String, part: {Int, Int}, guild: Int) :: {Rights, Rights} do
+    let {allow, deny} = part
+    let {allowed, denied} = sum
+
+    {more(allowed, Packed.flags(place, allow, guild)), more(denied, Packed.flags(place, deny, guild))}
+  end
+
+  fn more(rights: Rights, some: Rights?) :: Rights, do: if (some == nil), do: rights, else: Bits.plus(rights, some)
+
+  fn applied(rights: Rights, step: {Rights, Rights}) :: Rights do
+    let {allowed, denied} = step
+
+    Bits.plus(Bits.minus(rights, denied), allowed)
+  end
+
+  fn useful(rights: Rights, place: String, thread: Bool) :: Rights do
+    let kind = Packed.int(place, Packed.find(place, Fields.kind), -1)
+    let voice = kind == 2 or kind == 13
+    let writes = if (thread) do
+      Flags.has?(rights, :send_messages_in_threads)
+    else
+      Flags.has?(rights, :send_messages)
+    end
+
+    cond do
+      not Flags.has?(rights, :view_channel) -> Flags.none()
+      voice and not Flags.has?(rights, :connect) -> only(rights, [:view_channel, :set_voice_channel_status])
+      not writes -> Flags.without(rights, [:mention_everyone, :send_tts_messages, :attach_files, :embed_links])
+      true -> rights
+    end
+  end
+
+  # Without :connect one can still see the channel, and set its status if already in it.
+  fn only(rights: Rights, kept: [Permission]) :: Rights do
+    Flags.of(List.filter(kept, fn one -> Flags.has?(rights, one) end))
+  end
+
+  # In a timeout one can only see and read. Unreadable ends count as not reached. Not for owners or administrators.
+  fn silenced(member: Thing, rights: Rights, now: Timestamptz) :: Rights do
+    let at = Packed.find(member.text, Fields.communication_disabled_until)
+    let until = if (Packed.present?(member.text, at)), do: Packed.instant(member.text, at), else: 0
+    let known = if (until >= 0), do: Timestamptz.from_unix_ms(until / 1000), else: written(member)
+
+    let doubt = Packed.true?(member.text, Packed.find(member.text, Fields.doubt_until))
+
+    if (not doubt and (until == 0 or (known != nil and not Timestamptz.before?(now, known)))) do
+      rights
+    else
+      only(rights, [:view_channel, :read_message_history])
+    end
+  end
+
+  fn written(member: Thing) :: Timestamptz? do
+    let read = Thing.member(member)
+
+    if (read == nil), do: nil, else: read.communication_disabled_until
+  end
+end

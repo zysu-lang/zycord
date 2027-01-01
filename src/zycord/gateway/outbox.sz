@@ -1,0 +1,62 @@
+mod Outbox do
+  pub type Answer = Result(:ok, SendError)
+
+  pub type SendError =
+    # Not sent within `send_ms`.
+    | :too_late
+    # `sending` was reached.
+    | :too_many | :closed
+    # The guild belongs to a shard on another machine.
+    | :elsewhere | {:refused, Outgoing.Problem}
+
+  pub struct Letter do
+    text: String
+    presence: Bool
+    until: Int
+    answer: Reply(Answer)
+  end
+
+  pub struct letters: [Letter] = []
+
+  # Sends what it can with `post`. A delayed presence does not hold up the rest.
+  pub fn emptied(box: Outbox, allowance: Allowance, now: Int, post: (String) -> :ok) :: {Outbox, Allowance} do
+    let {left, after_all} = List.reduce(box.letters, {[], allowance}, fn letter, so_far ->
+      let {waiting, allowed} = so_far
+
+      let presence = letter.presence
+
+      if (Allowance.opens_at(allowed, presence, now) <= now) do
+        post(letter.text)
+        reply letter.answer, {:ok, :ok}
+        {waiting, Allowance.sent(allowed, presence, now)}
+      else
+        {[letter | waiting], allowed}
+      end
+    end)
+
+    {%Outbox{letters: List.reverse(left)}, after_all}
+  end
+
+  pub fn aged(box: Outbox, now: Int) :: Outbox do
+    let {late, left} = List.partition(box.letters, fn letter -> now >= letter.until end)
+
+    List.each(late, fn letter -> reply letter.answer, {:error, :too_late} end)
+    %Outbox{letters: left}
+  end
+
+  pub fn refused(box: Outbox) :: Outbox do
+    List.each(box.letters, fn letter -> reply letter.answer, {:error, :closed} end)
+    %Outbox{}
+  end
+
+  pub fn next_at(box: Outbox, allowance: Allowance, open: Bool, now: Int) :: Int? do
+    let late = List.map(box.letters, fn letter -> letter.until end)
+    let ready = if (open) do
+      List.map(box.letters, fn letter -> Allowance.opens_at(allowance, letter.presence, now) end)
+    else
+      []
+    end
+
+    List.min(late ++ ready)
+  end
+end

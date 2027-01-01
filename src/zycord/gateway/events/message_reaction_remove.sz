@@ -1,0 +1,20 @@
+from std.text import { Json }
+from std.codec import { Decode }
+from zycord.model import { Channel, Guild, Id, Message, MessageReactionEmoji, ReactionType, User }
+
+mod MessageReactionRemove do
+  pub struct
+    user_id: Id(User),
+    channel_id: Id(Channel),
+    message_id: Id(Message),
+    guild_id: Id(Guild)? = nil,
+    emoji: MessageReactionEmoji,
+    burst: Bool,
+    @json(name: "type")
+    kind: ReactionType
+  derive Decode
+end
+
+impl GatewayEvent, for: MessageReactionRemove do
+  pub fn name(type self), do: :message_reaction_remove
+end

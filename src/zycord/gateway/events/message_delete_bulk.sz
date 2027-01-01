@@ -1,0 +1,14 @@
+from std.codec import { Decode }
+from zycord.model import { Channel, Guild, Id, Message }
+
+mod MessageDeleteBulk do
+  pub struct
+    ids: [Id(Message)],
+    channel_id: Id(Channel),
+    guild_id: Id(Guild)? = nil
+  derive Decode
+end
+
+impl GatewayEvent, for: MessageDeleteBulk do
+  pub fn name(type self), do: :message_delete_bulk
+end

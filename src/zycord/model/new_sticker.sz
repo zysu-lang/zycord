@@ -1,0 +1,36 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewSticker do
+  pub struct
+    name: String,
+    tags: String,
+    @json(omit_nil: true)
+    description: String? = nil
+  derive Encode
+end
+
+impl Decode, for: NewSticker do
+  pub fn decode(inout d) do
+    var one = %NewSticker{name: "", tags: ""}
+    var walk = Walk.start(&d, "NewSticker", ["name", "tags", "description"], 3)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewSticker, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.name = Walk.text(&walk, &d)
+        1 -> one.tags = Walk.text(&walk, &d)
+        _ -> one.description = Walk.maybe_text(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

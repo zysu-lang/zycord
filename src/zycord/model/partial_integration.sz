@@ -1,0 +1,34 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode }
+
+mod PartialIntegration do
+  pub type PartialIntegration =
+    | {:discord_integration, PartialDiscordIntegration}
+    | {:external_connection_integration, PartialExternalConnectionIntegration}
+    | {:guild_subscription_integration, PartialGuildSubscriptionIntegration}
+    | {:other, Json.Value}
+end
+
+impl Decode, for: PartialIntegration do
+  pub fn decode(inout d) do
+    var ahead = d
+
+    case Tagged.text(&ahead, "type") do
+      {:error, e} -> {:error, e}
+
+      {:ok, "discord"} -> Tagged.wrapped(&d, fn one: PartialDiscordIntegration -> {:discord_integration, one} end)
+
+      {:ok, "twitch"} ->
+        Tagged.wrapped(&d, fn one: PartialExternalConnectionIntegration -> {:external_connection_integration, one} end)
+
+      {:ok, "youtube"} ->
+        Tagged.wrapped(&d, fn one: PartialExternalConnectionIntegration -> {:external_connection_integration, one} end)
+
+      {:ok, "guild_subscription"} ->
+        Tagged.wrapped(&d, fn one: PartialGuildSubscriptionIntegration -> {:guild_subscription_integration, one} end)
+
+      {:ok, _} -> Tagged.wrapped(&d, fn one: Json.Value -> {:other, one} end)
+    end
+  end
+end

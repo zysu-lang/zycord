@@ -1,0 +1,49 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+mod UserFlag do
+  pub type UserFlag =
+    | :staff | :partner | :hypesquad | :bug_hunter_level_1 | :hypesquad_online_house_1 | :hypesquad_online_house_2
+    | :hypesquad_online_house_3 | :premium_early_supporter | :team_pseudo_user | :bug_hunter_level_2 | :verified_bot
+    | :verified_developer | :certified_moderator | :bot_http_interactions
+end
+
+impl Flag, for: UserFlag do
+  pub fn bit(flag) do
+    case flag do
+      :staff -> 0
+      :partner -> 1
+      :hypesquad -> 2
+      :bug_hunter_level_1 -> 3
+      :hypesquad_online_house_1 -> 6
+      :hypesquad_online_house_2 -> 7
+      :hypesquad_online_house_3 -> 8
+      :premium_early_supporter -> 9
+      :team_pseudo_user -> 10
+      :bug_hunter_level_2 -> 14
+      :verified_bot -> 16
+      :verified_developer -> 17
+      :certified_moderator -> 18
+      :bot_http_interactions -> 19
+    end
+  end
+
+  pub fn all(type self) do
+    [
+      :staff,
+      :partner,
+      :hypesquad,
+      :bug_hunter_level_1,
+      :hypesquad_online_house_1,
+      :hypesquad_online_house_2,
+      :hypesquad_online_house_3,
+      :premium_early_supporter,
+      :team_pseudo_user,
+      :bug_hunter_level_2,
+      :verified_bot,
+      :verified_developer,
+      :certified_moderator,
+      :bot_http_interactions
+    ]
+  end
+
+  pub fn text?(type self), do: false
+end

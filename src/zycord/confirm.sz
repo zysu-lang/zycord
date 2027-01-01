@@ -1,0 +1,36 @@
+from zycord.components import { Buttons }
+
+# Asks whether the person is sure, with two buttons.
+#
+#   case Confirm.ask(here, "Delete all of it?") do
+#     :yes -> ...
+#     :no -> Answer.whisper("Nothing was deleted.")
+#     :late -> Answer.whisper("You said nothing, so nothing was deleted.")
+#   end
+mod Confirm do
+  # Only that person sees it. Afterwards the buttons go away, and later answers are new messages.
+  pub fn ask(
+    here: Context,
+    question: String,
+    within_ms: Int = 60000,
+    yes: String = "Yes",
+    no: String = "No"
+  ) :: :yes | :no | :late do
+    let first = Context.fresh?(here)
+    let said = fn to: String ->
+      Answer.with(Answer.whisper(question), [Buttons.danger(yes, {to, "yes"}), Buttons.secondary(no, {to, "no"})])
+    end
+
+    case Wait.press(here, within_ms, said) do
+      :late ->
+        let _ = if (first), do: Context.edit(here, question), else: {:ok, :ok}
+
+        :late
+
+      {:ok, press} ->
+        let _ = Context.say(press.here, Answer.change(question))
+
+        if (press.values == ["yes"]), do: :yes, else: :no
+    end
+  end
+end

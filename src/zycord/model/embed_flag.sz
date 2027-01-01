@@ -1,0 +1,22 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+mod EmbedFlag do
+  pub type EmbedFlag =
+    | :contains_explicit_content | :is_content_inventory_entry | :contains_gore_content | :contains_self_harm_content
+end
+
+impl Flag, for: EmbedFlag do
+  pub fn bit(flag) do
+    case flag do
+      :contains_explicit_content -> 4
+      :is_content_inventory_entry -> 5
+      :contains_gore_content -> 6
+      :contains_self_harm_content -> 7
+    end
+  end
+
+  pub fn all(type self) do
+    [:contains_explicit_content, :is_content_inventory_entry, :contains_gore_content, :contains_self_harm_content]
+  end
+
+  pub fn text?(type self), do: false
+end

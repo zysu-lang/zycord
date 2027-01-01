@@ -1,0 +1,54 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod EmbedImage do
+  pub struct @json(omit_nil: true)
+    url: String? = nil,
+    @json(omit_nil: true)
+    width: Int? = nil,
+    @json(omit_nil: true)
+    height: Int? = nil,
+    @json(omit_nil: true)
+    placeholder: String? = nil,
+    @json(omit_nil: true)
+    placeholder_version: Int? = nil,
+    @json(omit_nil: true)
+    is_animated: Bool? = nil,
+    @json(omit_nil: true)
+    description: String? = nil
+  derive Encode
+end
+
+impl Decode, for: EmbedImage do
+  pub fn decode(inout d) do
+    var one = %EmbedImage{}
+    var walk = Walk.start(
+      &d,
+      "EmbedImage",
+      ["url", "width", "height", "placeholder", "placeholder_version", "is_animated", "description"],
+      0
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: EmbedImage, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.url = Walk.maybe_text(&walk, &d)
+        1 -> one.width = Walk.maybe_int(&walk, &d)
+        2 -> one.height = Walk.maybe_int(&walk, &d)
+        3 -> one.placeholder = Walk.maybe_text(&walk, &d)
+        4 -> one.placeholder_version = Walk.maybe_int(&walk, &d)
+        5 -> one.is_animated = Walk.maybe_bool(&walk, &d)
+        _ -> one.description = Walk.maybe_text(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

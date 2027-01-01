@@ -1,0 +1,84 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.time import { Timestamptz }
+from std.codec import { Decode, Decoder }
+
+mod Entitlement do
+  pub struct
+    id: Id(Entitlement),
+    sku_id: Id(Sku),
+    application_id: Id(Application),
+    user_id: Id(User)? = nil,
+    guild_id: Id(Guild)? = nil,
+    deleted: Bool,
+    starts_at: Timestamptz?,
+    ends_at: Timestamptz?,
+    kind: EntitlementType,
+    fulfilled_at: Timestamptz? = nil,
+    fulfillment_status: FulfillmentStatus? = nil,
+    consumed: Bool? = nil,
+    gifter_user_id: Id(User)? = nil,
+    parent_id: Id(Channel)? = nil
+end
+
+impl Decode, for: Entitlement do
+  pub fn decode(inout d) do
+    var one = %Entitlement{
+      id: Id.of(0),
+      sku_id: Id.of(0),
+      application_id: Id.of(0),
+      deleted: false,
+      starts_at: nil,
+      ends_at: nil,
+      kind: {:unknown, 0}
+    }
+    var walk = Walk.start(
+      &d,
+      "Entitlement",
+      [
+        "id",
+        "sku_id",
+        "application_id",
+        "user_id",
+        "guild_id",
+        "deleted",
+        "starts_at",
+        "ends_at",
+        "type",
+        "fulfilled_at",
+        "fulfillment_status",
+        "consumed",
+        "gifter_user_id",
+        "parent_id"
+      ],
+      295
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: Entitlement, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.sku_id = %Id{number: Walk.id(&walk, &d)}
+        2 -> one.application_id = %Id{number: Walk.id(&walk, &d)}
+        3 -> one.user_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        4 -> one.guild_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        5 -> one.deleted = Walk.bool(&walk, &d)
+        6 -> one.starts_at = Walk.maybe(&walk, &d)
+        7 -> one.ends_at = Walk.maybe(&walk, &d)
+        8 -> one.kind = EntitlementType.of(Walk.int(&walk, &d))
+        9 -> one.fulfilled_at = Walk.maybe(&walk, &d)
+        10 -> one.fulfillment_status = Walk.maybe(&walk, &d)
+        11 -> one.consumed = Walk.maybe_bool(&walk, &d)
+        12 -> one.gifter_user_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        _ -> one.parent_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+      end
+    end
+    :ok
+  end
+end

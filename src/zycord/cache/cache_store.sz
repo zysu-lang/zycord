@@ -1,0 +1,9 @@
+from zycord.gateway import { Dispatch }
+
+# A place for the cache. Implement it for a shared one, as in Redis, and pass it to `Cache.of`.
+protocol CacheStore do
+  fn find(store: self, question: Question) :: Question.Found
+
+  # Returns once readers see the change, with what was there before.
+  fn change(store: self, dispatch: Dispatch) :: Before
+end

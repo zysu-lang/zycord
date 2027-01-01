@@ -1,0 +1,21 @@
+from std.codec import { Decode, DecodeError, Decoder }
+
+# Decodes an object of Discord with extra fields beside it.
+mod Both do
+  pub fn read(inout d: dec, join: (a, b) -> c) :: Result(c, DecodeError) when dec: Decoder, a: Decode, b: Decode do
+    var ahead = d
+    let first: Result(a, DecodeError) = Decode.decode(&ahead)
+
+    case first do
+      {:error, why} -> {:error, why}
+
+      {:ok, thing} ->
+        let second: Result(b, DecodeError) = Decode.decode(&d)
+
+        case second do
+          {:error, why} -> {:error, why}
+          {:ok, extra} -> {:ok, join(thing, extra)}
+        end
+    end
+  end
+end

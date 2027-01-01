@@ -1,0 +1,7 @@
+from zycord import { Bot }
+
+mod Coin do
+  # Is not in a group, though its folder has one that is: `/coin`.
+  @Bot.command(category: "Fun")
+  pub fn coin() :: String, do: "It is standing."
+end

@@ -1,0 +1,31 @@
+from std.text import { Json }
+from zycord.model import { Guild, Id }
+from std.codec import { Decode, DecodeError }
+from zycord.gateway.events import { Event, EventName }
+
+# An event, still as JSON, so programs only pay for the events that they decode.
+mod Dispatch do
+  # The guild before a `:guild_create`: :unknown means that the bot just joined, and :unavailable that it loaded or is
+  # back. Otherwise :available.
+  pub type GuildWas = :unknown | :unavailable | :available
+
+  pub struct
+    name: EventName,
+    # May contain a token.
+    hidden data: String,
+    seq: Int,
+    shard: Int,
+    count: Int,
+    # Grows by one with each `:ready`, and stays after a `:resumed`. Never repeats for the same shard and count, so it
+    # tells old data from new.
+    session: Int = 0,
+    guild_id: Id(Guild)? = nil,
+    guild_was: GuildWas = :available,
+    # Happened while disconnected.
+    missed: Bool = false
+
+  pub fn read(type t, dispatch: Dispatch) :: Result(t, DecodeError) when t: Decode, do: Json.decode(t, dispatch.data)
+
+  # Compiles the types of all events, which is slow.
+  pub fn event(dispatch: Dispatch) :: Event, do: Event.read(dispatch.name, dispatch.data)
+end

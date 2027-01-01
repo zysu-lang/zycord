@@ -1,0 +1,9 @@
+from std.codec import { Decode }
+from zycord.model import { Guild, Id }
+
+mod UnavailableGuild do
+  pub struct
+    id: Id(Guild),
+    unavailable: Bool = true
+  derive Decode
+end

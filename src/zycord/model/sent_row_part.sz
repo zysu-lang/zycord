@@ -1,0 +1,35 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode }
+
+mod SentRowPart do
+  pub type SentRowPart =
+    | {:button, SentButton}
+    | {:channel_select, SentChannelSelect}
+    | {:mentionable_select, SentMentionableSelect}
+    | {:overflow_menu, SentOverflowMenu}
+    | {:role_select, SentRoleSelect}
+    | {:string_select, SentStringSelect}
+    | {:text_input, SentTextInput}
+    | {:user_select, SentUserSelect}
+    | {:other, Json.Value}
+end
+
+impl Decode, for: SentRowPart do
+  pub fn decode(inout d) do
+    var ahead = d
+
+    case Tagged.number(&ahead, "type") do
+      {:error, e} -> {:error, e}
+      {:ok, 2} -> Tagged.wrapped(&d, fn one: SentButton -> {:button, one} end)
+      {:ok, 8} -> Tagged.wrapped(&d, fn one: SentChannelSelect -> {:channel_select, one} end)
+      {:ok, 7} -> Tagged.wrapped(&d, fn one: SentMentionableSelect -> {:mentionable_select, one} end)
+      {:ok, 25} -> Tagged.wrapped(&d, fn one: SentOverflowMenu -> {:overflow_menu, one} end)
+      {:ok, 6} -> Tagged.wrapped(&d, fn one: SentRoleSelect -> {:role_select, one} end)
+      {:ok, 3} -> Tagged.wrapped(&d, fn one: SentStringSelect -> {:string_select, one} end)
+      {:ok, 4} -> Tagged.wrapped(&d, fn one: SentTextInput -> {:text_input, one} end)
+      {:ok, 5} -> Tagged.wrapped(&d, fn one: SentUserSelect -> {:user_select, one} end)
+      {:ok, _} -> Tagged.wrapped(&d, fn one: Json.Value -> {:other, one} end)
+    end
+  end
+end

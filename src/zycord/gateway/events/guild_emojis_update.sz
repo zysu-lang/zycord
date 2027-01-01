@@ -1,0 +1,13 @@
+from std.codec import { Decode }
+from zycord.model import { Emoji, Guild, Id }
+
+mod GuildEmojisUpdate do
+  pub struct
+    guild_id: Id(Guild),
+    emojis: [Emoji]
+  derive Decode
+end
+
+impl GatewayEvent, for: GuildEmojisUpdate do
+  pub fn name(type self), do: :guild_emojis_update
+end

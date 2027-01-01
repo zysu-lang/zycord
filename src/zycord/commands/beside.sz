@@ -1,0 +1,21 @@
+from std.text import { Json }
+from std.codec import { Decode }
+from zycord.components import { Resolved }
+
+# Finds the object of an id among those sent with the interaction.
+mod Beside do
+  pub fn read(
+    value: Json.Value,
+    resolved: Resolved,
+    place: String,
+    missing: String,
+    type t
+  ) :: Result(t, String) when t: Decode do
+    let found = case value do
+      {:text, id} -> Resolved.read(resolved, place, id, t)
+      _ -> nil
+    end
+
+    if (found == nil), do: {:error, copy missing}, else: {:ok, found}
+  end
+end

@@ -1,0 +1,79 @@
+from zycord.model import { Locale, Permission }
+
+# Why a person got no normal answer, and the words for it. Replace them with `words:` in @Bot.app.
+mod Trouble do
+  pub type Trouble = :broken
+    # Exceeded `answer_ms` or `run_ms`.
+    | :late
+    # The component has no valid seal, or no function handles it any more.
+    | :stale | :unknown
+    # `most_runs` was reached.
+    | :busy | :closing
+    # Cooldown: ms left.
+    | {:wait, Int}
+    # Permissions that the person lacks.
+    | {:needs, [Permission]}
+    # Not in `where:`.
+    | :not_here
+    # Permissions that the bot lacks.
+    | {:bot_needs, [Permission]}
+    # Not in `owners:`, or without any of `roles:`.
+    | :not_owner | :not_role
+    # `most_at_once:` was reached.
+    | :at_once
+    # A dialog of somebody else.
+    | :not_yours
+    # A text of the built-in `/help`.
+    | {:help, Help}
+
+  # :other titles commands without a category, :pick is in the menu, :needed and :free follow options, and :nothing is
+  # for an unknown command.
+  pub type Help = :other | :pick | :needed | :free | :nothing
+
+  pub type Words = (Trouble, Locale?) -> String
+
+  pub fn words(trouble: Trouble, _locale: Locale?) :: String do
+    case trouble do
+      :broken -> "Something went wrong. It was written down."
+
+      :late -> "This took too long, and was stopped."
+
+      :stale -> "This is no longer valid. Use the command again."
+
+      :unknown -> "This command is no longer here."
+
+      :busy -> "Too many people are using this right now. Try again in a moment."
+
+      :closing -> "The bot is restarting. Try again in a moment."
+
+      {:wait, ms} -> "Not so fast: try again in #{(ms + 999) / 1000} s."
+
+      {:bot_needs, all} ->
+        "I am not allowed to do this. I need: #{String.join(List.map(all, fn one -> named(one) end), ", ")}."
+
+      :not_here -> "This cannot be used here."
+
+      :not_owner -> "This is only for the owners of the bot."
+
+      :not_role -> "You do not have a role that may use this."
+
+      :at_once -> "This is still running. Wait for it to end."
+
+      :not_yours -> "This is for somebody else."
+
+      {:help, :other} -> "Other"
+
+      {:help, :pick} -> "Pick a category"
+
+      {:help, :needed} -> "needed"
+
+      {:help, :free} -> "if you want"
+
+      {:help, :nothing} -> "There is no such command for you here."
+
+      {:needs, all} -> "For this you need: #{String.join(List.map(all, fn one -> named(one) end), ", ")}."
+    end
+  end
+
+  fn named(permission: Permission) :: String, do: String.replace("#{permission}", "_", " ")
+end

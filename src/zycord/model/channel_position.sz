@@ -1,0 +1,15 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+
+mod ChannelPosition do
+  pub struct @json(omit_nil: true)
+    id: Change(Id(Channel))? = nil,
+    @json(omit_nil: true)
+    position: Change(Int)? = nil,
+    @json(omit_nil: true)
+    parent_id: Change(Id(Channel))? = nil,
+    @json(omit_nil: true)
+    lock_permissions: Change(Bool)? = nil
+  derive Encode
+end

@@ -1,0 +1,29 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewGroupInvite do
+  pub struct @json(omit_nil: true)
+    max_age: Int? = nil
+  derive Encode
+end
+
+impl Decode, for: NewGroupInvite do
+  pub fn decode(inout d) do
+    var one = %NewGroupInvite{}
+    var walk = Walk.start(&d, "NewGroupInvite", ["max_age"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewGroupInvite, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.max_age = Walk.maybe_int(&walk, &d)
+    end
+    :ok
+  end
+end

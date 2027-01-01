@@ -1,0 +1,37 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod StagePrivacy do
+  pub type StagePrivacy =
+    # Deprecated.
+    | :public | :guild_only | {:unknown, Int}
+
+  pub fn code(value: StagePrivacy) :: Int do
+    case value do
+      :public -> 1
+      :guild_only -> 2
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: StagePrivacy do
+    case code do
+      1 -> :public
+      2 -> :guild_only
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: StagePrivacy do
+  pub fn encode(value, inout e), do: Encoder.int(&e, StagePrivacy.code(value))
+end
+
+impl Decode, for: StagePrivacy do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, StagePrivacy.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

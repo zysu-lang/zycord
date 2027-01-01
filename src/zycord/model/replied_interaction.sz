@@ -1,0 +1,57 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod RepliedInteraction do
+  pub struct
+    id: Id(Interaction),
+    kind: InteractionType,
+    activity_instance_id: String? = nil,
+    response_message_id: Id(Message)? = nil,
+    response_message_loading: Bool? = nil,
+    response_message_ephemeral: Bool? = nil,
+    channel_id: Id(Channel)? = nil,
+    guild_id: Id(Guild)? = nil
+end
+
+impl Decode, for: RepliedInteraction do
+  pub fn decode(inout d) do
+    var one = %RepliedInteraction{id: Id.of(0), kind: {:unknown, 0}}
+    var walk = Walk.start(
+      &d,
+      "RepliedInteraction",
+      [
+        "id",
+        "type",
+        "activity_instance_id",
+        "response_message_id",
+        "response_message_loading",
+        "response_message_ephemeral",
+        "channel_id",
+        "guild_id"
+      ],
+      3
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: RepliedInteraction, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.kind = InteractionType.of(Walk.int(&walk, &d))
+        2 -> one.activity_instance_id = Walk.maybe_text(&walk, &d)
+        3 -> one.response_message_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        4 -> one.response_message_loading = Walk.maybe_bool(&walk, &d)
+        5 -> one.response_message_ephemeral = Walk.maybe_bool(&walk, &d)
+        6 -> one.channel_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        _ -> one.guild_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+      end
+    end
+    :ok
+  end
+end

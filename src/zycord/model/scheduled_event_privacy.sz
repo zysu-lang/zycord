@@ -1,0 +1,33 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod ScheduledEventPrivacy do
+  pub type ScheduledEventPrivacy = :guild_only | {:unknown, Int}
+
+  pub fn code(value: ScheduledEventPrivacy) :: Int do
+    case value do
+      :guild_only -> 2
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: ScheduledEventPrivacy do
+    case code do
+      2 -> :guild_only
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: ScheduledEventPrivacy do
+  pub fn encode(value, inout e), do: Encoder.int(&e, ScheduledEventPrivacy.code(value))
+end
+
+impl Decode, for: ScheduledEventPrivacy do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, ScheduledEventPrivacy.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

@@ -1,0 +1,125 @@
+from std.text import { Json }
+from std.codec import { Encode }
+from zycord.model import { Channel, Guild, Id, User }
+
+mod Outgoing do
+  # Joins or moves to a voice channel, or leaves it with nil.
+  pub struct VoiceMove do
+    guild_id: Id(Guild)
+    channel_id: Id(Channel)?
+    self_mute: Bool = false
+    self_deaf: Bool = false
+    derive Encode
+  end
+
+  # Finds members by id or by prefix of the name. An empty `query` with `limit: 0` returns all: needs :guild_members,
+  # and is allowed every 30 seconds per guild.
+  pub struct MemberSearch do
+    guild_id: Id(Guild)
+    @json(omit_nil: true)
+    query: String? = nil
+    @json(omit_nil: true)
+    limit: Int? = nil
+    # Needs :guild_presences.
+    presences: Bool = false
+    @json(omit_nil: true)
+    user_ids: [Id(User)]? = nil
+    # Up to 32 bytes, returned with the answer. Set by `Shards.members`.
+    @json(omit_nil: true)
+    nonce: String? = nil
+    derive Encode
+  end
+
+  pub type Message = {:presence, NewPresence} | {:voice, VoiceMove} | {:members, MemberSearch}
+    # Answered by a `:soundboard_sounds` per guild.
+    | {:sounds, [Id(Guild)]}
+    # Status and start time of the voice channels. Answered by a `:channel_info`.
+    | {:channel_info, Id(Guild)}
+
+  pub type Problem =
+    # Discord closes the connection for more than 4096 bytes.
+    | {:too_large, Int} | {:unwritable, String}
+
+  pub const most: Int = 4096
+
+  struct Sounds do
+    guild_ids: [Id(Guild)]
+    derive Encode
+  end
+
+  struct ChannelInfo do
+    guild_id: Id(Guild)
+    fields: [String]
+    derive Encode
+  end
+
+  struct Resuming do
+    hidden token: String
+    hidden session_id: String
+    seq: Int
+    derive Encode
+  end
+
+  struct Properties do
+    os: String
+    browser: String = "zycord"
+    device: String = "zycord"
+    derive Encode
+  end
+
+  struct Identifying do
+    hidden token: String
+    properties: Properties
+    intents: Int
+    shard: [Int]
+    @json(omit_nil: true)
+    large_threshold: Int? = nil
+    @json(omit_nil: true)
+    presence: NewPresence? = nil
+    derive Encode
+  end
+
+  pub fn written(message: Message) :: Result(String, Problem) do
+    let made = case message do
+      {:presence, one} -> payload(3, one)
+      {:voice, one} -> payload(4, one)
+      {:members, one} -> payload(8, one)
+      {:sounds, guilds} -> payload(31, %Sounds{guild_ids: guilds})
+      {:channel_info, guild} -> payload(43, %ChannelInfo{guild_id: guild, fields: ["status", "voice_start_time"]})
+    end
+
+    case made do
+      {:error, why} -> {:error, {:unwritable, why}}
+
+      {:ok, text} ->
+        if (String.byte_size(text) > most), do: {:error, {:too_large, String.byte_size(text)}}, else: {:ok, text}
+    end
+  end
+
+  pub fn identify(config: GatewayConfig, shard: Int, count: Int) :: Result(String, String) do
+    payload(
+      2,
+      %Identifying{
+        token: config.token,
+        properties: %Properties{os: config.system},
+        intents: config.intents.bits,
+        shard: [shard, count],
+        large_threshold: config.large_threshold,
+        presence: config.presence
+      }
+    )
+  end
+
+  pub fn resume(token: String, session: Session) :: Result(String, String) do
+    payload(6, %Resuming{token: token, session_id: session.id, seq: session.seq})
+  end
+
+  pub fn heartbeat(seq: Int) :: String, do: "{\"op\":1,\"d\":#{if (seq > 0), do: "#{seq}", else: "null"}}"
+
+  fn payload(op: Int, data: t) :: Result(String, String) when t: Encode do
+    case Json.encode(data) do
+      {:error, why} -> {:error, why}
+      {:ok, text} -> {:ok, "{\"op\":#{op},\"d\":#{text}}"}
+    end
+  end
+end

@@ -1,0 +1,45 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod GithubComment do
+  pub struct
+    id: Int,
+    html_url: String,
+    user: GithubUser,
+    @json(omit_nil: true)
+    commit_id: String? = nil,
+    body: String
+  derive Encode
+end
+
+impl Decode, for: GithubComment do
+  pub fn decode(inout d) do
+    var one = %GithubComment{
+      id: 0,
+      html_url: "",
+      user: %GithubUser{id: 0, login: "", html_url: "", avatar_url: ""},
+      body: ""
+    }
+    var walk = Walk.start(&d, "GithubComment", ["id", "html_url", "user", "commit_id", "body"], 23)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: GithubComment, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = Walk.int(&walk, &d)
+        1 -> one.html_url = Walk.text(&walk, &d)
+        2 -> one.user = Walk.value(&walk, &d, one.user)
+        3 -> one.commit_id = Walk.maybe_text(&walk, &d)
+        _ -> one.body = Walk.text(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

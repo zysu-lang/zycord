@@ -1,0 +1,45 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod RuleActionType do
+  pub type RuleActionType =
+    # Blocks the message. May show an explanation.
+    | :block_message
+    # Logs the message in a channel.
+    | :flag_to_channel
+    # A timeout.
+    | :user_communication_disabled | :quarantine_user | {:unknown, Int}
+
+  pub fn code(value: RuleActionType) :: Int do
+    case value do
+      :block_message -> 1
+      :flag_to_channel -> 2
+      :user_communication_disabled -> 3
+      :quarantine_user -> 4
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: RuleActionType do
+    case code do
+      1 -> :block_message
+      2 -> :flag_to_channel
+      3 -> :user_communication_disabled
+      4 -> :quarantine_user
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: RuleActionType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, RuleActionType.code(value))
+end
+
+impl Decode, for: RuleActionType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, RuleActionType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

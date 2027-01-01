@@ -1,0 +1,18 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+mod InviteFlag do
+  pub type InviteFlag = :is_guest_invite
+end
+
+impl Flag, for: InviteFlag do
+  pub fn bit(flag) do
+    case flag do
+      :is_guest_invite -> 0
+    end
+  end
+
+  pub fn all(type self) do
+    [:is_guest_invite]
+  end
+
+  pub fn text?(type self), do: false
+end

@@ -1,0 +1,44 @@
+from zycord import { Bot }
+from std.codec import { Codec }
+from std.compile.annotations import { TypeShape }
+
+# An alternative of a union of atoms, with its @Bot.label or the atom itself.
+mod Choice do
+  pub struct
+    name: String,
+    value: String,
+    about: String? = nil
+
+  pub type Shape = TypeShape(Codec.NoNote, Codec.NoNote, Codec.NoNote, Bot.Field, Bot.Label)
+
+  pub fn all(shapes: [Shape], full: String) :: [Choice]? do
+    let found = List.find(shapes, fn shape ->
+      case shape do
+        {:union, info, _, _, _} -> info.full == full
+        {:struct, info, _, _, _} -> info.full == full
+      end
+    end)
+
+    case found do
+      {:union, _, _, _, variants} -> bare(variants, [])
+      _ -> nil
+    end
+  end
+
+  fn bare(variants: [Variant], sink found: [Choice]) :: [Choice]? do
+    case variants do
+      [] ->
+        List.reverse(found)
+
+      [{:variant, info, note, _} | rest] when info.shape == :bare ->
+        let said = note.text
+        let name = if (said == nil), do: copy info.tag, else: copy said
+
+        bare(rest, [%Choice{name: name, value: copy info.tag, about: copy note.about} | found])
+
+      _ -> nil
+    end
+  end
+
+  pub type Variant = TypeShape.VariantShape(Codec.NoNote, Codec.NoNote, Codec.NoNote, Bot.Field, Bot.Label)
+end

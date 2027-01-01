@@ -1,0 +1,55 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod GithubCheckRun do
+  pub struct @json(omit_nil: true)
+    conclusion: String? = nil,
+    name: String,
+    html_url: String,
+    check_suite: GithubCheckSuite,
+    @json(omit_nil: true)
+    details_url: String? = nil,
+    @json(omit_nil: true)
+    output: GithubCheckRunOutput? = nil,
+    @json(omit_nil: true)
+    pull_requests: [GithubCheckPullRequest]? = nil
+  derive Encode
+end
+
+impl Decode, for: GithubCheckRun do
+  pub fn decode(inout d) do
+    var one = %GithubCheckRun{
+      name: "",
+      html_url: "",
+      check_suite: %GithubCheckSuite{head_sha: "", app: %GithubCheckApp{name: ""}}
+    }
+    var walk = Walk.start(
+      &d,
+      "GithubCheckRun",
+      ["conclusion", "name", "html_url", "check_suite", "details_url", "output", "pull_requests"],
+      14
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: GithubCheckRun, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.conclusion = Walk.maybe_text(&walk, &d)
+        1 -> one.name = Walk.text(&walk, &d)
+        2 -> one.html_url = Walk.text(&walk, &d)
+        3 -> one.check_suite = Walk.value(&walk, &d, one.check_suite)
+        4 -> one.details_url = Walk.maybe_text(&walk, &d)
+        5 -> one.output = Walk.maybe(&walk, &d)
+        _ -> one.pull_requests = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

@@ -1,0 +1,51 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod ReplyMessageEdit do
+  pub struct @json(omit_nil: true)
+    content: String? = nil,
+    @json(omit_nil: true)
+    embeds: [Embed]? = nil,
+    @json(omit_nil: true)
+    allowed_mentions: AllowedMentions? = nil,
+    @json(omit_nil: true)
+    components: [Component]? = nil,
+    @json(omit_nil: true)
+    attachments: [AttachmentNote]? = nil,
+    @json(omit_nil: true)
+    flags: Flags(MessageFlag)? = nil
+  derive Encode
+end
+
+impl Decode, for: ReplyMessageEdit do
+  pub fn decode(inout d) do
+    var one = %ReplyMessageEdit{}
+    var walk = Walk.start(
+      &d,
+      "ReplyMessageEdit",
+      ["content", "embeds", "allowed_mentions", "components", "attachments", "flags"],
+      0
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ReplyMessageEdit, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.content = Walk.maybe_text(&walk, &d)
+        1 -> one.embeds = Walk.maybe(&walk, &d)
+        2 -> one.allowed_mentions = Walk.maybe(&walk, &d)
+        3 -> one.components = Walk.maybe(&walk, &d)
+        4 -> one.attachments = Walk.maybe(&walk, &d)
+        _ -> one.flags = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

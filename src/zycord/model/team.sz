@@ -1,0 +1,37 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod Team do
+  pub struct
+    id: Id(Team),
+    icon: String?,
+    name: String,
+    owner_user_id: Id(User),
+    members: [TeamMember]
+end
+
+impl Decode, for: Team do
+  pub fn decode(inout d) do
+    var one = %Team{id: Id.of(0), icon: nil, name: "", owner_user_id: Id.of(0), members: []}
+    var walk = Walk.start(&d, "Team", ["id", "icon", "name", "owner_user_id", "members"], 29)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: Team, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.icon = Walk.maybe_text(&walk, &d)
+        2 -> one.name = Walk.text(&walk, &d)
+        3 -> one.owner_user_id = %Id{number: Walk.id(&walk, &d)}
+        _ -> one.members = Walk.value(&walk, &d, one.members)
+      end
+    end
+    :ok
+  end
+end

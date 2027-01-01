@@ -1,0 +1,290 @@
+from std.io import { Log }
+from std.time import { Zone }
+from zycord.cache import { Cache }
+from zycord.commands import { Registry, Route }
+from zycord.model import { Id, OwnApplication, User }
+from std.os import { Counter, Mailbox, Process, Processes }
+from zycord.rest import { Applications, Rest, RestConfig, RestError }
+from zycord.processes import { Busy, Cooldowns, Cron, Once, Runs, Tasks, Waiting, Watch }
+from zycord.gateway import { Dispatch, GatewayConfig, GatewayError, IdentifyTurn, News, Shards }
+
+mod Whole do
+  pub fn run(opened: Result(App, String), config: Result(BotConfig, String), turns: IdentifyTurn.Keeper?) :: :ok do
+    let served = with {:ok, app} <- opened, {:ok, known} <- config do
+      connected(app, known, turns)
+    end
+
+    case served do
+      {:ok, _} -> :ok
+
+      {:error, why} ->
+        print("the bot did not start\n" <> why)
+        Process.exit(1)
+    end
+  end
+
+  # `run` without exiting. Reports configuration errors before connecting.
+  pub fn connected(app: App, config: BotConfig, turns: IdentifyTurn.Keeper?) :: Result(:ok, String) do
+    let fault = BotConfig.online_fault(config)
+
+    if (fault != nil), do: {:error, fault}, else: online(app, config, turns)
+  end
+
+  fn online(app: App, config: BotConfig, turns: IdentifyTurn.Keeper?) :: Result(:ok, String) do
+    let rest = Rest.open(%RestConfig{auth: {:bot, config.token}, address: config.address})
+
+    with {:ok, known} <- with_owners(app, config, rest),
+         {:ok, done} <- registered(app, known, rest),
+         {:ok, running} <- start(app, known, rest, done, nil) do
+      Log.info("invite: #{App.invite(app, done.application)}")
+      for (line in App.about(app)) do
+        Log.info(line)
+      end
+      let options = BotConfig.cache_options(config)
+
+      Remembering.said(app, options)
+      let gateway = %GatewayConfig{
+        token: config.token,
+        intents: App.flags(app),
+        shards: config.shards,
+        news: fn news -> told(news) end
+      }
+
+      case Shards.open(gateway, rest, fn dispatch -> heard(running, dispatch) end, turns: turns) do
+        {:error, why} ->
+          stop(running)
+          {:error, GatewayError.show(why)}
+
+        {:ok, shards} ->
+          Remembering.begun(running.cache, shards, options)
+          let why = over(shards)
+
+          # Stop events first, and then let running functions finish while they can still answer.
+          let _ = Shards.close(shards, within_ms: app.options.stop_ms)
+
+          stop(running)
+          Rest.close(rest)
+          why
+      end
+    end
+  end
+
+  # Asks Discord only if some function is `owner_only` and the program names no owners.
+  fn with_owners(app: App, config: BotConfig, rest: Rest) :: Result(BotConfig, String) do
+    if (config.owners != [] or not owner_only?(app)) do
+      {:ok, config}
+    else
+      case Rest.ask(rest, Applications.get_my_application()) do
+        {:ok, own} -> {:ok, %BotConfig{config | owners: owners(own)}}
+        {:error, why} -> {:error, "Discord did not say who owns this app: #{RestError.show(why)}"}
+      end
+    end
+  end
+
+  fn owner_only?(app: App) :: Bool, do: List.any?(app.routes, fn route -> route.guard.owner_only end)
+
+  # Members of a team who accepted the invitation.
+  fn owners(own: OwnApplication) :: [Id(User)] do
+    let owner = own.owner
+
+    case own.team do
+      nil -> if (owner == nil), do: [], else: [owner.id]
+
+      team ->
+        List.map(List.filter(team.members, fn one -> one.membership_state == :accepted end), fn one -> one.user.id end)
+    end
+  end
+
+  fn registered(app: App, config: BotConfig, rest: Rest) :: Result(Registry.Done, String) do
+    if (config.register) do
+      with {:ok, done} <- Bot.register(app, config, rest) do
+        for (line in done.lines) do
+          Log.info("commands: #{line}")
+        end
+        {:ok, done}
+      end
+    else
+      Registry.look(rest, config.application, config.guild)
+    end
+  end
+
+  fn told(news: News) :: :ok do
+    case news.what do
+      {:ready, _} -> Log.info(News.show(news))
+      {:resumed, _} -> Log.info(News.show(news))
+      {:complete, _, _} -> Log.info(News.show(news))
+      {:opening, _, _, _, _} -> Log.info(News.show(news))
+      {:up, _, _, _} -> Log.info(News.show(news))
+      {:resharding, _, _} -> Log.info(News.show(news))
+      :connecting -> Log.debug(News.show(news))
+      {:waiting, _} -> Log.debug(News.show(news))
+      :reading -> Log.info(News.show(news))
+      _ -> Log.warning(News.show(news))
+    end
+  end
+
+  fn over(shards: Shards) :: Result(:ok, String) do
+    let box: Mailbox(:signal | {:over, GatewayError}) = Mailbox.open()
+    let to = Mailbox.pid(box)
+    let _ = Process.on_stop(to, fn _ -> :signal end)
+    let _ = spawn fn -> Processes.post(to, {:over, Shards.wait(shards)}) end
+
+    case Mailbox.take(box, -1) do
+      {:value, {:over, why}} -> {:error, GatewayError.show(why)}
+      _ -> {:ok, :ok}
+    end
+  end
+
+  pub fn start(
+    app: App,
+    config: BotConfig,
+    rest: Rest?,
+    registered: Registry.Done?,
+    outlet: Outlet?
+  ) :: Result(Running, String) do
+    let fault = BotConfig.fault(config)
+    let commands = CommandList.of(app, if (registered == nil), do: Map.new(), else: registered.ids)
+
+    if (config.owners == [] and owner_only?(app)) do
+      Log.warning("owner_only: nobody is an owner of this bot, for owners: of the BotConfig is empty")
+    end
+    cond do
+      fault != nil -> {:error, fault}
+      outlet != nil -> begun(app, commands, config, rest, outlet)
+      rest != nil -> begun(app, commands, config, rest, Outlet.rest(rest))
+      true -> {:error, "a bot needs a rest: to answer by"}
+    end
+  end
+
+  fn begun(
+    app: App,
+    commands: CommandList,
+    config: BotConfig,
+    rest: Rest?,
+    outlet: Outlet
+  ) :: Result(Running, String) do
+    with {:ok, public_key} <- BotConfig.public_key(config) do
+      {
+        :ok,
+        with_tasks(
+          %Running{
+            app: app,
+            commands: commands,
+            outlet: outlet,
+            rest: if (rest == nil), do: nil, else: %Rest{rest | seal: BotConfig.seal(config)},
+            cache: if (app.cache == []), do: nil, else: Cache.open(app.cache, BotConfig.cache_options(config)),
+            key: BotConfig.seal(config),
+            public_key: public_key,
+            signature_ms: config.signature_ms,
+            once: Once.start(config.signature_ms * 2, config.signature_ids),
+            runs: Runs.start(app.options.most_runs),
+            cooldowns: Cooldowns.start(),
+            busy: Busy.start(),
+            waiting: Waiting.start(),
+            going: Counter.new(),
+            owners: config.owners
+          }
+        )
+      }
+    end
+  end
+
+  fn with_tasks(running: Running) :: Running do
+    let tasks = List.flat_map(running.app.routes, fn route ->
+      case when_to(route) do
+        nil -> []
+        found -> [Tasks.start(route.owner, found, fn -> Desk.task(running, route) end)]
+      end
+    end)
+
+    %Running{running | tasks: tasks}
+  end
+
+  fn when_to(route: Route) :: Tasks.When? do
+    case route.what do
+      {:every, ms} -> {:every, ms}
+
+      {:at, text, name} ->
+        case {Cron.read(text), Zone.find(name)} do
+          {{:ok, cron}, {:ok, zone}} -> {:at, cron, zone}
+          _ -> nil
+        end
+
+      _ -> nil
+    end
+  end
+
+  # Updates the cache first, and then runs the handlers.
+  pub fn heard(running: Running, dispatch: Dispatch) :: :ok do
+    let cache = running.cache
+    let before = if (cache == nil), do: :nothing, else: Cache.change(cache, dispatch)
+
+    hear(running, %Arrival{Arrival.of(dispatch) | before: before})
+  end
+
+  pub fn hear(running: Running, arrival: Arrival) :: :ok do
+    cond do
+      arrival.name != :interaction_create -> event(running, arrival)
+      arrival.missed -> missed(running, arrival)
+      true -> begin(running, arrival)
+    end
+  end
+
+  fn event(running: Running, arrival: Arrival) :: :ok do
+    Desk.tell_waiting(running, arrival)
+    Watch.all(Desk.events(running, arrival))
+  end
+
+  # Discord already told the person that it failed, so it is too late to run it.
+  fn missed(running: Running, arrival: Arrival) :: :ok do
+    Log.warning("an interaction came after the connection was lost, and did not run")
+    Desk.refused(running, arrival, :late)
+  end
+
+  fn begin(running: Running, arrival: Arrival) :: :ok do
+    case Desk.interaction(running, arrival) do
+      nil -> :ok
+
+      plan ->
+        if (Runs.begin(running.runs, plan)) do
+          :ok
+        else
+          Log.warning("#{plan.owner} did not run: there are too many runs, or the bot is about to stop")
+          Desk.refused(running, arrival, :busy)
+        end
+    end
+  end
+
+  # Up to 3 s for pending refusals.
+  fn gone(going: Counter, left: Int) :: :ok do
+    let quiet: Mailbox(:ok) = Mailbox.open()
+
+    if (Counter.value(going) > 0 and left > 0) do
+      let _ = Mailbox.take(quiet, 50)
+
+      gone(going, left - 1)
+    else
+      :ok
+    end
+  end
+
+  pub fn stop(running: Running) :: :ok do
+    let cut = Runs.stop(running.runs, running.app.options.stop_ms)
+    let close = running.app.close
+
+    gone(running.going, 60)
+
+    for (task in running.tasks) do
+      Processes.kill(task)
+    end
+    if (cut > 0), do: Log.warning("#{cut} runs did not end in time, and were ended")
+    Cooldowns.close(running.cooldowns)
+    Busy.close(running.busy)
+    Waiting.close(running.waiting)
+    Once.close(running.once)
+    let cache = running.cache
+
+    if (cache != nil), do: Cache.close(cache)
+    close()
+  end
+end

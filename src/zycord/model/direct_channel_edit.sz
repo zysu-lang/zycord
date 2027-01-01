@@ -1,0 +1,9 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+
+mod DirectChannelEdit do
+  pub struct @json(omit_nil: true)
+    name: Change(String)? = nil
+  derive Encode
+end

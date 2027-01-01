@@ -1,0 +1,26 @@
+from zycord.components import { Choice }
+from std.compile.annotations import { Function }
+from zycord.model import { ChannelType, OptionType }
+
+# An option as declared in the program.
+mod OptionDecl do
+  pub struct
+    name: String,
+    about: String,
+    kind: OptionType,
+    type_text: String,
+    required: Bool,
+    names: Spoken = [],
+    abouts: Spoken = [],
+    min: Int? = nil,
+    max: Int? = nil,
+    min_float: Float? = nil,
+    max_float: Float? = nil,
+    kinds: [ChannelType] = [],
+    files: [String] = [],
+    suggest: Function? = nil,
+    suggests: Bool = false,
+    choices: [Choice]? = nil,
+    chosen: Bool = false,
+    by_value: Bool = false
+end

@@ -1,0 +1,35 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod OnboardingPromptType do
+  pub type OnboardingPromptType = :multiple_choice | :dropdown | {:unknown, Int}
+
+  pub fn code(value: OnboardingPromptType) :: Int do
+    case value do
+      :multiple_choice -> 0
+      :dropdown -> 1
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: OnboardingPromptType do
+    case code do
+      0 -> :multiple_choice
+      1 -> :dropdown
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: OnboardingPromptType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, OnboardingPromptType.code(value))
+end
+
+impl Decode, for: OnboardingPromptType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, OnboardingPromptType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

@@ -1,0 +1,27 @@
+from store import { Points }
+from zycord.model import { Id, User }
+from zycord import { Answer, Bot, Context }
+
+mod Votes do
+  # Each vote gives a point.
+  @Bot.button("vote:{choice}", cooldown: {1, 5000, :user})
+  pub fn vote(
+    choice: String,
+    @Bot.context here: Context,
+    @Bot.asks(Points.open) points: Points
+  ) :: {:ok, Answer} | {:error, :store_away} do
+    with {:ok, sum} <- Points.add(points, here.user.id, 1) do
+      {:ok, Answer.whisper("You said #{choice}. You have #{sum} points.")}
+    end
+  end
+
+  # The seal proves who made the poll, not who presses, so compare them.
+  @Bot.button("close:{by}")
+  pub fn close(by: Id(User), @Bot.context here: Context) :: Answer do
+    if (here.user.id == by) do
+      Answer.change("This poll is closed.")
+    else
+      Answer.whisper("Only who asked may close it.")
+    end
+  end
+end

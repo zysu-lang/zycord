@@ -1,0 +1,43 @@
+from forms import { ReportForm }
+from zycord.rest import { Rest }
+from zycord import { Answer, Bot, Confirm, Context, Member, People }
+
+mod Moderation do
+  # Sends somebody out of the server. They may come back.
+  @Bot.command(
+    permissions: [:kick_members],
+    needs: [:kick_members],
+    bot_needs: [:kick_members],
+    where: [:server],
+    category: "Moderation"
+  )
+  pub fn kick(
+    # Who leaves.
+    @Bot.option who: Member,
+    # Why. It stays in the audit log.
+    @Bot.choice why: Reason,
+    @Bot.context here: Context,
+    @Bot.rest rest: Rest
+  ) :: Answer do
+    let name = Member.name(who)
+
+    case Confirm.ask(here, "Send #{name} out?") do
+      :yes ->
+        case People.kick(rest, who, reason: "#{why}") do
+          {:ok, _} -> Answer.whisper("#{name} is gone: #{why}.")
+          {:error, _} -> Answer.whisper("Discord did not let me. Is my role above the one of #{name}?")
+        end
+
+      _ -> Answer.whisper("#{name} stays.")
+    end
+  end
+
+  # Tells the moderators about somebody.
+  @Bot.command(where: [:server], category: "Moderation")
+  pub fn report(
+    # About whom.
+    @Bot.option who: Member
+  ) :: Answer do
+    Answer.modal(ReportForm, "Report", {"report", who.user.id})
+  end
+end

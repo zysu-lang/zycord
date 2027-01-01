@@ -1,0 +1,13 @@
+from std.codec import { Decode }
+from zycord.model import { Channel, Guild, Id }
+
+mod WebhooksUpdate do
+  pub struct
+    guild_id: Id(Guild),
+    channel_id: Id(Channel)
+  derive Decode
+end
+
+impl GatewayEvent, for: WebhooksUpdate do
+  pub fn name(type self), do: :webhooks_update
+end

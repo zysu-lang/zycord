@@ -1,0 +1,17 @@
+from zycord.model import { Flags, Permission }
+
+# A user of the bot in a test.
+mod Person do
+  pub struct
+    id: Int = 1,
+    name: String = "ana",
+    may: [Permission] = [],
+    roles: [Int] = [],
+    # nil for a direct message.
+    guild: Int? = 100,
+    channel: Int = 200,
+    locale: String = "en-US",
+    owns: [Int] = []
+
+  pub fn bits(person: Person) :: String, do: Flags.show(Flags.of(person.may))
+end

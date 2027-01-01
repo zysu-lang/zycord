@@ -1,0 +1,67 @@
+from zycord.processes import { Held }
+
+# The life of a @Bot.provides value: made, used and closed.
+mod Keeping do
+  # Per use. A value with `close:` lives in its own process, so it is always closed.
+  pub fn of_run(
+    turn: Turn,
+    name: String,
+    close: ((t) -> :ok)?,
+    make: (Turn) -> Result(t, Outcome),
+    rest: (t) -> Outcome
+  ) :: Outcome do
+    if (close == nil) do
+      case make(turn) do
+        {:ok, value} -> rest(value)
+        {:error, stopped} -> stopped
+      end
+    else
+      let held = Held.hold(fn -> make(turn) end, close, self())
+
+      case Held.value(held) do
+        {:ok, value} ->
+          let outcome = rest(value)
+
+          Held.close(held, name)
+          outcome
+
+        {:stopped, outcome} -> outcome
+
+        # Already logged. The use fails too, and the person is told.
+        :broken -> raise(:no_value, "#{name} broke")
+      end
+    end
+  end
+
+  pub fn of_bot(
+    name: String,
+    close: ((t) -> :ok)?,
+    make: () -> Result(t, String),
+    rest: (t) -> Result(App, [String])
+  ) :: Result(App, [String]) do
+    case make() do
+      {:error, why} -> {:error, ["#{name}: #{why}"]}
+
+      {:ok, value} ->
+        case rest(value) do
+          {:ok, app} -> {:ok, closing(app, close, value)}
+
+          {:error, faults} ->
+            closed(close, value)
+            {:error, faults}
+        end
+    end
+  end
+
+  # Closes in reverse order.
+  fn closing(app: App, close: ((t) -> :ok)?, value: t) :: App do
+    let before = app.close
+
+    %App{app | close: fn ->
+      before()
+      closed(close, value)
+    end}
+  end
+
+  fn closed(close: ((t) -> :ok)?, value: t) :: :ok, do: if (close != nil), do: close(value), else: :ok
+end

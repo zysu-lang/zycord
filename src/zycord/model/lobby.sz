@@ -1,0 +1,46 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod Lobby do
+  pub struct
+    id: Id(Lobby),
+    application_id: Id(Application),
+    metadata: %{String => String}?,
+    members: [LobbyMember],
+    linked_channel: GuildChannel? = nil,
+    flags: Int? = nil,
+    override_event_webhooks_url: String? = nil
+end
+
+impl Decode, for: Lobby do
+  pub fn decode(inout d) do
+    var one = %Lobby{id: Id.of(0), application_id: Id.of(0), metadata: nil, members: []}
+    var walk = Walk.start(
+      &d,
+      "Lobby",
+      ["id", "application_id", "metadata", "members", "linked_channel", "flags", "override_event_webhooks_url"],
+      11
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: Lobby, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.application_id = %Id{number: Walk.id(&walk, &d)}
+        2 -> one.metadata = Walk.maybe(&walk, &d)
+        3 -> one.members = Walk.value(&walk, &d, one.members)
+        4 -> one.linked_channel = Walk.maybe(&walk, &d)
+        5 -> one.flags = Walk.maybe_int(&walk, &d)
+        _ -> one.override_event_webhooks_url = Walk.maybe_text(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

@@ -1,0 +1,39 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod Widget do
+  pub struct
+    id: Id(Guild),
+    name: String,
+    instant_invite: String?,
+    channels: [WidgetChannel],
+    members: [WidgetMember],
+    presence_count: Int
+end
+
+impl Decode, for: Widget do
+  pub fn decode(inout d) do
+    var one = %Widget{id: Id.of(0), name: "", instant_invite: nil, channels: [], members: [], presence_count: 0}
+    var walk = Walk.start(&d, "Widget", ["id", "name", "instant_invite", "channels", "members", "presence_count"], 59)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: Widget, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.name = Walk.text(&walk, &d)
+        2 -> one.instant_invite = Walk.maybe_text(&walk, &d)
+        3 -> one.channels = Walk.value(&walk, &d, one.channels)
+        4 -> one.members = Walk.value(&walk, &d, one.members)
+        _ -> one.presence_count = Walk.int(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

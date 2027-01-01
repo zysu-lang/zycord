@@ -1,0 +1,46 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.time import { Timestamptz }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewScheduledEventException do
+  pub struct @json(omit_nil: true)
+    scheduled_start_time: Timestamptz? = nil,
+    @json(omit_nil: true)
+    scheduled_end_time: Timestamptz? = nil,
+    # Which occurrence this changes.
+    original_scheduled_start_time: Timestamptz,
+    @json(omit_nil: true)
+    is_canceled: Bool? = nil
+  derive Encode
+end
+
+impl Decode, for: NewScheduledEventException do
+  pub fn decode(inout d) do
+    var one = %NewScheduledEventException{original_scheduled_start_time: Timestamptz.from_unix_ms(0)}
+    var walk = Walk.start(
+      &d,
+      "NewScheduledEventException",
+      ["scheduled_start_time", "scheduled_end_time", "original_scheduled_start_time", "is_canceled"],
+      4
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewScheduledEventException, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.scheduled_start_time = Walk.maybe(&walk, &d)
+        1 -> one.scheduled_end_time = Walk.maybe(&walk, &d)
+        2 -> one.original_scheduled_start_time = Walk.value(&walk, &d, one.original_scheduled_start_time)
+        _ -> one.is_canceled = Walk.maybe_bool(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

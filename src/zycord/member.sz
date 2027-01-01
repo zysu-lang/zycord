@@ -1,0 +1,17 @@
+from zycord.model import { BasicMember, Guild, Id, User }
+
+# A member of this server. As an option it refuses people who left; `User` accepts them.
+mod Member do
+  pub struct
+    guild: Id(Guild),
+    user: User,
+    here: BasicMember
+
+  pub fn name(member: Member) :: String do
+    case {member.here.nick, member.user.global_name} do
+      {nick, _} when nick != nil -> nick
+      {_, shown} when shown != nil -> shown
+      _ -> member.user.username
+    end
+  end
+end

@@ -1,0 +1,45 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod PremiumType do
+  pub type PremiumType = :none
+    # Nitro Classic.
+    | :tier_1
+    # Nitro.
+    | :tier_2
+    # Nitro Basic.
+    | :tier_0 | {:unknown, Int}
+
+  pub fn code(value: PremiumType) :: Int do
+    case value do
+      :none -> 0
+      :tier_1 -> 1
+      :tier_2 -> 2
+      :tier_0 -> 3
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: PremiumType do
+    case code do
+      0 -> :none
+      1 -> :tier_1
+      2 -> :tier_2
+      3 -> :tier_0
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: PremiumType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, PremiumType.code(value))
+end
+
+impl Decode, for: PremiumType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, PremiumType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

@@ -1,0 +1,33 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod MessageEmbedField do
+  pub struct
+    name: String,
+    value: String,
+    inline: Bool? = nil
+end
+
+impl Decode, for: MessageEmbedField do
+  pub fn decode(inout d) do
+    var one = %MessageEmbedField{name: "", value: ""}
+    var walk = Walk.start(&d, "MessageEmbedField", ["name", "value", "inline"], 3)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: MessageEmbedField, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.name = Walk.text(&walk, &d)
+        1 -> one.value = Walk.text(&walk, &d)
+        _ -> one.inline = Walk.maybe_bool(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

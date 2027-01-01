@@ -1,0 +1,430 @@
+from zycord.model import { Flags, Intent }
+
+# The events of the gateway.
+mod EventName do
+  pub type EventName =
+    | :ready
+    | :resumed
+    | :application_command_permissions_update
+    | :auto_moderation_rule_create
+    | :auto_moderation_rule_update
+    | :auto_moderation_rule_delete
+    | :auto_moderation_action_execution
+    | :channel_create
+    | :channel_update
+    | :channel_delete
+    | :channel_info
+    | :voice_channel_status_update
+    | :voice_channel_start_time_update
+    | :channel_pins_update
+    | :thread_create
+    | :thread_update
+    | :thread_delete
+    | :thread_list_sync
+    | :thread_member_update
+    | :thread_members_update
+    | :entitlement_create
+    | :entitlement_update
+    | :entitlement_delete
+    | :guild_create
+    | :guild_update
+    | :guild_delete
+    | :guild_audit_log_entry_create
+    | :guild_ban_add
+    | :guild_ban_remove
+    | :guild_emojis_update
+    | :guild_stickers_update
+    | :guild_soundboard_sound_create
+    | :guild_soundboard_sound_update
+    | :guild_soundboard_sound_delete
+    | :guild_soundboard_sounds_update
+    | :soundboard_sounds
+    | :guild_integrations_update
+    | :integration_create
+    | :integration_update
+    | :integration_delete
+    | :guild_member_add
+    | :guild_member_remove
+    | :guild_member_update
+    | :guild_members_chunk
+    | :guild_role_create
+    | :guild_role_update
+    | :guild_role_delete
+    | :guild_scheduled_event_create
+    | :guild_scheduled_event_update
+    | :guild_scheduled_event_delete
+    | :guild_scheduled_event_user_add
+    | :guild_scheduled_event_user_remove
+    | :interaction_create
+    | :invite_create
+    | :invite_delete
+    | :message_create
+    | :message_update
+    | :message_delete
+    | :message_delete_bulk
+    | :message_reaction_add
+    | :message_reaction_remove
+    | :message_reaction_remove_all
+    | :message_reaction_remove_emoji
+    | :message_poll_vote_add
+    | :message_poll_vote_remove
+    | :presence_update
+    | :stage_instance_create
+    | :stage_instance_update
+    | :stage_instance_delete
+    | :subscription_create
+    | :subscription_update
+    | :subscription_delete
+    | :typing_start
+    | :user_update
+    | :voice_channel_effect_send
+    | :voice_state_update
+    | :voice_server_update
+    | :webhooks_update
+    | :rate_limited
+    | {:unknown, String}
+
+  pub fn all() :: [EventName] do
+    [
+      :ready,
+      :resumed,
+      :application_command_permissions_update,
+      :auto_moderation_rule_create,
+      :auto_moderation_rule_update,
+      :auto_moderation_rule_delete,
+      :auto_moderation_action_execution,
+      :channel_create,
+      :channel_update,
+      :channel_delete,
+      :channel_info,
+      :voice_channel_status_update,
+      :voice_channel_start_time_update,
+      :channel_pins_update,
+      :thread_create,
+      :thread_update,
+      :thread_delete,
+      :thread_list_sync,
+      :thread_member_update,
+      :thread_members_update,
+      :entitlement_create,
+      :entitlement_update,
+      :entitlement_delete,
+      :guild_create,
+      :guild_update,
+      :guild_delete,
+      :guild_audit_log_entry_create,
+      :guild_ban_add,
+      :guild_ban_remove,
+      :guild_emojis_update,
+      :guild_stickers_update,
+      :guild_soundboard_sound_create,
+      :guild_soundboard_sound_update,
+      :guild_soundboard_sound_delete,
+      :guild_soundboard_sounds_update,
+      :soundboard_sounds,
+      :guild_integrations_update,
+      :integration_create,
+      :integration_update,
+      :integration_delete,
+      :guild_member_add,
+      :guild_member_remove,
+      :guild_member_update,
+      :guild_members_chunk,
+      :guild_role_create,
+      :guild_role_update,
+      :guild_role_delete,
+      :guild_scheduled_event_create,
+      :guild_scheduled_event_update,
+      :guild_scheduled_event_delete,
+      :guild_scheduled_event_user_add,
+      :guild_scheduled_event_user_remove,
+      :interaction_create,
+      :invite_create,
+      :invite_delete,
+      :message_create,
+      :message_update,
+      :message_delete,
+      :message_delete_bulk,
+      :message_reaction_add,
+      :message_reaction_remove,
+      :message_reaction_remove_all,
+      :message_reaction_remove_emoji,
+      :message_poll_vote_add,
+      :message_poll_vote_remove,
+      :presence_update,
+      :stage_instance_create,
+      :stage_instance_update,
+      :stage_instance_delete,
+      :subscription_create,
+      :subscription_update,
+      :subscription_delete,
+      :typing_start,
+      :user_update,
+      :voice_channel_effect_send,
+      :voice_state_update,
+      :voice_server_update,
+      :webhooks_update,
+      :rate_limited
+    ]
+  end
+
+  pub fn of(text: String) :: EventName do
+    case text do
+      "READY" -> :ready
+      "RESUMED" -> :resumed
+      "APPLICATION_COMMAND_PERMISSIONS_UPDATE" -> :application_command_permissions_update
+      "AUTO_MODERATION_RULE_CREATE" -> :auto_moderation_rule_create
+      "AUTO_MODERATION_RULE_UPDATE" -> :auto_moderation_rule_update
+      "AUTO_MODERATION_RULE_DELETE" -> :auto_moderation_rule_delete
+      "AUTO_MODERATION_ACTION_EXECUTION" -> :auto_moderation_action_execution
+      "CHANNEL_CREATE" -> :channel_create
+      "CHANNEL_UPDATE" -> :channel_update
+      "CHANNEL_DELETE" -> :channel_delete
+      "CHANNEL_INFO" -> :channel_info
+      "VOICE_CHANNEL_STATUS_UPDATE" -> :voice_channel_status_update
+      "VOICE_CHANNEL_START_TIME_UPDATE" -> :voice_channel_start_time_update
+      "CHANNEL_PINS_UPDATE" -> :channel_pins_update
+      "THREAD_CREATE" -> :thread_create
+      "THREAD_UPDATE" -> :thread_update
+      "THREAD_DELETE" -> :thread_delete
+      "THREAD_LIST_SYNC" -> :thread_list_sync
+      "THREAD_MEMBER_UPDATE" -> :thread_member_update
+      "THREAD_MEMBERS_UPDATE" -> :thread_members_update
+      "ENTITLEMENT_CREATE" -> :entitlement_create
+      "ENTITLEMENT_UPDATE" -> :entitlement_update
+      "ENTITLEMENT_DELETE" -> :entitlement_delete
+      "GUILD_CREATE" -> :guild_create
+      "GUILD_UPDATE" -> :guild_update
+      "GUILD_DELETE" -> :guild_delete
+      "GUILD_AUDIT_LOG_ENTRY_CREATE" -> :guild_audit_log_entry_create
+      "GUILD_BAN_ADD" -> :guild_ban_add
+      "GUILD_BAN_REMOVE" -> :guild_ban_remove
+      "GUILD_EMOJIS_UPDATE" -> :guild_emojis_update
+      "GUILD_STICKERS_UPDATE" -> :guild_stickers_update
+      "GUILD_SOUNDBOARD_SOUND_CREATE" -> :guild_soundboard_sound_create
+      "GUILD_SOUNDBOARD_SOUND_UPDATE" -> :guild_soundboard_sound_update
+      "GUILD_SOUNDBOARD_SOUND_DELETE" -> :guild_soundboard_sound_delete
+      "GUILD_SOUNDBOARD_SOUNDS_UPDATE" -> :guild_soundboard_sounds_update
+      "SOUNDBOARD_SOUNDS" -> :soundboard_sounds
+      "GUILD_INTEGRATIONS_UPDATE" -> :guild_integrations_update
+      "INTEGRATION_CREATE" -> :integration_create
+      "INTEGRATION_UPDATE" -> :integration_update
+      "INTEGRATION_DELETE" -> :integration_delete
+      "GUILD_MEMBER_ADD" -> :guild_member_add
+      "GUILD_MEMBER_REMOVE" -> :guild_member_remove
+      "GUILD_MEMBER_UPDATE" -> :guild_member_update
+      "GUILD_MEMBERS_CHUNK" -> :guild_members_chunk
+      "GUILD_ROLE_CREATE" -> :guild_role_create
+      "GUILD_ROLE_UPDATE" -> :guild_role_update
+      "GUILD_ROLE_DELETE" -> :guild_role_delete
+      "GUILD_SCHEDULED_EVENT_CREATE" -> :guild_scheduled_event_create
+      "GUILD_SCHEDULED_EVENT_UPDATE" -> :guild_scheduled_event_update
+      "GUILD_SCHEDULED_EVENT_DELETE" -> :guild_scheduled_event_delete
+      "GUILD_SCHEDULED_EVENT_USER_ADD" -> :guild_scheduled_event_user_add
+      "GUILD_SCHEDULED_EVENT_USER_REMOVE" -> :guild_scheduled_event_user_remove
+      "INTERACTION_CREATE" -> :interaction_create
+      "INVITE_CREATE" -> :invite_create
+      "INVITE_DELETE" -> :invite_delete
+      "MESSAGE_CREATE" -> :message_create
+      "MESSAGE_UPDATE" -> :message_update
+      "MESSAGE_DELETE" -> :message_delete
+      "MESSAGE_DELETE_BULK" -> :message_delete_bulk
+      "MESSAGE_REACTION_ADD" -> :message_reaction_add
+      "MESSAGE_REACTION_REMOVE" -> :message_reaction_remove
+      "MESSAGE_REACTION_REMOVE_ALL" -> :message_reaction_remove_all
+      "MESSAGE_REACTION_REMOVE_EMOJI" -> :message_reaction_remove_emoji
+      "MESSAGE_POLL_VOTE_ADD" -> :message_poll_vote_add
+      "MESSAGE_POLL_VOTE_REMOVE" -> :message_poll_vote_remove
+      "PRESENCE_UPDATE" -> :presence_update
+      "STAGE_INSTANCE_CREATE" -> :stage_instance_create
+      "STAGE_INSTANCE_UPDATE" -> :stage_instance_update
+      "STAGE_INSTANCE_DELETE" -> :stage_instance_delete
+      "SUBSCRIPTION_CREATE" -> :subscription_create
+      "SUBSCRIPTION_UPDATE" -> :subscription_update
+      "SUBSCRIPTION_DELETE" -> :subscription_delete
+      "TYPING_START" -> :typing_start
+      "USER_UPDATE" -> :user_update
+      "VOICE_CHANNEL_EFFECT_SEND" -> :voice_channel_effect_send
+      "VOICE_STATE_UPDATE" -> :voice_state_update
+      "VOICE_SERVER_UPDATE" -> :voice_server_update
+      "WEBHOOKS_UPDATE" -> :webhooks_update
+      "RATE_LIMITED" -> :rate_limited
+      _ -> {:unknown, text}
+    end
+  end
+
+  pub fn text(name: EventName) :: String do
+    case name do
+      :ready -> "READY"
+      :resumed -> "RESUMED"
+      :application_command_permissions_update -> "APPLICATION_COMMAND_PERMISSIONS_UPDATE"
+      :auto_moderation_rule_create -> "AUTO_MODERATION_RULE_CREATE"
+      :auto_moderation_rule_update -> "AUTO_MODERATION_RULE_UPDATE"
+      :auto_moderation_rule_delete -> "AUTO_MODERATION_RULE_DELETE"
+      :auto_moderation_action_execution -> "AUTO_MODERATION_ACTION_EXECUTION"
+      :channel_create -> "CHANNEL_CREATE"
+      :channel_update -> "CHANNEL_UPDATE"
+      :channel_delete -> "CHANNEL_DELETE"
+      :channel_info -> "CHANNEL_INFO"
+      :voice_channel_status_update -> "VOICE_CHANNEL_STATUS_UPDATE"
+      :voice_channel_start_time_update -> "VOICE_CHANNEL_START_TIME_UPDATE"
+      :channel_pins_update -> "CHANNEL_PINS_UPDATE"
+      :thread_create -> "THREAD_CREATE"
+      :thread_update -> "THREAD_UPDATE"
+      :thread_delete -> "THREAD_DELETE"
+      :thread_list_sync -> "THREAD_LIST_SYNC"
+      :thread_member_update -> "THREAD_MEMBER_UPDATE"
+      :thread_members_update -> "THREAD_MEMBERS_UPDATE"
+      :entitlement_create -> "ENTITLEMENT_CREATE"
+      :entitlement_update -> "ENTITLEMENT_UPDATE"
+      :entitlement_delete -> "ENTITLEMENT_DELETE"
+      :guild_create -> "GUILD_CREATE"
+      :guild_update -> "GUILD_UPDATE"
+      :guild_delete -> "GUILD_DELETE"
+      :guild_audit_log_entry_create -> "GUILD_AUDIT_LOG_ENTRY_CREATE"
+      :guild_ban_add -> "GUILD_BAN_ADD"
+      :guild_ban_remove -> "GUILD_BAN_REMOVE"
+      :guild_emojis_update -> "GUILD_EMOJIS_UPDATE"
+      :guild_stickers_update -> "GUILD_STICKERS_UPDATE"
+      :guild_soundboard_sound_create -> "GUILD_SOUNDBOARD_SOUND_CREATE"
+      :guild_soundboard_sound_update -> "GUILD_SOUNDBOARD_SOUND_UPDATE"
+      :guild_soundboard_sound_delete -> "GUILD_SOUNDBOARD_SOUND_DELETE"
+      :guild_soundboard_sounds_update -> "GUILD_SOUNDBOARD_SOUNDS_UPDATE"
+      :soundboard_sounds -> "SOUNDBOARD_SOUNDS"
+      :guild_integrations_update -> "GUILD_INTEGRATIONS_UPDATE"
+      :integration_create -> "INTEGRATION_CREATE"
+      :integration_update -> "INTEGRATION_UPDATE"
+      :integration_delete -> "INTEGRATION_DELETE"
+      :guild_member_add -> "GUILD_MEMBER_ADD"
+      :guild_member_remove -> "GUILD_MEMBER_REMOVE"
+      :guild_member_update -> "GUILD_MEMBER_UPDATE"
+      :guild_members_chunk -> "GUILD_MEMBERS_CHUNK"
+      :guild_role_create -> "GUILD_ROLE_CREATE"
+      :guild_role_update -> "GUILD_ROLE_UPDATE"
+      :guild_role_delete -> "GUILD_ROLE_DELETE"
+      :guild_scheduled_event_create -> "GUILD_SCHEDULED_EVENT_CREATE"
+      :guild_scheduled_event_update -> "GUILD_SCHEDULED_EVENT_UPDATE"
+      :guild_scheduled_event_delete -> "GUILD_SCHEDULED_EVENT_DELETE"
+      :guild_scheduled_event_user_add -> "GUILD_SCHEDULED_EVENT_USER_ADD"
+      :guild_scheduled_event_user_remove -> "GUILD_SCHEDULED_EVENT_USER_REMOVE"
+      :interaction_create -> "INTERACTION_CREATE"
+      :invite_create -> "INVITE_CREATE"
+      :invite_delete -> "INVITE_DELETE"
+      :message_create -> "MESSAGE_CREATE"
+      :message_update -> "MESSAGE_UPDATE"
+      :message_delete -> "MESSAGE_DELETE"
+      :message_delete_bulk -> "MESSAGE_DELETE_BULK"
+      :message_reaction_add -> "MESSAGE_REACTION_ADD"
+      :message_reaction_remove -> "MESSAGE_REACTION_REMOVE"
+      :message_reaction_remove_all -> "MESSAGE_REACTION_REMOVE_ALL"
+      :message_reaction_remove_emoji -> "MESSAGE_REACTION_REMOVE_EMOJI"
+      :message_poll_vote_add -> "MESSAGE_POLL_VOTE_ADD"
+      :message_poll_vote_remove -> "MESSAGE_POLL_VOTE_REMOVE"
+      :presence_update -> "PRESENCE_UPDATE"
+      :stage_instance_create -> "STAGE_INSTANCE_CREATE"
+      :stage_instance_update -> "STAGE_INSTANCE_UPDATE"
+      :stage_instance_delete -> "STAGE_INSTANCE_DELETE"
+      :subscription_create -> "SUBSCRIPTION_CREATE"
+      :subscription_update -> "SUBSCRIPTION_UPDATE"
+      :subscription_delete -> "SUBSCRIPTION_DELETE"
+      :typing_start -> "TYPING_START"
+      :user_update -> "USER_UPDATE"
+      :voice_channel_effect_send -> "VOICE_CHANNEL_EFFECT_SEND"
+      :voice_state_update -> "VOICE_STATE_UPDATE"
+      :voice_server_update -> "VOICE_SERVER_UPDATE"
+      :webhooks_update -> "WEBHOOKS_UPDATE"
+      :rate_limited -> "RATE_LIMITED"
+      {:unknown, text} -> text
+    end
+  end
+
+  # Any of these brings the event, each from its own source, as guilds or direct messages. Empty: it always comes, or is
+  # unknown.
+  pub fn intents(name: EventName) :: [Intent] do
+    case name do
+      :ready -> []
+      :resumed -> []
+      :application_command_permissions_update -> []
+      :auto_moderation_rule_create -> [:auto_moderation_configuration]
+      :auto_moderation_rule_update -> [:auto_moderation_configuration]
+      :auto_moderation_rule_delete -> [:auto_moderation_configuration]
+      :auto_moderation_action_execution -> [:auto_moderation_execution]
+      :channel_create -> [:guilds]
+      :channel_update -> [:guilds]
+      :channel_delete -> [:guilds]
+      :channel_info -> []
+      :voice_channel_status_update -> [:guilds]
+      :voice_channel_start_time_update -> [:guilds]
+      :channel_pins_update -> [:guilds, :direct_messages]
+      :thread_create -> [:guilds]
+      :thread_update -> [:guilds]
+      :thread_delete -> [:guilds]
+      :thread_list_sync -> [:guilds]
+      :thread_member_update -> [:guilds]
+      :thread_members_update -> [:guilds, :guild_members]
+      :entitlement_create -> []
+      :entitlement_update -> []
+      :entitlement_delete -> []
+      :guild_create -> [:guilds]
+      :guild_update -> [:guilds]
+      :guild_delete -> [:guilds]
+      :guild_audit_log_entry_create -> [:guild_moderation]
+      :guild_ban_add -> [:guild_moderation]
+      :guild_ban_remove -> [:guild_moderation]
+      :guild_emojis_update -> [:guild_expressions]
+      :guild_stickers_update -> [:guild_expressions]
+      :guild_soundboard_sound_create -> [:guild_expressions]
+      :guild_soundboard_sound_update -> [:guild_expressions]
+      :guild_soundboard_sound_delete -> [:guild_expressions]
+      :guild_soundboard_sounds_update -> [:guild_expressions]
+      :soundboard_sounds -> []
+      :guild_integrations_update -> [:guild_integrations]
+      :integration_create -> [:guild_integrations]
+      :integration_update -> [:guild_integrations]
+      :integration_delete -> [:guild_integrations]
+      :guild_member_add -> [:guild_members]
+      :guild_member_remove -> [:guild_members]
+      :guild_member_update -> [:guild_members]
+      :guild_members_chunk -> []
+      :guild_role_create -> [:guilds]
+      :guild_role_update -> [:guilds]
+      :guild_role_delete -> [:guilds]
+      :guild_scheduled_event_create -> [:guild_scheduled_events]
+      :guild_scheduled_event_update -> [:guild_scheduled_events]
+      :guild_scheduled_event_delete -> [:guild_scheduled_events]
+      :guild_scheduled_event_user_add -> [:guild_scheduled_events]
+      :guild_scheduled_event_user_remove -> [:guild_scheduled_events]
+      :interaction_create -> []
+      :invite_create -> [:guild_invites]
+      :invite_delete -> [:guild_invites]
+      :message_create -> [:guild_messages, :direct_messages]
+      :message_update -> [:guild_messages, :direct_messages]
+      :message_delete -> [:guild_messages, :direct_messages]
+      :message_delete_bulk -> [:guild_messages]
+      :message_reaction_add -> [:guild_message_reactions, :direct_message_reactions]
+      :message_reaction_remove -> [:guild_message_reactions, :direct_message_reactions]
+      :message_reaction_remove_all -> [:guild_message_reactions, :direct_message_reactions]
+      :message_reaction_remove_emoji -> [:guild_message_reactions, :direct_message_reactions]
+      :message_poll_vote_add -> [:guild_message_polls, :direct_message_polls]
+      :message_poll_vote_remove -> [:guild_message_polls, :direct_message_polls]
+      :presence_update -> [:guild_presences]
+      :stage_instance_create -> [:guilds]
+      :stage_instance_update -> [:guilds]
+      :stage_instance_delete -> [:guilds]
+      :subscription_create -> []
+      :subscription_update -> []
+      :subscription_delete -> []
+      :typing_start -> [:guild_message_typing, :direct_message_typing]
+      :user_update -> []
+      :voice_channel_effect_send -> [:guild_voice_states]
+      :voice_state_update -> [:guild_voice_states]
+      :voice_server_update -> []
+      :webhooks_update -> [:guild_webhooks]
+      :rate_limited -> []
+      {:unknown, _} -> []
+    end
+  end
+
+  # The intents to receive these events from every source.
+  pub fn intents_for(names: [EventName]) :: Flags(Intent), do: Flags.of(List.flat_map(names, &intents/1))
+end

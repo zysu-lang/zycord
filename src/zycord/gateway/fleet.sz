@@ -1,0 +1,621 @@
+from std.os.Processes import { ExitReason }
+from std.os import { GenServer, Mailbox, Processes }
+from std.os.GenServer import { Init, Message, Step }
+
+# Coordinates the shards: turns to start sessions, the gateway address, saved sessions, and why it all ended.
+mod Fleet do
+  pub struct Member do
+    place: Place
+    pid: FleetMessage.Shard
+    state: FleetMessage.State = :connecting
+    guilds: Int = 0
+    away: Int = 0
+  end
+
+  pub struct Start do
+    told: GatewayInfo
+    config: GatewayConfig
+    shards: [Int]
+    sessions: %{String => Session}
+    # External source of turns, or nil.
+    keeper: IdentifyTurn.Keeper?
+    ask: () -> Result(GatewayInfo, String)
+  end
+
+  pub struct
+    start: Start,
+    me: Pid(Message(FleetMessage)) = nil,
+    bell: Pid(Bell.Message) = nil,
+    url: String,
+    recommended: Int,
+    turns: Turns,
+    season: Int = 0,
+    counts: %{String => Int},
+    members: %{String => Member} = %{},
+    sessions: %{String => Session},
+    asking: Bool = false,
+    taking: %{String => Bool} = %{},
+    # When Discord last reported the sessions left.
+    counted_at: Int,
+    # Resharding, and whether it is in progress.
+    change: (() -> Result(Int, GatewayError))? = nil,
+    changing: Bool = false,
+    up: Bool = false,
+    over: GatewayError? = nil,
+    failed: %{String => GatewayError} = %{},
+    waiters: [Reply(GatewayError)] = [],
+    settlers: [Settler] = []
+
+  pub struct Settler do
+    season: Int
+    state: FleetMessage.State
+    answer: Reply(Result(:ok, GatewayError))
+  end
+
+  pub fn start(start: Start) :: Pid(Message(FleetMessage)) do
+    let fleet = GenServer.start(%GenServer.Server{init: &init/1, handle: &handle/2, terminate: &terminate/2}, start)
+    let bell = Bell.new(fleet, fn _, _ -> GenServer.cast(fleet, :tick) end)
+
+    GenServer.cast(fleet, {:born, fleet, bell})
+    fleet
+  end
+
+  fn init(start: Start) :: Init(Fleet) do
+    {
+      :ok,
+      %Fleet{
+        start: start,
+        url: start.told.url,
+        recommended: start.told.shards,
+        turns: List.reduce(start.shards, turns(start.told, start.config), fn shard, all ->
+          expected(all, Place.new(0, shard, 0), start.sessions)
+        end),
+        counts: %{"0" => List.length(start.shards)},
+        sessions: start.sessions,
+        counted_at: Ticks.now()
+      }
+    }
+  end
+
+  fn expected(turns: Turns, place: Place, sessions: %{String => Session}) :: Turns do
+    if (Map.has?(sessions, place.key)) do
+      Turns.unexpected(turns, place.key)
+    else
+      Turns.expect(turns, %Turns.Waiter{key: place.key, shard: place.shard}, Ticks.now())
+    end
+  end
+
+  fn turns(told: GatewayInfo, config: GatewayConfig) :: Turns do
+    %Turns{
+      concurrency: Int.max(told.concurrency, 1),
+      pause: config.identify_ms,
+      hold: hold(config),
+      remaining: told.remaining,
+      total: told.total,
+      resets_at: Ticks.now() + told.reset_ms,
+      spare: config.spare_sessions
+    }
+  end
+
+  # Longest time to hold a turn in silence.
+  fn hold(config: GatewayConfig) :: Int, do: config.connect_ms + config.open_ms + config.hello_ms
+
+  fn terminate(_why: ExitReason, fleet: Fleet) :: :ok do
+    let _ = ended(fleet, :ended)
+
+    Bell.close(fleet.bell)
+  end
+
+  fn handle(sink message: FleetMessage, fleet: Fleet) :: Step(Fleet), do: {:cont, turned(heard(fleet, message))}
+
+  fn heard(fleet: Fleet, sink message: FleetMessage) :: Fleet do
+    case message do
+      {:born, me, bell} -> opening(%Fleet{fleet | me: me, bell: bell})
+
+      {:able, change} -> %Fleet{fleet | change: change}
+
+      {:here, place, pid} -> welcomed(fleet, place, pid)
+
+      {:session, place, session} -> %Fleet{fleet | sessions: kept(fleet.sessions, place.key, session)}
+
+      {:turn, place, brief} -> queued(fleet, place, brief)
+
+      {:used, place} ->
+        returned(%Fleet{fleet | turns: Turns.used(fleet.turns, place.key, Ticks.now())}, place, true)
+
+      {:unneeded, place} -> returned(%Fleet{fleet | turns: Turns.leave(fleet.turns, place.key)}, place, false)
+
+      {:granted, place, got} -> granted(fleet, place, got)
+
+      {:state, place, state} -> settled(standing(fleet, place, state))
+
+      {:complete, place, guilds, away} -> settled(risen(completed(fleet, place, guilds, away)))
+
+      {:unreachable, _} -> asked(fleet)
+
+      {:informed, got} -> informed(%Fleet{fleet | asking: false}, got)
+
+      {:over, place, why} -> lost(standing(fleet, place, :stopped), place, why)
+
+      {:refused, why, got} -> refused(fleet, why, got)
+
+      {:changed, {:ok, _}} -> %Fleet{fleet | changing: false}
+
+      {:changed, {:error, why}} -> ended(fleet, why)
+
+      :tick -> fleet
+
+      :crashed -> ended(fleet, :crashed)
+
+      {:places, season, answer} ->
+        reply answer, places(fleet, season)
+        fleet
+
+      {:seen, answer} ->
+        reply answer, seen(fleet)
+        fleet
+
+      {:wait, answer} -> awaited(fleet, answer)
+
+      {:grow, told, count, answer} -> grown(fleet, told, count, answer)
+
+      {:settled, season, state, answer} ->
+        let wanted = if (season != nil), do: season, else: fleet.season
+        let settler = %Settler{season: wanted, state: state, answer: answer}
+
+        settled(%Fleet{fleet | settlers: [settler | fleet.settlers]})
+
+      {:switch, season, hold_ms, answer} ->
+        reply answer, :ok
+        switched(fleet, season, hold_ms)
+
+      {:drained, season, answer} ->
+        reply answer, :ok
+        List.each(Map.values(fleet.members), fn one ->
+          if (one.place.season == season), do: GenServer.cast(one.pid, :go_on)
+          :ok
+        end)
+        fleet
+
+      {:drop, season, answer} ->
+        reply answer, :ok
+        dropped(fleet, season)
+
+      {:close, answer} ->
+        reply answer, :ok
+        ended(fleet, :ended)
+    end
+  end
+
+  fn told(fleet: Fleet, what: News.What) :: Fleet do
+    let news = fleet.start.config.news
+
+    if (news != nil), do: news(%News{shard: nil, count: List.length(fleet.start.shards), what: what})
+    fleet
+  end
+
+  fn opening(fleet: Fleet) :: Fleet do
+    let start = fleet.start
+
+    told(fleet, {:opening, start.shards, start.config.shards == :auto, start.told.shards, left(fleet)})
+  end
+
+  fn left(fleet: Fleet) :: Int, do: Int.max(fleet.turns.remaining - fleet.turns.spare, 0)
+
+  fn welcomed(fleet: Fleet, place: Place, pid: FleetMessage.Shard) :: Fleet do
+    let member = %Member{place: place, pid: pid}
+
+    GenServer.cast(pid, {:begin, fleet.url, Map.get(fleet.sessions, place.key), place.season == fleet.season})
+    %Fleet{
+      fleet | members: Map.put(copy fleet.members, place.key, member),
+      turns: expected(Turns.leave(fleet.turns, place.key), place, fleet.sessions)
+    }
+  end
+
+  fn kept(sessions: %{String => Session}, key: String, session: Session?) :: %{String => Session} do
+    case session do
+      nil -> Map.delete(copy sessions, key)
+      one -> Map.put(copy sessions, key, one)
+    end
+  end
+
+  fn standing(fleet: Fleet, place: Place, state: FleetMessage.State) :: Fleet do
+    case Map.get(fleet.members, place.key) do
+      nil -> fleet
+      member -> %Fleet{fleet | members: Map.put(copy fleet.members, place.key, %Member{member | state: state})}
+    end
+  end
+
+  fn completed(fleet: Fleet, place: Place, guilds: Int, away: Int) :: Fleet do
+    case Map.get(fleet.members, place.key) do
+      nil -> fleet
+
+      member ->
+        let whole = %Member{member | state: :complete, guilds: guilds, away: away}
+
+        %Fleet{fleet | members: Map.put(copy fleet.members, place.key, whole)}
+    end
+  end
+
+  # Reported once.
+  fn risen(fleet: Fleet) :: Fleet do
+    if (fleet.up or as_far(fleet, fleet.season, :complete) < count(fleet, fleet.season)) do
+      fleet
+    else
+      let mine = List.filter(Map.values(fleet.members), fn one -> one.place.season == fleet.season end)
+      let guilds = List.sum(List.map(mine, fn one -> one.guilds end))
+      let away = List.sum(List.map(mine, fn one -> one.away end))
+
+      told(%Fleet{fleet | up: true}, {:up, guilds, away, left(fleet)})
+    end
+  end
+
+  fn said(fleet: Fleet, key: String, message: ShardMessage) :: :ok do
+    case Map.get(fleet.members, key) do
+      nil -> :ok
+      member -> GenServer.cast(member.pid, message)
+    end
+  end
+
+  fn places(fleet: Fleet, season: Int?) :: [{Place, FleetMessage.Shard}] do
+    let wanted = if (season != nil), do: season, else: fleet.season
+    let found = List.filter(Map.values(fleet.members), fn one -> one.place.season == wanted end)
+
+    List.map(List.sort_by(found, fn one -> one.place.shard end), fn one -> {one.place, one.pid} end)
+  end
+
+  fn as_far(fleet: Fleet, season: Int, state: FleetMessage.State) :: Int do
+    List.count(Map.values(fleet.members), fn one ->
+      one.place.season == season and (one.state == state or one.state == :complete)
+    end)
+  end
+
+  fn count(fleet: Fleet, season: Int) :: Int do
+    case Map.get(fleet.counts, "#{season}") do
+      nil -> 0
+      found -> found
+    end
+  end
+
+  fn seen(fleet: Fleet) :: ShardsSeen do
+    %ShardsSeen{
+      shards: count(fleet, fleet.season),
+      ready: as_far(fleet, fleet.season, :ready),
+      complete: as_far(fleet, fleet.season, :complete),
+      remaining: left(fleet)
+    }
+  end
+
+  const forever: Int = 31536000000
+
+  # This many short sessions in a row are a loop.
+  const loop: Int = 3
+
+  # The daily limit and the pause per bucket apply also to external turns.
+  fn queued(fleet: Fleet, place: Place, brief: Int) :: Fleet do
+    let turns = fleet.turns
+
+    if (brief >= loop and turns.remaining <= Int.max(fleet.start.config.kept_sessions, turns.spare)) do
+      said(fleet, place.key, {:give_up, {:looping, turns.remaining}})
+      fleet
+    else
+      lined_up(fleet, place)
+    end
+  end
+
+  # With an external source both turns are needed.
+  fn first_in_line(fleet: Fleet, waiter: Turns.Waiter) :: Fleet do
+    case {fleet.start.keeper, Map.get(fleet.members, waiter.key)} do
+      {_, nil} ->
+        %Fleet{fleet | turns: Turns.leave(fleet.turns, waiter.key)}
+
+      {nil, _} ->
+        said(fleet, waiter.key, :turn)
+        fleet
+
+      {keeper, member} -> taken(fleet, member.place, keeper)
+    end
+  end
+
+  # Other machines use the same sessions, so refresh the count after a minute, or 5 s when few are left.
+  fn old?(fleet: Fleet) :: Bool do
+    let turns = fleet.turns
+    let few = turns.remaining <= turns.spare + fleet.start.config.kept_sessions
+
+    Ticks.now() - fleet.counted_at >= if (few), do: 5000, else: 60000
+  end
+
+  # In the background: refreshes the count from Discord if needed, and then asks the external source.
+  fn taken(fleet: Fleet, place: Place, keeper: IdentifyTurn.Keeper) :: Fleet do
+    if (Map.has?(fleet.taking, place.key)) do
+      fleet
+    else
+      let me = fleet.me
+      let take = keeper.take
+      let ask = fleet.start.ask
+      let old = old?(fleet)
+      let turn = turn_of(fleet, place)
+      let taker = spawn fn ->
+        let known = if (old), do: ask(), else: {:error, ""}
+        let counted = case known do
+          {:ok, told} -> %IdentifyTurn{turn | remaining: told.remaining, reset_ms: told.reset_ms}
+          {:error, _} -> turn
+        end
+
+        if (old), do: GenServer.cast(me, {:informed, known})
+        GenServer.cast(me, {:granted, place, take(counted)})
+      end
+
+      Processes.tie(taker, me)
+      # Only matters if it failed before answering.
+      Processes.monitor(taker, me, fn _, why ->
+        if (why == :normal or why == :noproc), do: {:msg, :tick}, else: {:msg, {:granted, place, {:error, "#{why}"}}}
+      end)
+      %Fleet{
+        fleet | taking: Map.put(copy fleet.taking, place.key, false),
+        turns: Turns.until(fleet.turns, place.key, Ticks.now() + forever)
+      }
+    end
+  end
+
+  fn turn_of(fleet: Fleet, place: Place) :: IdentifyTurn do
+    let turns = fleet.turns
+
+    %IdentifyTurn{
+      IdentifyTurn.of(place, turns.concurrency) | remaining: turns.remaining,
+      reset_ms: Int.max(turns.resets_at - Ticks.now(), 0)
+    }
+  end
+
+  fn granted(fleet: Fleet, place: Place, got: Result(:ok, String)) :: Fleet do
+    case got do
+      {:ok, _} ->
+        let next = %Fleet{fleet | taking: Map.put(copy fleet.taking, place.key, true)}
+
+        # The shard may have ended meanwhile, or the sessions may be used up.
+        if (Map.has?(fleet.members, place.key) and Turns.holds?(fleet.turns, place.key)) do
+          said(fleet, place.key, :turn)
+          %Fleet{next | turns: Turns.until(fleet.turns, place.key, Ticks.now() + fleet.turns.hold)}
+        else
+          let back = returned(%Fleet{next | turns: Turns.leave(fleet.turns, place.key)}, place, false)
+
+          if (Map.has?(fleet.members, place.key)), do: lined_up(back, place), else: back
+        end
+
+      {:error, why} ->
+        said(fleet, place.key, {:no_turn, why})
+        %Fleet{fleet | taking: Map.delete(copy fleet.taking, place.key), turns: Turns.leave(fleet.turns, place.key)}
+    end
+  end
+
+  # Reports to the external source whether the turn was used.
+  fn returned(fleet: Fleet, place: Place, used: Bool) :: Fleet do
+    case {fleet.start.keeper, Map.get(fleet.taking, place.key)} do
+      {keeper, true} when keeper != nil ->
+        let over = keeper.over
+        let turn = turn_of(fleet, place)
+        let _ = spawn fn -> over(turn, used) end
+
+        %Fleet{fleet | taking: Map.delete(copy fleet.taking, place.key)}
+
+      _ -> fleet
+    end
+  end
+
+  fn lined_up(fleet: Fleet, place: Place) :: Fleet do
+    let next = %Fleet{fleet | turns: Turns.ask(fleet.turns, %Turns.Waiter{key: place.key, shard: place.shard})}
+
+    case Turns.over_for(next.turns, Ticks.now()) do
+      nil -> :ok
+      ms -> said(next, place.key, {:no_sessions, ms})
+    end
+    next
+  end
+
+  fn turned(fleet: Fleet) :: Fleet do
+    let now = Ticks.now()
+    let {turns, chosen} = if (fleet.over == nil), do: Turns.given(fleet.turns, now), else: {fleet.turns, []}
+    let next = List.reduce(chosen, %Fleet{fleet | turns: turns}, fn waiter, so_far -> first_in_line(so_far, waiter) end)
+
+    case Turns.next_at(turns, now) do
+      nil -> :ok
+      at -> if (fleet.over == nil), do: Bell.set(fleet.bell, :retry, at - now + 1, 0)
+    end
+    next
+  end
+
+  fn asked(fleet: Fleet) :: Fleet do
+    if (fleet.asking) do
+      fleet
+    else
+      let me = fleet.me
+      let ask = fleet.start.ask
+      let _ = spawn fn -> GenServer.cast(me, {:informed, ask()}) end
+
+      %Fleet{fleet | asking: true}
+    end
+  end
+
+  fn informed(fleet: Fleet, got: Result(GatewayInfo, String)) :: Fleet do
+    case got do
+      # They keep the current address and ask again.
+      {:error, _} -> fleet
+
+      {:ok, told} ->
+        List.each(Map.values(fleet.members), fn one -> GenServer.cast(one.pid, {:address, told.url}) end)
+        %Fleet{
+          fleet | url: told.url,
+          recommended: told.shards,
+          turns: counted(fleet.turns, told),
+          counted_at: Ticks.now()
+        }
+    end
+  end
+
+  fn counted(turns: Turns, told: GatewayInfo) :: Turns do
+    let now = Ticks.now()
+    let told_now = %Turns{
+      turns | concurrency: Int.max(told.concurrency, 1),
+      total: told.total,
+      resets_at: now + told.reset_ms
+    }
+
+    # The count cannot grow before the reset: a higher one is stale, as from a proxy.
+    %Turns{
+      told_now | remaining: if (now < turns.resets_at) do
+        Int.min(turns.remaining, told.remaining)
+      else
+        told.remaining
+      end
+    }
+  end
+
+  fn lost(fleet: Fleet, place: Place, why: GatewayError) :: Fleet do
+    cond do
+      place.season != fleet.season ->
+        let reason = numbered(why, fleet.recommended)
+
+        settled(%Fleet{fleet | failed: Map.put(copy fleet.failed, "#{place.season}", reason)})
+
+      # The other shards fail for the same reason.
+      fleet.changing -> fleet
+
+      of_number?(why) -> asked_again(%Fleet{fleet | changing: true}, why)
+
+      true -> ended(fleet, why)
+    end
+  end
+
+  fn of_number?(why: GatewayError) :: Bool do
+    case why do
+      {:invalid_shard, _} -> true
+      {:sharding_required, _} -> true
+      _ -> false
+    end
+  end
+
+  fn numbered(why: GatewayError, number: Int) :: GatewayError do
+    case why do
+      {:invalid_shard, _} -> {:invalid_shard, number}
+      {:sharding_required, _} -> {:sharding_required, number}
+      other -> other
+    end
+  end
+
+  # Asks Discord for its current recommendation.
+  fn asked_again(fleet: Fleet, why: GatewayError) :: Fleet do
+    let me = fleet.me
+    let start = fleet.start
+    let _ = spawn fn -> GenServer.cast(me, {:refused, why, insisted(start, 1)}) end
+
+    fleet
+  end
+
+  fn insisted(start: Start, tries: Int) :: Result(GatewayInfo, String) do
+    let ask = start.ask
+
+    case ask() do
+      {:error, _} when tries < 5 ->
+        let quiet: Mailbox(Bool) = Mailbox.open()
+        let _ = Mailbox.take(quiet, Patience.wait_ms(tries, start.config.retry_ms, start.config.most_retry_ms) + 1)
+
+        insisted(start, tries + 1)
+
+      got -> got
+    end
+  end
+
+  # Only `:auto` reshards, and only if the recommendation changed.
+  fn refused(fleet: Fleet, why: GatewayError, got: Result(GatewayInfo, String)) :: Fleet do
+    let now = count(fleet, fleet.season)
+    let wanted = case got do
+      {:ok, info} -> info.shards
+      {:error, _} -> fleet.recommended
+    end
+
+    case fleet.change do
+      change when change != nil and fleet.start.config.shards == :auto and wanted != now ->
+        let me = fleet.me
+        let _ = spawn fn -> GenServer.cast(me, {:changed, change()}) end
+
+        told(fleet, {:resharding, now, wanted})
+
+      _ -> ended(%Fleet{fleet | changing: false}, numbered(why, wanted))
+    end
+  end
+
+  # The first reason counts.
+  fn ended(fleet: Fleet, why: GatewayError) :: Fleet do
+    let reason = if (fleet.over != nil), do: fleet.over, else: why
+
+    List.each(fleet.waiters, fn waiter -> reply waiter, copy reason end)
+    List.each(fleet.settlers, fn one -> reply one.answer, {:error, copy reason} end)
+    %Fleet{fleet | over: reason, waiters: [], settlers: []}
+  end
+
+  fn awaited(fleet: Fleet, sink answer: Reply(GatewayError)) :: Fleet do
+    case fleet.over do
+      nil -> %Fleet{fleet | waiters: [answer | fleet.waiters]}
+
+      why ->
+        reply answer, why
+        fleet
+    end
+  end
+
+  fn grown(fleet: Fleet, told: GatewayInfo, count: Int, sink answer: Reply(Int)) :: Fleet do
+    let season = List.length(Map.keys(fleet.counts))
+
+    reply answer, season
+    %Fleet{
+      fleet | counts: Map.put(copy fleet.counts, "#{season}", count),
+      url: told.url,
+      recommended: told.shards,
+      turns: counted(fleet.turns, told),
+      counted_at: Ticks.now()
+    }
+  end
+
+  # Tells those who wait for a season that it is ready or failed.
+  fn settled(fleet: Fleet) :: Fleet do
+    let {over, left} = List.partition(fleet.settlers, fn one -> outcome(fleet, one) != nil end)
+
+    List.each(over, fn one ->
+      let found = outcome(fleet, one)
+
+      reply one.answer, if (found != nil), do: found, else: {:ok, :ok}
+    end)
+    %Fleet{fleet | settlers: left}
+  end
+
+  fn outcome(fleet: Fleet, settler: Settler) :: Result(:ok, GatewayError)? do
+    let season = settler.season
+    let failure = if (season == fleet.season), do: fleet.over, else: Map.get(fleet.failed, "#{season}")
+
+    case failure do
+      nil -> if (as_far(fleet, season, settler.state) >= count(fleet, season)), do: {:ok, :ok}, else: nil
+      why -> {:error, why}
+    end
+  end
+
+  # From now on events come from this season. They wait until the program handled those of the old one, as a guild may
+  # have changed shards and its order must hold.
+  fn switched(fleet: Fleet, season: Int, hold_ms: Int) :: Fleet do
+    List.each(Map.values(fleet.members), fn one ->
+      GenServer.cast(one.pid, {:speak, one.place.season == season, hold_ms})
+    end)
+    risen(%Fleet{fleet | season: season, up: false})
+  end
+
+  fn dropped(fleet: Fleet, season: Int) :: Fleet do
+    let gone = List.filter(Map.values(fleet.members), fn one -> one.place.season == season end)
+
+    List.reduce(gone, fleet, fn one, left ->
+      %Fleet{
+        left | members: Map.delete(copy left.members, one.place.key),
+        sessions: Map.delete(copy left.sessions, one.place.key),
+        turns: Turns.leave(left.turns, one.place.key)
+      }
+    end)
+  end
+end

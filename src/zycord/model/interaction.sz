@@ -1,0 +1,3 @@
+mod Interaction do
+  pub type Interaction = :interaction
+end

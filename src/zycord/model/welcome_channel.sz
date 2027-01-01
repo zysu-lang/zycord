@@ -1,0 +1,35 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod WelcomeChannel do
+  pub struct
+    channel_id: Id(Channel),
+    description: String,
+    emoji_id: Id(Emoji)?,
+    emoji_name: String?
+end
+
+impl Decode, for: WelcomeChannel do
+  pub fn decode(inout d) do
+    var one = %WelcomeChannel{channel_id: Id.of(0), description: "", emoji_id: nil, emoji_name: nil}
+    var walk = Walk.start(&d, "WelcomeChannel", ["channel_id", "description", "emoji_id", "emoji_name"], 3)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: WelcomeChannel, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.channel_id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.description = Walk.text(&walk, &d)
+        2 -> one.emoji_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        _ -> one.emoji_name = Walk.maybe_text(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

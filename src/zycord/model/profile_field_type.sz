@@ -1,0 +1,37 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod ProfileFieldType do
+  pub type ProfileFieldType = :text | :number | :media | {:unknown, Int}
+
+  pub fn code(value: ProfileFieldType) :: Int do
+    case value do
+      :text -> 1
+      :number -> 2
+      :media -> 3
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: ProfileFieldType do
+    case code do
+      1 -> :text
+      2 -> :number
+      3 -> :media
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: ProfileFieldType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, ProfileFieldType.code(value))
+end
+
+impl Decode, for: ProfileFieldType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, ProfileFieldType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

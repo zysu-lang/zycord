@@ -1,0 +1,72 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod WidgetMember do
+  pub struct
+    id: String,
+    username: String,
+    discriminator: WidgetDiscriminator,
+    avatar: Mark = :absent,
+    status: String,
+    avatar_url: String,
+    activity: WidgetActivity? = nil,
+    deaf: Bool? = nil,
+    mute: Bool? = nil,
+    self_deaf: Bool? = nil,
+    self_mute: Bool? = nil,
+    suppress: Bool? = nil,
+    channel_id: Id(Channel)? = nil
+end
+
+impl Decode, for: WidgetMember do
+  pub fn decode(inout d) do
+    var one = %WidgetMember{id: "", username: "", discriminator: {:unknown, ""}, status: "", avatar_url: ""}
+    var walk = Walk.start(
+      &d,
+      "WidgetMember",
+      [
+        "id",
+        "username",
+        "discriminator",
+        "avatar",
+        "status",
+        "avatar_url",
+        "activity",
+        "deaf",
+        "mute",
+        "self_deaf",
+        "self_mute",
+        "suppress",
+        "channel_id"
+      ],
+      55
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: WidgetMember, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = Walk.text(&walk, &d)
+        1 -> one.username = Walk.text(&walk, &d)
+        2 -> one.discriminator = WidgetDiscriminator.of(Walk.text(&walk, &d))
+        3 -> one.avatar = Walk.value(&walk, &d, one.avatar)
+        4 -> one.status = Walk.text(&walk, &d)
+        5 -> one.avatar_url = Walk.text(&walk, &d)
+        6 -> one.activity = Walk.maybe(&walk, &d)
+        7 -> one.deaf = Walk.maybe_bool(&walk, &d)
+        8 -> one.mute = Walk.maybe_bool(&walk, &d)
+        9 -> one.self_deaf = Walk.maybe_bool(&walk, &d)
+        10 -> one.self_mute = Walk.maybe_bool(&walk, &d)
+        11 -> one.suppress = Walk.maybe_bool(&walk, &d)
+        _ -> one.channel_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+      end
+    end
+    :ok
+  end
+end

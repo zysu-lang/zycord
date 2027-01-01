@@ -1,0 +1,32 @@
+from zycord.model import { Locale }
+
+# Translations of a name or description.
+mod Spoken do
+  pub type Spoken = [{Locale, String}]
+
+  pub fn said(text: String, all: Spoken, locale: Locale?) :: String do
+    let found = List.find(all, fn one ->
+      let {language, _} = one
+
+      language == locale
+    end)
+
+    case found do
+      nil -> text
+      {_, other} -> other
+    end
+  end
+
+  # As %{"pt-BR" => "banir"}. nil when empty.
+  pub fn map(all: Spoken) :: %{String => String}? do
+    if (all == []) do
+      nil
+    else
+      Map.from_pairs(List.map(all, fn one ->
+        let {locale, text} = one
+
+        {Locale.code(locale), copy text}
+      end))
+    end
+  end
+end

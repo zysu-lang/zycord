@@ -1,0 +1,75 @@
+from zycord.model import {
+  ChannelSelect,
+  ChannelType,
+  MentionableSelect,
+  RoleSelect,
+  SelectOption,
+  StringSelect,
+  UserSelect
+}
+
+# `to` is as in `Buttons`, for a function with @Bot.select. `min` and `max`: how many can be picked.
+mod Menus do
+  # Your own texts, up to 25: `Menus.option("Small", "s")`.
+  pub fn words(
+    to: p,
+    options: [SelectOption],
+    hint: String? = nil,
+    min: Int = 1,
+    max: Int = 1
+  ) :: Menu when p: Pieces do
+    %Menu{
+      part: {
+        :string_select,
+        %StringSelect{custom_id: CustomId.of(to), options: options, placeholder: hint, min_values: min, max_values: max}
+      }
+    }
+  end
+
+  pub fn option(label: String, value: String, about: String? = nil) :: SelectOption do
+    %SelectOption{label: label, value: value, description: about}
+  end
+
+  pub fn users(to: p, hint: String? = nil, min: Int = 1, max: Int = 1) :: Menu when p: Pieces do
+    %Menu{
+      part: {:user_select, %UserSelect{custom_id: CustomId.of(to), placeholder: hint, min_values: min, max_values: max}}
+    }
+  end
+
+  pub fn roles(to: p, hint: String? = nil, min: Int = 1, max: Int = 1) :: Menu when p: Pieces do
+    %Menu{
+      part: {:role_select, %RoleSelect{custom_id: CustomId.of(to), placeholder: hint, min_values: min, max_values: max}}
+    }
+  end
+
+  pub fn mentionables(to: p, hint: String? = nil, min: Int = 1, max: Int = 1) :: Menu when p: Pieces do
+    %Menu{
+      part: {
+        :mentionable_select,
+        %MentionableSelect{custom_id: CustomId.of(to), placeholder: hint, min_values: min, max_values: max}
+      }
+    }
+  end
+
+  # `kinds` empty allows any.
+  pub fn channels(
+    to: p,
+    kinds: [ChannelType] = [],
+    hint: String? = nil,
+    min: Int = 1,
+    max: Int = 1
+  ) :: Menu when p: Pieces do
+    %Menu{
+      part: {
+        :channel_select,
+        %ChannelSelect{
+          custom_id: CustomId.of(to),
+          placeholder: hint,
+          min_values: min,
+          max_values: max,
+          channel_types: if (kinds == []), do: nil, else: kinds
+        }
+      }
+    }
+  end
+end

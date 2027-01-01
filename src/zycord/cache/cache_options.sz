@@ -1,0 +1,49 @@
+# Limits of the cache. Servers, channels, threads, roles, emojis, stickers and voice states have none, as Discord bounds
+# them.
+#
+# The limits are for the whole program. Over `most_members` and its like, the least recently used go first. With
+# `members_idle_ms` and its like, they also go when unused for that long.
+mod CacheOptions do
+  pub struct
+    most_members: Int = 100000,
+    most_presences: Int = 50000,
+    # Bytes for all presences, as a single one can be much larger than usual.
+    most_presence_octets: Int = 16777216,
+    most_messages: Int = 10000,
+    # Bytes for all messages: otherwise a user who only writes very long ones could fill the memory.
+    most_message_octets: Int = 16777216,
+    members_idle_ms: Int? = nil,
+    presences_idle_ms: Int? = nil,
+    messages_idle_ms: Int? = nil,
+    # Requests all members of each server at start. Slow, and needs :guild_members.
+    members_at_start: Bool = false,
+    # Processes that hold the servers. nil: one per core, up to 4. More wait less, but use more memory.
+    keepers: Int? = nil,
+    # How long answers of Discord are reused, also "not found".
+    asked_ms: Int = 5000,
+    say: ((String) -> :ok)? = nil
+
+  pub fn fault(options: CacheOptions) :: String? do
+    let keepers = options.keepers
+
+    cond do
+      options.most_members < 1 or options.most_presences < 1 or options.most_messages < 1 ->
+        "the cache: a limit is at least 1; to keep none of a kind, leave it out of cache: in @Bot.app"
+
+      options.most_presence_octets < 65536 -> "the cache: most_presence_octets: is at least 65536"
+
+      options.most_message_octets < 65536 -> "the cache: most_message_octets: is at least 65536"
+
+      short?(options.members_idle_ms) or short?(options.presences_idle_ms) or short?(options.messages_idle_ms) ->
+        "the cache: an idle_ms is at least 1000"
+
+      keepers != nil and (keepers < 1 or keepers > 256) -> "the cache: keepers: is from 1 to 256"
+
+      options.asked_ms < 0 -> "the cache: asked_ms: is at least 0"
+
+      true -> nil
+    end
+  end
+
+  fn short?(ms: Int?) :: Bool, do: ms != nil and ms < 1000
+end

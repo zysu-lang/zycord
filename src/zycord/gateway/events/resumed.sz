@@ -1,0 +1,10 @@
+from std.codec import { Decode }
+
+mod Resumed do
+  pub struct empty: Bool = true
+  derive Decode
+end
+
+impl GatewayEvent, for: Resumed do
+  pub fn name(type self), do: :resumed
+end

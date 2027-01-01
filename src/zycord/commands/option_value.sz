@@ -1,0 +1,122 @@
+from std.text import { Json }
+from zycord import { Member, Mentionable }
+from zycord.components import { Resolved }
+from zycord.model import { Attachment, BasicMember, GuildChannel, OptionType, Role, User }
+
+# The types of command options. Errors of `read` are shown to the person.
+protocol OptionValue do
+  fn kind(type self) :: OptionType
+
+  # Discord sends ids, with the objects in `resolved`.
+  fn read(type self, value: Json.Value, resolved: Resolved) :: Result(self, String)
+end
+
+impl OptionValue, for: String do
+  fn kind(type self), do: :string
+
+  fn read(type self, value, _resolved) do
+    case value do
+      {:text, text} -> {:ok, copy text}
+      _ -> {:error, "it is not a text"}
+    end
+  end
+end
+
+impl OptionValue, for: Int do
+  fn kind(type self), do: :integer
+
+  fn read(type self, value, _resolved) do
+    case value do
+      {:int, n} -> {:ok, n}
+      _ -> {:error, "it is not a whole number"}
+    end
+  end
+end
+
+impl OptionValue, for: Float do
+  fn kind(type self), do: :number
+
+  fn read(type self, value, _resolved) do
+    let found = case value do
+      {:int, n} -> Float.from_int(n)
+      {:number, text} -> String.to_float(text)
+      _ -> nil
+    end
+
+    if (found == nil), do: {:error, "it is not a number"}, else: {:ok, found}
+  end
+end
+
+impl OptionValue, for: Bool do
+  fn kind(type self), do: :boolean
+
+  fn read(type self, value, _resolved) do
+    case value do
+      {:bool, on} -> {:ok, on}
+      _ -> {:error, "it is not true or false"}
+    end
+  end
+end
+
+impl OptionValue, for: User do
+  fn kind(type self), do: :user
+
+  fn read(type self, value, resolved), do: Beside.read(value, resolved, "users", "nobody has this id", User)
+end
+
+impl OptionValue, for: Member do
+  fn kind(type self), do: :user
+
+  fn read(type self, value, resolved) do
+    let guild = resolved.guild
+
+    with {:ok, user} <- Beside.read(value, resolved, "users", "nobody has this id", User),
+         {:ok, here} <- Beside.read(
+           value,
+           resolved,
+           "members",
+           "#{user.username} is not in this server",
+           BasicMember
+         ) do
+      if (guild == nil), do: {:error, "this is no server"}, else: {:ok, %Member{guild: guild, user: user, here: here}}
+    end
+  end
+end
+
+impl OptionValue, for: Role do
+  fn kind(type self), do: :role
+
+  fn read(type self, value, resolved), do: Beside.read(value, resolved, "roles", "no role has this id", Role)
+end
+
+impl OptionValue, for: GuildChannel do
+  fn kind(type self), do: :channel
+
+  fn read(type self, value, resolved) do
+    Beside.read(value, resolved, "channels", "no channel that you see has this id", GuildChannel)
+  end
+end
+
+impl OptionValue, for: Attachment do
+  fn kind(type self), do: :attachment
+
+  fn read(type self, value, resolved) do
+    Beside.read(value, resolved, "attachments", "the file did not come", Attachment)
+  end
+end
+
+impl OptionValue, for: Mentionable do
+  fn kind(type self), do: :mentionable
+
+  fn read(type self, value, resolved) do
+    case Beside.read(value, resolved, "users", "", User) do
+      {:ok, user} ->
+        {:ok, {:user, user}}
+
+      {:error, _} ->
+        with {:ok, role} <- Beside.read(value, resolved, "roles", "nobody and no role has this id", Role) do
+          {:ok, {:role, role}}
+        end
+    end
+  end
+end

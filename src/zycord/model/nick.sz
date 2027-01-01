@@ -1,0 +1,26 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod Nick do
+  pub struct nick: String? = nil
+end
+
+impl Decode, for: Nick do
+  pub fn decode(inout d) do
+    var one = %Nick{}
+    var walk = Walk.start(&d, "Nick", ["nick"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: Nick, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.nick = Walk.maybe_text(&walk, &d)
+    end
+    :ok
+  end
+end

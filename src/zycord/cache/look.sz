@@ -1,0 +1,26 @@
+# :stale was right before the connection was lost or the server went out, and may have changed since.
+mod Look do
+  pub type Look(t) = {:fresh, t} | {:stale, t} | :absent
+
+  pub fn fresh(look: Look(t)) :: t? do
+    case look do
+      {:fresh, value} -> value
+      _ -> nil
+    end
+  end
+
+  pub fn any(look: Look(t)) :: t? do
+    case look do
+      {:fresh, value} -> value
+      {:stale, value} -> value
+      :absent -> nil
+    end
+  end
+
+  pub fn of(value: t?, fresh: Bool) :: Look(t) do
+    case value do
+      nil -> :absent
+      some -> if (fresh), do: {:fresh, some}, else: {:stale, some}
+    end
+  end
+end

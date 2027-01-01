@@ -1,0 +1,38 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+mod ActivityFlag do
+  pub type ActivityFlag =
+    | :instance | :join | :spectate | :join_request | :sync | :play | :party_privacy_friends
+    | :party_privacy_voice_channel | :embedded
+end
+
+impl Flag, for: ActivityFlag do
+  pub fn bit(flag) do
+    case flag do
+      :instance -> 0
+      :join -> 1
+      :spectate -> 2
+      :join_request -> 3
+      :sync -> 4
+      :play -> 5
+      :party_privacy_friends -> 6
+      :party_privacy_voice_channel -> 7
+      :embedded -> 8
+    end
+  end
+
+  pub fn all(type self) do
+    [
+      :instance,
+      :join,
+      :spectate,
+      :join_request,
+      :sync,
+      :play,
+      :party_privacy_friends,
+      :party_privacy_voice_channel,
+      :embedded
+    ]
+  end
+
+  pub fn text?(type self), do: false
+end

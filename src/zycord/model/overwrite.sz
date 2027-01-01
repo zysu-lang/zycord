@@ -1,0 +1,35 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod Overwrite do
+  pub struct
+    id: Id(Overwrite),
+    kind: OverwriteType,
+    allow: Flags(Permission),
+    deny: Flags(Permission)
+end
+
+impl Decode, for: Overwrite do
+  pub fn decode(inout d) do
+    var one = %Overwrite{id: Id.of(0), kind: {:unknown, 0}, allow: Flags.none(), deny: Flags.none()}
+    var walk = Walk.start(&d, "Overwrite", ["id", "type", "allow", "deny"], 15)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: Overwrite, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.kind = OverwriteType.of(Walk.int(&walk, &d))
+        2 -> one.allow = Walk.flags_of(Walk.flags(&walk, &d))
+        _ -> one.deny = Walk.flags_of(Walk.flags(&walk, &d))
+      end
+    end
+    :ok
+  end
+end

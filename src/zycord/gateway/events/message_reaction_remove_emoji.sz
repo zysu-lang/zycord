@@ -1,0 +1,15 @@
+from std.codec import { Decode }
+from zycord.model import { Channel, Guild, Id, Message, MessageReactionEmoji }
+
+mod MessageReactionRemoveEmoji do
+  pub struct
+    channel_id: Id(Channel),
+    guild_id: Id(Guild)? = nil,
+    message_id: Id(Message),
+    emoji: MessageReactionEmoji
+  derive Decode
+end
+
+impl GatewayEvent, for: MessageReactionRemoveEmoji do
+  pub fn name(type self), do: :message_reaction_remove_emoji
+end

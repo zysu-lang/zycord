@@ -1,0 +1,44 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod ScheduledEventUser do
+  pub struct
+    guild_scheduled_event_id: Id(ScheduledEvent),
+    guild_scheduled_event_exception_id: Id(ScheduledEventException)? = nil,
+    user_id: Id(User),
+    user: User? = nil,
+    member: Member? = nil,
+    response: ScheduledEventInterest
+end
+
+impl Decode, for: ScheduledEventUser do
+  pub fn decode(inout d) do
+    var one = %ScheduledEventUser{guild_scheduled_event_id: Id.of(0), user_id: Id.of(0), response: {:unknown, 0}}
+    var walk = Walk.start(
+      &d,
+      "ScheduledEventUser",
+      ["guild_scheduled_event_id", "guild_scheduled_event_exception_id", "user_id", "user", "member", "response"],
+      37
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ScheduledEventUser, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.guild_scheduled_event_id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.guild_scheduled_event_exception_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        2 -> one.user_id = %Id{number: Walk.id(&walk, &d)}
+        3 -> one.user = Walk.maybe(&walk, &d)
+        4 -> one.member = Walk.maybe(&walk, &d)
+        _ -> one.response = ScheduledEventInterest.of(Walk.int(&walk, &d))
+      end
+    end
+    :ok
+  end
+end

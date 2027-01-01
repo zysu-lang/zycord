@@ -1,0 +1,22 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+
+mod ScheduledEventEdit do
+  pub type ScheduledEventEdit =
+    | {:external_scheduled_event, ExternalScheduledEventEdit}
+    | {:stage_scheduled_event, StageScheduledEventEdit}
+    | {:voice_scheduled_event, VoiceScheduledEventEdit}
+    | {:other, Json.Value}
+end
+
+impl Encode, for: ScheduledEventEdit do
+  pub fn encode(value, inout e) do
+    case value do
+      {:external_scheduled_event, one} -> Encode.encode(one, &e)
+      {:stage_scheduled_event, one} -> Encode.encode(one, &e)
+      {:voice_scheduled_event, one} -> Encode.encode(one, &e)
+      {:other, one} -> Encode.encode(one, &e)
+    end
+  end
+end

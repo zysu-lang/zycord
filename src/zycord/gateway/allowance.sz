@@ -1,0 +1,43 @@
+# Rate limits of a connection: 120 messages per 60 s and 5 presences per 20 s. Some places are reserved for heartbeats,
+# which count too. Times are in ms and passed in.
+mod Allowance do
+  pub struct
+    sent: [Int] = [],
+    presences: [Int] = [],
+    kept: Int = 5
+
+  # One second more than the limit, because it counts arrivals.
+  const window: Int = 61000
+  const most: Int = 120
+  const presence_window: Int = 21000
+  const most_presences: Int = 5
+
+  # `interval`: ms between heartbeats. Four more places are for extra heartbeats and the Identify.
+  pub fn new(interval: Int) :: Allowance do
+    %Allowance{kept: Int.min(window / Int.max(interval, 1) + 4, most / 2)}
+  end
+
+  pub fn opens_at(allowance: Allowance, presence: Bool, now: Int) :: Int do
+    let usual = freed(allowance.sent, most - allowance.kept, window, now)
+
+    if (presence), do: Int.max(usual, freed(allowance.presences, most_presences, presence_window, now)), else: usual
+  end
+
+  # false only when Discord asks for more heartbeats than it allows.
+  pub fn beats?(allowance: Allowance, now: Int) :: Bool, do: freed(allowance.sent, most, window, now) <= now
+
+  # When fewer than `room` are left in the last `length`.
+  fn freed(times: [Int], room: Int, length: Int, now: Int) :: Int do
+    case List.at(times, room - 1) do
+      nil -> now
+      at -> Int.max(now, at + length)
+    end
+  end
+
+  pub fn sent(allowance: Allowance, presence: Bool, now: Int) :: Allowance do
+    let recent = List.take_while(allowance.sent, fn at -> now - at < window end)
+    let presences = List.take_while(allowance.presences, fn at -> now - at < presence_window end)
+
+    %Allowance{allowance | sent: [now | recent], presences: if (presence), do: [now | presences], else: presences}
+  end
+end

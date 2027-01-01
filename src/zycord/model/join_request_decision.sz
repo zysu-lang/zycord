@@ -1,0 +1,12 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+
+mod JoinRequestDecision do
+  pub struct @json(omit_nil: true)
+    action: JoinRequestApplicationStatus? = nil,
+    # Only when rejecting.
+    @json(omit_nil: true)
+    rejection_reason: Change(String)? = nil
+  derive Encode
+end

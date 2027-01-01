@@ -1,0 +1,42 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Encode }
+
+mod NewModerationRule do
+  pub type NewModerationRule =
+    | {:preset_rule, NewPresetRule}
+    | {:keyword_rule, NewKeywordRule}
+    | {:spam_rule, NewSpamRule}
+    | {:mention_spam_rule, NewMentionSpamRule}
+    | {:profile_rule, NewProfileRule}
+    | {:other, Json.Value}
+end
+
+impl Encode, for: NewModerationRule do
+  pub fn encode(value, inout e) do
+    case value do
+      {:preset_rule, one} -> Encode.encode(one, &e)
+      {:keyword_rule, one} -> Encode.encode(one, &e)
+      {:spam_rule, one} -> Encode.encode(one, &e)
+      {:mention_spam_rule, one} -> Encode.encode(one, &e)
+      {:profile_rule, one} -> Encode.encode(one, &e)
+      {:other, one} -> Encode.encode(one, &e)
+    end
+  end
+end
+
+impl Decode, for: NewModerationRule do
+  pub fn decode(inout d) do
+    var ahead = d
+
+    case Tagged.number(&ahead, "trigger_type") do
+      {:error, e} -> {:error, e}
+      {:ok, 4} -> Tagged.wrapped(&d, fn one: NewPresetRule -> {:preset_rule, one} end)
+      {:ok, 1} -> Tagged.wrapped(&d, fn one: NewKeywordRule -> {:keyword_rule, one} end)
+      {:ok, 3} -> Tagged.wrapped(&d, fn one: NewSpamRule -> {:spam_rule, one} end)
+      {:ok, 5} -> Tagged.wrapped(&d, fn one: NewMentionSpamRule -> {:mention_spam_rule, one} end)
+      {:ok, 6} -> Tagged.wrapped(&d, fn one: NewProfileRule -> {:profile_rule, one} end)
+      {:ok, _} -> Tagged.wrapped(&d, fn one: Json.Value -> {:other, one} end)
+    end
+  end
+end

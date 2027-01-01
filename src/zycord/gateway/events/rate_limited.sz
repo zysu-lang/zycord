@@ -1,0 +1,15 @@
+from std.codec import { Decode }
+
+mod RateLimited do
+  pub struct
+    # The opcode that was limited: 8 is the member search.
+    opcode: Int,
+    # In seconds.
+    retry_after: Float,
+    meta: RateLimitedAsk? = nil
+  derive Decode
+end
+
+impl GatewayEvent, for: RateLimited do
+  pub fn name(type self), do: :rate_limited
+end

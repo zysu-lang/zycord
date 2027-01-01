@@ -1,0 +1,106 @@
+from zycord import { Raw }
+from std.text import { Json }
+from zycord.model import { Flags, Permission }
+
+# A server for `BotTest.know(bot, %Place{channels: [{200, "general"}]})`. Things are pairs of id and name.
+mod Place do
+  pub struct
+    id: Int = 100,
+    name: String = "a server",
+    owner: Int = 1,
+    channels: [{Int, String}] = [],
+    roles: [{Int, String, [Permission]}] = [],
+    everyone: [Permission]? = nil,
+    members: [Person] = []
+
+  pub fn text(place: Place) :: String do
+    let said = place.everyone
+    let usual: [Permission] = [:view_channel, :send_messages, :read_message_history]
+    let everyone = if (said == nil), do: usual, else: said
+    let channels = List.map_with_index(place.channels, fn one, at ->
+      let {id, name} = one
+
+      Raw.object(
+        [
+          {"id", Staged.id(id)},
+          {"type", {:int, 0}},
+          {"name", {:text, name}},
+          {"position", {:int, at}},
+          {"permission_overwrites", {:array, []}}
+        ]
+      )
+    end)
+    let roles = List.map_with_index([{place.id, "@everyone", everyone} | place.roles], fn one, at ->
+      let {id, name, may} = one
+
+      role(id, name, may, at)
+    end)
+    let nothing = List.map(
+      [
+        "icon",
+        "description",
+        "home_header",
+        "splash",
+        "discovery_splash",
+        "banner",
+        "application_id",
+        "afk_channel_id",
+        "system_channel_id",
+        "vanity_url_code",
+        "rules_channel_id",
+        "safety_alerts_channel_id",
+        "public_updates_channel_id",
+        "incidents_data"
+      ],
+      fn name -> {name, :null} end
+    )
+    let zero = List.map(
+      [
+        "system_channel_flags",
+        "verification_level",
+        "default_message_notifications",
+        "mfa_level",
+        "explicit_content_filter",
+        "premium_tier"
+      ],
+      fn name -> {name, {:int, 0}} end
+    )
+
+    Staged.text(
+      Raw.object(
+        nothing ++ zero ++ [
+          {"id", Staged.id(place.id)},
+          {"name", {:text, place.name}},
+          {"owner_id", Staged.id(place.owner)},
+          {"afk_timeout", {:int, 300}},
+          {"preferred_locale", {:text, "en-US"}},
+          {"features", {:array, []}},
+          {"emojis", {:array, []}},
+          {"stickers", {:array, []}},
+          {"roles", {:array, roles}},
+          {"channels", {:array, channels}},
+          {"members", {:array, List.map(place.members, &Staged.somebody/1)}},
+          {"member_count", {:int, List.length(place.members)}}
+        ]
+      )
+    )
+  end
+
+  fn role(id: Int, name: String, may: [Permission], at: Int) :: Json.Value do
+    let bits: Flags(Permission) = Flags.of(may)
+
+    Raw.object(
+      [
+        {"id", Staged.id(id)},
+        {"name", {:text, name}},
+        {"permissions", {:text, Flags.show(bits)}},
+        {"position", {:int, at}},
+        {"color", {:int, 0}},
+        {"colors", Raw.object([{"primary_color", {:int, 0}}, {"secondary_color", :null}, {"tertiary_color", :null}])},
+        {"hoist", {:bool, false}},
+        {"managed", {:bool, false}},
+        {"mentionable", {:bool, false}}
+      ]
+    )
+  end
+end

@@ -1,0 +1,27 @@
+from zycord.model import { Id, Webhook as ChannelWebhook }
+
+# A webhook by its address, which is enough to post without a bot: `Chat.send(rest, hook, "deployed")`, with a `Rest`
+# opened with `%RestConfig{}`.
+mod Hook do
+  pub struct
+    id: Id(ChannelWebhook),
+    hidden token: String
+
+  # "https://discord.com/api/webhooks/ID/TOKEN", from the channel settings.
+  pub fn read(address: String) :: Result(Hook, String) do
+    let parts = String.split(address, "/")
+    let after_name = List.drop(List.drop_while(parts, fn one -> one != "webhooks" end), 1)
+
+    case after_name do
+      [number, token | _] when token != "" ->
+        let id: Id(ChannelWebhook)? = Id.parse(number)
+
+        if (id == nil), do: wrong(), else: {:ok, %Hook{id: id, token: token}}
+
+      _ -> wrong()
+    end
+  end
+
+  # The address is a secret, so the error omits it.
+  fn wrong() :: Result(Hook, String), do: {:error, "this is not the address of a webhook, .../api/webhooks/ID/TOKEN"}
+end

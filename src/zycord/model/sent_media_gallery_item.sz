@@ -1,0 +1,33 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod SentMediaGalleryItem do
+  pub struct
+    media: SentMedia,
+    description: String? = nil,
+    spoiler: Bool? = nil
+end
+
+impl Decode, for: SentMediaGalleryItem do
+  pub fn decode(inout d) do
+    var one = %SentMediaGalleryItem{media: %SentMedia{id: Id.of(0), url: ""}}
+    var walk = Walk.start(&d, "SentMediaGalleryItem", ["media", "description", "spoiler"], 1)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: SentMediaGalleryItem, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.media = Walk.value(&walk, &d, one.media)
+        1 -> one.description = Walk.maybe_text(&walk, &d)
+        _ -> one.spoiler = Walk.maybe_bool(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

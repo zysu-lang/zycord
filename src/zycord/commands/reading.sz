@@ -1,0 +1,201 @@
+from std.io import { Log }
+from std.text import { Json }
+from zycord.cache import { Past }
+from std.codec import { Decode, DecodeError }
+from std.compile.annotations import { ParamInfo }
+from zycord.model import { Attachment, GuildChannel, Role, User }
+from zycord.components import { FormReader, FormShape, Piece, Resolved }
+from zycord import { Answer, Bot, Given, Member, Mentionable, Outcome, Turn }
+
+# Reads the parameters of a function. Interactions may come from a modified client, so limits are checked again.
+mod Reading do
+  pub type Read(t) = Result(t?, Outcome)
+
+  pub fn said(answer: Answer?) :: Outcome, do: if (answer == nil), do: :quiet, else: {:say, answer}
+
+  pub fn told(read: Result(t, String)) :: Read(t) do
+    case read do
+      {:ok, value} -> {:ok, value}
+      {:error, why} -> {:error, {:say, Answer.whisper(why)}}
+    end
+  end
+
+  pub fn missing(info: ParamInfo) :: Outcome, do: {:say, Answer.whisper("#{info.name} is missing.")}
+
+  pub fn name(written: String?, info: ParamInfo) :: String, do: if (written == nil), do: info.name, else: written
+
+  pub fn option(turn: Turn, info: ParamInfo, note: Bot.Asked, type t) :: Read(t) when t: OptionValue do
+    let name = name(note.name, info)
+
+    case Map.get(turn.options, name) do
+      nil -> {:ok, nil}
+
+      value ->
+        let why = beyond(
+          %Limits{min: note.min, max: note.max, min_float: note.min_float, max_float: note.max_float},
+          value
+        )
+
+        if (why != nil) do
+          {:error, {:say, Answer.whisper("#{name}: #{why}.")}}
+        else
+          case OptionValue.read(t, value, turn.resolved) do
+            {:ok, read} -> {:ok, read}
+            {:error, wrong} -> {:error, {:say, Answer.whisper("#{name}: #{wrong}.")}}
+          end
+        end
+    end
+  end
+
+  pub fn fault(option: OptionDecl, value: Json.Value, resolved: Resolved) :: String? do
+    let limits = %Limits{min: option.min, max: option.max, min_float: option.min_float, max_float: option.max_float}
+    let choices = option.choices
+    let why = beyond(limits, value)
+
+    cond do
+      why != nil -> why
+
+      choices != nil and not List.any?(choices, fn one -> value == {:text, one.value} end) ->
+        "this is not one of the choices"
+
+      true -> unread(option, value, resolved)
+    end
+  end
+
+  fn unread(option: OptionDecl, value: Json.Value, resolved: Resolved) :: String? do
+    case option.kind do
+      :string -> wrong(OptionValue.read(String, value, resolved))
+      :integer -> wrong(OptionValue.read(Int, value, resolved))
+      :number -> wrong(OptionValue.read(Float, value, resolved))
+      :boolean -> wrong(OptionValue.read(Bool, value, resolved))
+      :user when option.type_text == "Member" -> wrong(OptionValue.read(Member, value, resolved))
+      :user -> wrong(OptionValue.read(User, value, resolved))
+      :role -> wrong(OptionValue.read(Role, value, resolved))
+      :channel -> wrong(OptionValue.read(GuildChannel, value, resolved))
+      :mentionable -> wrong(OptionValue.read(Mentionable, value, resolved))
+      :attachment -> wrong(OptionValue.read(Attachment, value, resolved))
+      _ -> "this kind of option is not known"
+    end
+  end
+
+  fn wrong(read: Result(t, String)) :: String? do
+    case read do
+      {:ok, _} -> nil
+      {:error, why} -> copy why
+    end
+  end
+
+  struct Limits do
+    min: Int?
+    max: Int?
+    min_float: Float?
+    max_float: Float?
+  end
+
+  fn beyond(note: Limits, value: Json.Value) :: String? do
+    case value do
+      {:int, n} -> outside(note, Float.from_int(n), "")
+
+      {:number, text} ->
+        let n = String.to_float(text)
+
+        if (n == nil), do: "it is not a number", else: outside(note, n, "")
+
+      {:text, text} when note.min != nil or note.max != nil ->
+        outside(note, Float.from_int(String.length(text)), " characters")
+
+      _ -> nil
+    end
+  end
+
+  fn outside(note: Limits, n: Float, unit: String) :: String? do
+    let low = if (note.min_float != nil), do: note.min_float, else: exact(note.min)
+    let high = if (note.max_float != nil), do: note.max_float, else: exact(note.max)
+
+    cond do
+      low != nil and n < low -> "at least #{shown(note.min, low)}#{unit}"
+      high != nil and n > high -> "at most #{shown(note.max, high)}#{unit}"
+      true -> nil
+    end
+  end
+
+  fn exact(n: Int?) :: Float?, do: if (n == nil), do: nil, else: Float.from_int(n)
+
+  fn shown(whole: Int?, exact: Float) :: String, do: if (whole == nil), do: "#{exact}", else: "#{whole}"
+
+  # `Decode` of the union rejects unknown atoms.
+  pub fn choice(turn: Turn, info: ParamInfo, note: Bot.Choose, type t) :: Read(t) when t: Decode do
+    let name = name(note.name, info)
+
+    case Map.get(turn.options, name) do
+      nil -> {:ok, nil}
+
+      {:text, text} ->
+        case Json.decode(t, Json.quoted_key(text)) do
+          {:ok, value} -> {:ok, value}
+          {:error, _} -> {:error, {:say, Answer.whisper("#{name}: this is not one of the choices.")}}
+        end
+
+      _ -> {:error, {:say, Answer.whisper("#{name}: this is not one of the choices.")}}
+    end
+  end
+
+  pub fn piece(turn: Turn, info: ParamInfo, type t) :: Read(t) when t: Piece do
+    let found = List.find(turn.values, fn one ->
+      let {name, _} = one
+
+      name == info.name
+    end)
+
+    case found do
+      nil -> {:ok, nil}
+
+      {_, text} ->
+        case Piece.read(t, text) do
+          nil -> {:error, {:say, Answer.whisper("#{info.name} is not right.")}}
+          value -> {:ok, value}
+        end
+    end
+  end
+
+  pub fn form(turn: Turn, type t) :: Read(t) when t: Decode do
+    told(FormReader.read(FormShape.of(t), turn.parts, turn.resolved, t))
+  end
+
+  # Skips an unreadable event, and logs it.
+  pub fn event(turn: Turn, type t) :: Read(t) when t: Decode do
+    let arrival = turn.arrival
+
+    if (arrival == nil) do
+      {:error, :quiet}
+    else
+      case Json.decode(t, arrival.data) do
+        {:ok, value} -> {:ok, value}
+
+        {:error, why} ->
+          Log.error("#{turn.owner} did not hear a #{arrival.name}, which cannot be read: #{DecodeError.message(why)}")
+          {:error, :quiet}
+      end
+    end
+  end
+
+  # nil counts as missing, so the type needs a `?`.
+  pub fn before(turn: Turn, type t) :: Read(t) when t: Past do
+    let arrival = turn.arrival
+
+    if (arrival == nil), do: {:error, :quiet}, else: {:ok, Past.was(t, arrival.before)}
+  end
+
+  pub fn given(turn: Turn, type t) :: Read(t) when t: Given do
+    case Given.from_turn(t, turn) do
+      nil ->
+        Log.error(
+          "#{turn.owner} asks for a #{Given.word(t)}, and there is none here; a test gives one with " <>
+            "BotTest.open(Main, rest: rest)"
+        )
+        exit(:missing_here)
+
+      value -> {:ok, value}
+    end
+  end
+end

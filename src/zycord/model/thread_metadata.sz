@@ -1,0 +1,50 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.time import { Timestamptz }
+from std.codec import { Decode, Decoder }
+
+mod ThreadMetadata do
+  pub struct
+    archived: Bool,
+    archive_timestamp: Timestamptz?,
+    auto_archive_duration: ThreadAutoArchiveDuration,
+    locked: Bool,
+    create_timestamp: Timestamptz? = nil,
+    invitable: Bool? = nil
+end
+
+impl Decode, for: ThreadMetadata do
+  pub fn decode(inout d) do
+    var one = %ThreadMetadata{
+      archived: false,
+      archive_timestamp: nil,
+      auto_archive_duration: {:unknown, 0},
+      locked: false
+    }
+    var walk = Walk.start(
+      &d,
+      "ThreadMetadata",
+      ["archived", "archive_timestamp", "auto_archive_duration", "locked", "create_timestamp", "invitable"],
+      13
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ThreadMetadata, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.archived = Walk.bool(&walk, &d)
+        1 -> one.archive_timestamp = Walk.maybe(&walk, &d)
+        2 -> one.auto_archive_duration = ThreadAutoArchiveDuration.of(Walk.int(&walk, &d))
+        3 -> one.locked = Walk.bool(&walk, &d)
+        4 -> one.create_timestamp = Walk.maybe(&walk, &d)
+        _ -> one.invitable = Walk.maybe_bool(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

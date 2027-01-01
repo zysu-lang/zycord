@@ -1,0 +1,54 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod InviteGuildRole do
+  pub struct
+    id: Id(Role),
+    name: String,
+    position: Int,
+    color: Int,
+    colors: RoleColors,
+    icon: String? = nil,
+    unicode_emoji: String? = nil,
+    permissions: Flags(Permission)? = nil
+end
+
+impl Decode, for: InviteGuildRole do
+  pub fn decode(inout d) do
+    var one = %InviteGuildRole{
+      id: Id.of(0),
+      name: "",
+      position: 0,
+      color: 0,
+      colors: %RoleColors{primary_color: 0, secondary_color: nil, tertiary_color: nil}
+    }
+    var walk = Walk.start(
+      &d,
+      "InviteGuildRole",
+      ["id", "name", "position", "color", "colors", "icon", "unicode_emoji", "permissions"],
+      31
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: InviteGuildRole, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.name = Walk.text(&walk, &d)
+        2 -> one.position = Walk.int(&walk, &d)
+        3 -> one.color = Walk.int(&walk, &d)
+        4 -> one.colors = Walk.value(&walk, &d, one.colors)
+        5 -> one.icon = Walk.maybe_text(&walk, &d)
+        6 -> one.unicode_emoji = Walk.maybe_text(&walk, &d)
+        _ -> one.permissions = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

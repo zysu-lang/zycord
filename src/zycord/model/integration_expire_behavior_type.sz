@@ -1,0 +1,35 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod IntegrationExpireBehaviorType do
+  pub type IntegrationExpireBehaviorType = :remove_role | :kick | {:unknown, Int}
+
+  pub fn code(value: IntegrationExpireBehaviorType) :: Int do
+    case value do
+      :remove_role -> 0
+      :kick -> 1
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: IntegrationExpireBehaviorType do
+    case code do
+      0 -> :remove_role
+      1 -> :kick
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: IntegrationExpireBehaviorType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, IntegrationExpireBehaviorType.code(value))
+end
+
+impl Decode, for: IntegrationExpireBehaviorType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, IntegrationExpireBehaviorType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

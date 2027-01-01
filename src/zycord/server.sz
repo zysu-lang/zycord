@@ -1,0 +1,143 @@
+from zycord.rest import { Channels, Done, Guilds, Rest }
+from zycord.model import {
+  Channel,
+  ChannelType,
+  Flags,
+  Guild,
+  GuildChannel,
+  GuildChannelEdit,
+  Id,
+  NewChannel,
+  Overwrite,
+  OverwriteEdit,
+  OverwriteType,
+  Permission,
+  Role,
+  User
+}
+
+# Manages channels. `reason:` goes to the audit log.
+mod Server do
+  pub fn new_channel(
+    rest: Rest,
+    guild: Id(Guild),
+    name: String,
+    kind: ChannelType = :guild_text,
+    topic: String? = nil,
+    inside: Id(Channel)? = nil,
+    reason: String? = nil
+  ) :: Rest.Answer(GuildChannel) do
+    let channel = %NewChannel{name: name, kind: kind, topic: topic, parent_id: inside}
+
+    Rest.ask(rest, Guilds.create_guild_channel(guild, channel, reason: reason))
+  end
+
+  # Changes only the given fields: `%GuildChannelEdit{topic: {:to, "Rules"}}`.
+  pub fn change_channel(
+    rest: Rest,
+    channel: GuildChannel,
+    edit: GuildChannelEdit,
+    reason: String? = nil
+  ) :: Rest.Answer(Channel) do
+    change_channel(rest, channel.id, edit, reason: reason)
+  end
+
+  pub fn change_channel(
+    rest: Rest,
+    channel: Id(Channel),
+    edit: GuildChannelEdit,
+    reason: String? = nil
+  ) :: Rest.Answer(Channel) do
+    Rest.ask(rest, Channels.update_channel(channel, {:guild_channel, edit}, reason: reason))
+  end
+
+  pub fn delete_channel(rest: Rest, channel: GuildChannel, reason: String? = nil) :: Rest.Answer(Channel) do
+    delete_channel(rest, channel.id, reason: reason)
+  end
+
+  pub fn delete_channel(rest: Rest, channel: Id(Channel), reason: String? = nil) :: Rest.Answer(Channel) do
+    Rest.ask(rest, Channels.delete_channel(channel, reason: reason))
+  end
+
+  # Replaces the overwrite of a role or person in this channel. Permissions in neither list are inherited.
+  pub fn permit(
+    rest: Rest,
+    channel: GuildChannel,
+    who: Role,
+    allow: [Permission] = [],
+    deny: [Permission] = [],
+    reason: String? = nil
+  ) :: Rest.Answer(Done) do
+    permitted(rest, channel.id, who.id, :role, allow, deny, reason)
+  end
+
+  pub fn permit(
+    rest: Rest,
+    channel: GuildChannel,
+    who: Member,
+    allow: [Permission] = [],
+    deny: [Permission] = [],
+    reason: String? = nil
+  ) :: Rest.Answer(Done) do
+    permitted(rest, channel.id, who.user.id, :member, allow, deny, reason)
+  end
+
+  pub fn permit(
+    rest: Rest,
+    channel: GuildChannel,
+    who: User,
+    allow: [Permission] = [],
+    deny: [Permission] = [],
+    reason: String? = nil
+  ) :: Rest.Answer(Done) do
+    permitted(rest, channel.id, who.id, :member, allow, deny, reason)
+  end
+
+  pub fn permit(
+    rest: Rest,
+    channel: Id(Channel),
+    who: Role,
+    allow: [Permission] = [],
+    deny: [Permission] = [],
+    reason: String? = nil
+  ) :: Rest.Answer(Done) do
+    permitted(rest, channel, who.id, :role, allow, deny, reason)
+  end
+
+  pub fn permit(
+    rest: Rest,
+    channel: Id(Channel),
+    who: Member,
+    allow: [Permission] = [],
+    deny: [Permission] = [],
+    reason: String? = nil
+  ) :: Rest.Answer(Done) do
+    permitted(rest, channel, who.user.id, :member, allow, deny, reason)
+  end
+
+  pub fn permit(
+    rest: Rest,
+    channel: Id(Channel),
+    who: User,
+    allow: [Permission] = [],
+    deny: [Permission] = [],
+    reason: String? = nil
+  ) :: Rest.Answer(Done) do
+    permitted(rest, channel, who.id, :member, allow, deny, reason)
+  end
+
+  fn permitted(
+    rest: Rest,
+    channel: Id(Channel),
+    who: Id(t),
+    kind: OverwriteType,
+    allow: [Permission],
+    deny: [Permission],
+    reason: String?
+  ) :: Rest.Answer(Done) do
+    let key: Id(Overwrite) = Id.same(who)
+    let edit = %OverwriteEdit{kind: kind, allow: Flags.of(allow), deny: Flags.of(deny)}
+
+    Rest.ask(rest, Channels.set_channel_permission_overwrite(channel, key, edit, reason: reason))
+  end
+end

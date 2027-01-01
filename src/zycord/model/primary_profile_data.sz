@@ -1,0 +1,106 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod PrimaryProfileData do
+  pub struct @json(omit_nil: true)
+    season: String? = nil,
+    @json(omit_nil: true)
+    rank_name: String? = nil,
+    @json(omit_nil: true)
+    rank_image: ProfileMedia? = nil,
+    @json(omit_nil: true)
+    highest_rank: String? = nil,
+    @json(omit_nil: true)
+    highest_rank_image: ProfileMedia? = nil,
+    @json(omit_nil: true)
+    featured_played_character: String? = nil,
+    @json(omit_nil: true)
+    featured_played_character_image: ProfileMedia? = nil,
+    @json(omit_nil: true)
+    playtime_hours: Float? = nil,
+    @json(omit_nil: true)
+    total_wins: Int? = nil,
+    @json(omit_nil: true)
+    current_period_wins: Int? = nil,
+    @json(omit_nil: true)
+    total_games: Int? = nil,
+    @json(omit_nil: true)
+    current_period_games: Int? = nil,
+    @json(omit_nil: true)
+    total_kills: Int? = nil,
+    @json(omit_nil: true)
+    current_period_kills: Int? = nil,
+    @json(omit_nil: true)
+    total_assists: Int? = nil,
+    @json(omit_nil: true)
+    current_period_assists: Int? = nil,
+    @json(omit_nil: true)
+    total_deaths: Int? = nil,
+    @json(omit_nil: true)
+    current_period_deaths: Int? = nil
+  derive Encode
+end
+
+impl Decode, for: PrimaryProfileData do
+  pub fn decode(inout d) do
+    var one = %PrimaryProfileData{}
+    var walk = Walk.start(
+      &d,
+      "PrimaryProfileData",
+      [
+        "season",
+        "rank_name",
+        "rank_image",
+        "highest_rank",
+        "highest_rank_image",
+        "featured_played_character",
+        "featured_played_character_image",
+        "playtime_hours",
+        "total_wins",
+        "current_period_wins",
+        "total_games",
+        "current_period_games",
+        "total_kills",
+        "current_period_kills",
+        "total_assists",
+        "current_period_assists",
+        "total_deaths",
+        "current_period_deaths"
+      ],
+      0
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: PrimaryProfileData, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.season = Walk.maybe_text(&walk, &d)
+        1 -> one.rank_name = Walk.maybe_text(&walk, &d)
+        2 -> one.rank_image = Walk.maybe(&walk, &d)
+        3 -> one.highest_rank = Walk.maybe_text(&walk, &d)
+        4 -> one.highest_rank_image = Walk.maybe(&walk, &d)
+        5 -> one.featured_played_character = Walk.maybe_text(&walk, &d)
+        6 -> one.featured_played_character_image = Walk.maybe(&walk, &d)
+        7 -> one.playtime_hours = Walk.maybe(&walk, &d)
+        8 -> one.total_wins = Walk.maybe_int(&walk, &d)
+        9 -> one.current_period_wins = Walk.maybe_int(&walk, &d)
+        10 -> one.total_games = Walk.maybe_int(&walk, &d)
+        11 -> one.current_period_games = Walk.maybe_int(&walk, &d)
+        12 -> one.total_kills = Walk.maybe_int(&walk, &d)
+        13 -> one.current_period_kills = Walk.maybe_int(&walk, &d)
+        14 -> one.total_assists = Walk.maybe_int(&walk, &d)
+        15 -> one.current_period_assists = Walk.maybe_int(&walk, &d)
+        16 -> one.total_deaths = Walk.maybe_int(&walk, &d)
+        _ -> one.current_period_deaths = Walk.maybe_int(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

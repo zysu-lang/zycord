@@ -1,0 +1,583 @@
+from zycord.rest import { Rest }
+from zycord.cache import { Past }
+from std.codec import { Codec, Decode }
+from zycord.gateway import { IdentifyTurn }
+from zycord.model import { ChannelType, Intent, Locale, Permission }
+from zycord.components import { FormShape, NoteCheck, Pattern, Piece }
+from std.compile.annotations import {
+  CompileError,
+  EntryTypes,
+  FnInfo,
+  Function,
+  Implied,
+  Module,
+  ParamInfo,
+  TypeShape
+}
+from zycord.commands import {
+  BotRules,
+  Entries,
+  Guard,
+  OptionValue,
+  Picked,
+  ProgramCheck,
+  Reading,
+  Registry,
+  Route,
+  Seen
+}
+
+# The annotations of a bot, and `run`. Functions without documentation are called by compiler-generated code.
+#
+#   @Bot.app(commands: [commands], events: [events])
+#   mod Main do
+#     pub fn main(_args: [String]) :: :ok, do: Bot.run(Main, BotConfig.from_env())
+#   end
+mod Bot do
+  # The bot. Lists name modules, or packages of modules.
+  #
+  # `answer_ms`: time to say something first; Discord allows 3 s, travel included. `run_ms`: time for the whole
+  # function; Discord accepts answers for 15 minutes. `event_ms`: the same for events and tasks. `most_runs`: concurrent
+  # uses, and more are refused. `stop_ms`: time for running functions when the bot stops.
+  #
+  # Intents come from the events in use. `message_content: true` and `intents:` add more.
+  #
+  # `details: true` logs also the text and place of failures, which may contain user data or secrets: for development.
+  #
+  # `words:` replaces `Trouble.words`, as to translate. `around:` wraps every use: `fn (turn, next) -> next(turn)`.
+  #
+  # `cache:` is what the bot remembers. By default, all that its intents keep up to date; `[:channels, :roles]` only
+  # those, and an error if an intent is missing; `[:none]` nothing. Limits are in `BotConfig.cache`.
+  #
+  # `made:` names a function that returns more commands when the bot opens, or an error.
+  pub annotation AppOptions, key: :app, on: :mod, builds: Program do
+    commands: [Module] = []
+    components: [Module] = []
+    events: [Module] = []
+    tasks: [Module] = []
+    answer_ms: Int = 2500
+    run_ms: Int = 840000
+    event_ms: Int = 60000
+    most_runs: Int = 1000
+    stop_ms: Int = 10000
+    details: Bool = false
+    made: (() -> {:ok, [Command]} | {:error, String})? = nil
+    message_content: Bool = false
+    intents: [Intent] = []
+    words: ((Trouble, Locale?) -> String)? = nil
+    around: [(Turn, (Turn) -> Outcome) -> Outcome] = []
+    cache: [BotRules.Remembered] = []
+  end
+
+  # A group of subcommands, as `/music play`: its own functions and the modules in `commands:`. Those are then not
+  # commands on their own. A group may contain groups, `/music queue add`, and no deeper. `category:` is the default for
+  # its commands.
+  pub annotation Group, key: :group, on: :mod, first: name, groups: true do
+    name: String
+    about: String
+    names: [{Locale.Known, String}] = []
+    abouts: [{Locale.Known, String}] = []
+    commands: [Module] = []
+    category: String? = nil
+  end
+
+  # A slash command. The name is that of the function, the description its comment, and the options its parameters.
+  #
+  # `permissions:` hides it from others, and server admins can change that. `needs:` is checked by the bot on each use.
+  # `bot_needs:` is the same for the bot itself, and goes into the install link. `where:` and `installs:` limit where it
+  # appears. `roles:` requires one of these. `owner_only: true` is for `BotConfig.owners`. `cooldown: {3, 60000, :user}`
+  # allows 3 uses per minute and person. `most_at_once: {1, :user}` allows one at a time. `defer:` shows "thinking..."
+  # before the function begins.
+  pub annotation SlashCommand, key: :command, on: :fn, runs: true, reached: true do
+    name: String? = nil
+    about: String? = nil
+    names: [{Locale.Known, String}] = []
+    abouts: [{Locale.Known, String}] = []
+    permissions: [Permission] = []
+    where: [:server | :bot_dm | :private] = []
+    installs: [:server | :user] = []
+    nsfw: Bool = false
+    category: String? = nil
+    defer: :no | :everybody | :only_you = :no
+    needs: [Permission] = []
+    bot_needs: [Permission] = []
+    roles: [Int] = []
+    owner_only: Bool = false
+    most_at_once: {Int, Guard.Who}? = nil
+    cooldown: {Int, Int, Guard.Who}? = nil
+    around: [(Turn, (Turn) -> Outcome) -> Outcome] = []
+  end
+
+  pub annotation UserCommand, key: :user_command, on: :fn, first: name, runs: true, reached: true do
+    name: String
+    names: [{Locale.Known, String}] = []
+    permissions: [Permission] = []
+    where: [:server | :bot_dm | :private] = []
+    installs: [:server | :user] = []
+    nsfw: Bool = false
+    category: String? = nil
+    defer: :no | :everybody | :only_you = :no
+    needs: [Permission] = []
+    bot_needs: [Permission] = []
+    roles: [Int] = []
+    owner_only: Bool = false
+    most_at_once: {Int, Guard.Who}? = nil
+    cooldown: {Int, Int, Guard.Who}? = nil
+    around: [(Turn, (Turn) -> Outcome) -> Outcome] = []
+  end
+
+  pub annotation MessageCommand, key: :message_command, on: :fn, first: name, runs: true, reached: true do
+    name: String
+    names: [{Locale.Known, String}] = []
+    permissions: [Permission] = []
+    where: [:server | :bot_dm | :private] = []
+    installs: [:server | :user] = []
+    nsfw: Bool = false
+    category: String? = nil
+    defer: :no | :everybody | :only_you = :no
+    needs: [Permission] = []
+    bot_needs: [Permission] = []
+    roles: [Int] = []
+    owner_only: Bool = false
+    most_at_once: {Int, Guard.Who}? = nil
+    cooldown: {Int, Int, Guard.Who}? = nil
+    around: [(Turn, (Turn) -> Outcome) -> Outcome] = []
+  end
+
+  # An option: String, Int, Float, Bool, User, Member, Role, GuildChannel, Mentionable or Attachment. `T?` or a default
+  # makes it optional. `min:` and `max:` bound an Int, or the length of a String. `kinds:` is for channels, and `files:`
+  # for attachments: ["image", ".pdf"]. `suggest:` names a function with @Bot.suggests.
+  pub annotation Asked, key: :option, on: :param, reads: option do
+    name: String? = nil
+    about: String? = nil
+    names: [{Locale.Known, String}] = []
+    abouts: [{Locale.Known, String}] = []
+    min: Int? = nil
+    max: Int? = nil
+    min_float: Float? = nil
+    max_float: Float? = nil
+    kinds: [ChannelType.Known] = []
+    files: [String] = []
+    suggest: Function? = nil
+  end
+
+  # An option with fixed choices: a union of atoms with `derive Decode`, labeled with @Bot.label.
+  pub annotation Choose, key: :choice, on: :param, reads: choice do
+    name: String? = nil
+    about: String? = nil
+    names: [{Locale.Known, String}] = []
+    abouts: [{Locale.Known, String}] = []
+  end
+
+  # The text shown for an alternative of a union.
+  pub annotation Label, key: :label, on: :variant, first: text do
+    text: String? = nil
+    about: String? = nil
+  end
+
+  pub annotation Target, key: :target, on: :param, reads: target do
+  end
+
+  # Returns suggestions while an option is typed: a list of String or Suggestion.
+  pub annotation Suggests, key: :suggests, on: :fn, runs: true, reached: true do
+  end
+
+  pub annotation Typed, key: :typed, on: :param, reads: typed do
+  end
+
+  # A button. "vote:{poll}" handles those made with {"vote", 7}; `poll` is a parameter of the function.
+  #
+  # The seal proves that this bot wrote the values, and not who presses: to restrict a button, compare `here.user.id`
+  # with one of them. With `sealed: false` anyone can send any value. `defer: :change` keeps the message until the
+  # answer changes it.
+  pub annotation Button, key: :button, on: :fn, first: id, runs: true, reached: true, implies: named do
+    id: String
+    sealed: Bool = true
+    defer: :no | :everybody | :only_you | :change = :no
+    needs: [Permission] = []
+    bot_needs: [Permission] = []
+    roles: [Int] = []
+    owner_only: Bool = false
+    most_at_once: {Int, Guard.Who}? = nil
+    cooldown: {Int, Int, Guard.Who}? = nil
+    around: [(Turn, (Turn) -> Outcome) -> Outcome] = []
+  end
+
+  # A menu, with @Bot.picked roles: [Role]. Otherwise as @Bot.button.
+  pub annotation Select, key: :select, on: :fn, first: id, runs: true, reached: true, implies: named do
+    id: String
+    sealed: Bool = true
+    defer: :no | :everybody | :only_you | :change = :no
+    needs: [Permission] = []
+    bot_needs: [Permission] = []
+    roles: [Int] = []
+    owner_only: Bool = false
+    most_at_once: {Int, Guard.Who}? = nil
+    cooldown: {Int, Int, Guard.Who}? = nil
+    around: [(Turn, (Turn) -> Outcome) -> Outcome] = []
+  end
+
+  # A submitted form, with @Bot.form report: Report. Otherwise as @Bot.button.
+  pub annotation SentForm, key: :modal, on: :fn, first: id, runs: true, reached: true, implies: named do
+    id: String
+    sealed: Bool = true
+    defer: :no | :everybody | :only_you | :change = :no
+    needs: [Permission] = []
+    bot_needs: [Permission] = []
+    roles: [Int] = []
+    owner_only: Bool = false
+    most_at_once: {Int, Guard.Who}? = nil
+    cooldown: {Int, Int, Guard.Who}? = nil
+    around: [(Turn, (Turn) -> Outcome) -> Outcome] = []
+  end
+
+  pub annotation InId, key: :piece, on: :param, reads: piece do
+  end
+
+  # What was picked: a String, User, Member, Role, GuildChannel or Mentionable, or a list of them.
+  pub annotation FromMenu, key: :picked, on: :param, reads: picked do
+  end
+
+  pub annotation FromForm, key: :form, on: :param, reads: form do
+  end
+
+  # A line of a form. `min:` and `max:` bound the length of a String, an Int, or the size of a list. `lines: :many` is a
+  # large box.
+  pub annotation Field, key: :field, on: :field, first: label do
+    label: String = ""
+    about: String? = nil
+    hint: String? = nil
+    min: Int? = nil
+    max: Int? = nil
+    lines: :one | :many = :one
+  end
+
+  # Handles a gateway event, chosen by the type of its @Bot.event.
+  pub annotation On, key: :on, on: :fn, runs: true, reached: true do
+    around: [(Turn, (Turn) -> Outcome) -> Outcome] = []
+  end
+
+  pub annotation Happened, key: :event, on: :param, reads: event do
+  end
+
+  # Runs every `ms`, first after `ms`, and never twice at once.
+  pub annotation Every, key: :every, on: :fn, first: ms, runs: true, reached: true do
+    ms: Int
+  end
+
+  # Runs at a time, as in cron: "0 9 * * 1" is Mondays at 9:00, in a zone such as "America/Sao_Paulo".
+  pub annotation At, key: :at, on: :fn, first: when_to, runs: true, reached: true do
+    when_to: String
+    zone: String
+  end
+
+  # A Context, or an Arrival in a function with @Bot.on.
+  pub annotation Here, key: :context, on: :param, reads: context do
+  end
+
+  pub annotation Known, key: :cache, on: :param, reads: cache do
+  end
+
+  # What the cache had before the event, or nil: `@Bot.before was: GuildChannel?`.
+  pub annotation Was, key: :before, on: :param, reads: before do
+  end
+
+  pub annotation Client, key: :rest, on: :param, reads: rest do
+  end
+
+  pub annotation Asks, key: :asks, on: :param, first: function, asks: function do
+    function: Function
+  end
+
+  # Provides a value to other functions, made once per bot or per use (`:run`). `close:` always runs at its end.
+  pub annotation Provides(t), key: :provides, on: :fn, keeps: once do
+    once: :bot | :run = :bot
+    close: ((t) -> :ok)? = nil
+  end
+
+  # Turns reasons into answers: `pub fn said(why: Reason) :: Answer`. Unhandled reasons do not compile. Without it,
+  # reasons are Strings shown as they are.
+  pub annotation OnError, key: :on_error, on: :fn, refuses: true do
+  end
+
+  pub compile fn check(shape: TypeShape(Codec.NoNote, Codec.NoNote, Codec.NoNote, Field, Label)) :: [CompileError] do
+    NoteCheck.errors(shape)
+  end
+
+  # Checks the bot at compile time. The same rules run when it opens, for what `made:` returns.
+  pub compile fn check_program(shape: ProgramCheck.Shape) :: [CompileError], do: ProgramCheck.errors(shape)
+
+  pub compile fn named(note: Button) :: [Implied], do: Pattern.implied(note.id)
+
+  pub compile fn named(note: Select) :: [Implied], do: Pattern.implied(note.id)
+
+  pub compile fn named(note: SentForm) :: [Implied], do: Pattern.implied(note.id)
+
+  pub fn option(turn: Turn, info: ParamInfo, note: Asked, type t) :: Reading.Read(t) when t: OptionValue do
+    Reading.option(turn, info, note, t)
+  end
+
+  pub fn choice(turn: Turn, info: ParamInfo, note: Choose, type t) :: Reading.Read(t) when t: Decode do
+    Reading.choice(turn, info, note, t)
+  end
+
+  pub fn target(turn: Turn, _info: ParamInfo, _note: Target, type t) :: Reading.Read(t) when t: Targeted do
+    Reading.told(Targeted.read(t, turn.target, turn.resolved))
+  end
+
+  pub fn typed(turn: Turn, _info: ParamInfo, _note: Typed, type t) :: Reading.Read(t) when t: FromTyped do
+    let found: t = FromTyped.typed(t, turn.typed)
+
+    {:ok, found}
+  end
+
+  pub fn piece(turn: Turn, info: ParamInfo, _note: InId, type t) :: Reading.Read(t) when t: Piece do
+    Reading.piece(turn, info, t)
+  end
+
+  pub fn picked(turn: Turn, _info: ParamInfo, _note: FromMenu, type t) :: Reading.Read(t) when t: Picked do
+    Reading.told(Picked.read(t, turn.picked, turn.resolved))
+  end
+
+  pub fn form(turn: Turn, _info: ParamInfo, _note: FromForm, type t) :: Reading.Read(t) when t: Decode do
+    Reading.form(turn, t)
+  end
+
+  pub fn event(turn: Turn, _info: ParamInfo, _note: Happened, type t) :: Reading.Read(t) when t: Decode do
+    Reading.event(turn, t)
+  end
+
+  pub fn context(turn: Turn, _info: ParamInfo, _note: Here, type t) :: Reading.Read(t) when t: Given do
+    Reading.given(turn, t)
+  end
+
+  pub fn cache(turn: Turn, _info: ParamInfo, _note: Known, type t) :: Reading.Read(t) when t: Given do
+    Reading.given(turn, t)
+  end
+
+  pub fn before(turn: Turn, _info: ParamInfo, _note: Was, type t) :: Reading.Read(t) when t: Past do
+    Reading.before(turn, t)
+  end
+
+  pub fn rest(turn: Turn, _info: ParamInfo, _note: Client, type t) :: Reading.Read(t) when t: Given do
+    Reading.given(turn, t)
+  end
+
+  pub fn missing(info: ParamInfo) :: Outcome, do: Reading.missing(info)
+
+  pub fn seen(info: ParamInfo, note: Asked, type t) :: Seen when t: OptionValue do
+    {:option, Entries.option(info, note, OptionValue.kind(t))}
+  end
+
+  pub fn seen(info: ParamInfo, note: Choose, type t) :: Seen when t: Decode do
+    {:option, Entries.choice(info, note, Entries.choices(t))}
+  end
+
+  pub fn seen(_info: ParamInfo, _note: Target, type t) :: Seen when t: Targeted, do: {:target, Targeted.place(t)}
+
+  pub fn seen(_info: ParamInfo, _note: Typed, type t) :: Seen when t: FromTyped, do: {:place, "typed"}
+
+  pub fn seen(info: ParamInfo, _note: InId, type t) :: Seen when t: Piece, do: {:piece, info.name}
+
+  pub fn seen(_info: ParamInfo, _note: FromMenu, type t) :: Seen when t: Picked, do: {:picked, Picked.menu(t)}
+
+  pub fn seen(_info: ParamInfo, _note: FromForm, type t) :: Seen when t: Decode, do: {:form, FormShape.of(t)}
+
+  pub fn seen(info: ParamInfo, _note: Happened, type t) :: Seen when t: Decode, do: {:event, Entries.event(info)}
+
+  pub fn seen(_info: ParamInfo, _note: Here, type t) :: Seen when t: Given, do: {:place, Given.word(t)}
+
+  pub fn seen(_info: ParamInfo, _note: Client, type t) :: Seen when t: Given, do: {:place, Given.word(t)}
+
+  pub fn seen(_info: ParamInfo, _note: Known, type t) :: Seen when t: Given, do: {:place, Given.word(t)}
+
+  pub fn seen(_info: ParamInfo, _note: Was, type t) :: Seen when t: Past, do: {:place, "before"}
+
+  pub fn gives(_note: SlashCommand, type t) :: Int, do: 1
+
+  pub fn gives(_note: UserCommand, type t) :: Int, do: 1
+
+  pub fn gives(_note: MessageCommand, type t) :: Int, do: 1
+
+  pub fn gives(_note: Button, type t) :: Int, do: 1
+
+  pub fn gives(_note: Select, type t) :: Int, do: 1
+
+  pub fn gives(_note: SentForm, type t) :: Int, do: 1
+
+  pub fn gives(_note: On, type t) :: Int, do: 1
+
+  pub fn gives(_note: Every, type t) :: Int, do: 1
+
+  pub fn gives(_note: At, type t) :: Int, do: 1
+
+  pub fn gives(_note: Suggests, type t) :: Int, do: 1
+
+  pub fn stops(_info: FnInfo, type e) :: Int, do: 1
+
+  pub fn entry(info: FnInfo, note: SlashCommand, run: (Turn) -> Outcome, types: EntryTypes(Seen, Int, Int)) :: Route do
+    Entries.command(info, note, run, types.reads)
+  end
+
+  pub fn entry(info: FnInfo, note: UserCommand, run: (Turn) -> Outcome, types: EntryTypes(Seen, Int, Int)) :: Route do
+    Entries.user_command(info, note, run, types.reads)
+  end
+
+  pub fn entry(
+    info: FnInfo,
+    note: MessageCommand,
+    run: (Turn) -> Outcome,
+    types: EntryTypes(Seen, Int, Int)
+  ) :: Route do
+    Entries.message_command(info, note, run, types.reads)
+  end
+
+  pub fn entry(info: FnInfo, note: Button, run: (Turn) -> Outcome, types: EntryTypes(Seen, Int, Int)) :: Route do
+    Entries.button(info, note, run, types.reads)
+  end
+
+  pub fn entry(info: FnInfo, note: Select, run: (Turn) -> Outcome, types: EntryTypes(Seen, Int, Int)) :: Route do
+    Entries.select(info, note, run, types.reads)
+  end
+
+  pub fn entry(info: FnInfo, note: SentForm, run: (Turn) -> Outcome, types: EntryTypes(Seen, Int, Int)) :: Route do
+    Entries.modal(info, note, run, types.reads)
+  end
+
+  pub fn entry(info: FnInfo, note: On, run: (Turn) -> Outcome, types: EntryTypes(Seen, Int, Int)) :: Route do
+    Entries.on(info, note, run, types.reads)
+  end
+
+  pub fn entry(info: FnInfo, note: Every, run: (Turn) -> Outcome, types: EntryTypes(Seen, Int, Int)) :: Route do
+    Entries.every(info, note, run, types.reads)
+  end
+
+  pub fn entry(info: FnInfo, note: At, run: (Turn) -> Outcome, types: EntryTypes(Seen, Int, Int)) :: Route do
+    Entries.at(info, note, run, types.reads)
+  end
+
+  pub fn entry(info: FnInfo, note: Suggests, run: (Turn) -> Outcome, types: EntryTypes(Seen, Int, Int)) :: Route do
+    Entries.suggests(info, note, run, types.reads)
+  end
+
+  pub fn answered(_note: SlashCommand, value: t) :: Outcome when t: Answers, do: Reading.said(Answers.answer(value))
+
+  pub fn answered(_note: UserCommand, value: t) :: Outcome when t: Answers, do: Reading.said(Answers.answer(value))
+
+  pub fn answered(_note: MessageCommand, value: t) :: Outcome when t: Answers, do: Reading.said(Answers.answer(value))
+
+  pub fn answered(_note: Button, value: t) :: Outcome when t: Answers, do: Reading.said(Answers.answer(value))
+
+  pub fn answered(_note: Select, value: t) :: Outcome when t: Answers, do: Reading.said(Answers.answer(value))
+
+  pub fn answered(_note: SentForm, value: t) :: Outcome when t: Answers, do: Reading.said(Answers.answer(value))
+
+  pub fn answered(_note: On, _value: :ok) :: Outcome, do: :quiet
+
+  pub fn answered(_note: Every, _value: :ok) :: Outcome, do: :quiet
+
+  pub fn answered(_note: At, _value: :ok) :: Outcome, do: :quiet
+
+  pub fn answered(_note: Suggests, value: [t]) :: Outcome when t: Suggested do
+    {:suggest, List.map(value, fn one -> Suggested.suggestion(one) end)}
+  end
+
+  pub fn refused(given: t, _why: e) :: Outcome when t: Answers, do: Reading.said(Answers.answer(given))
+
+  pub fn refused(why: String) :: Outcome, do: {:say, Answer.whisper(why)}
+
+  pub fn uses(
+    turn: Turn,
+    info: FnInfo,
+    note: Provides(t),
+    make: (Turn) -> Result(t, Outcome),
+    rest: (t) -> Outcome
+  ) :: Outcome do
+    Keeping.of_run(turn, "#{info.module}.#{info.name}", note.close, make, rest)
+  end
+
+  pub fn kept(
+    note: Provides(t),
+    name: String,
+    make: () -> Result(t, String),
+    rest: (t) -> Result(App, [String])
+  ) :: Result(App, [String]) do
+    Keeping.of_bot(name, note.close, make, rest)
+  end
+
+  pub fn grouped(note: Group, routes: [Route]) :: [Route], do: Entries.grouped(note, routes)
+
+  pub fn opened(note: AppOptions, routes: [Route]) :: Result(App, [String]) do
+    let made = note.made
+
+    if (made == nil) do
+      Opening.app(options(note), routes)
+    else
+      case made() do
+        {:error, why} -> {:error, ["made: #{why}"]}
+        {:ok, all} -> Opening.app(options(note), routes ++ List.flat_map(all, fn one -> one.routes end))
+      end
+    end
+  end
+
+  fn options(note: AppOptions) :: Opening.Said do
+    let words = note.words
+
+    %Opening.Said{
+      answer_ms: note.answer_ms,
+      run_ms: note.run_ms,
+      event_ms: note.event_ms,
+      most_runs: note.most_runs,
+      stop_ms: note.stop_ms,
+      details: note.details,
+      message_content: note.message_content,
+      intents: note.intents,
+      words: if (words == nil), do: &Trouble.words/2, else: words,
+      around: note.around,
+      cache: note.cache
+    }
+  end
+
+  # Opens the bot without connecting, as for tests. The error lists everything that is wrong.
+  pub fn open(type m) :: Result(App, String) when m: Program do
+    case Program.open(m) do
+      {:ok, app} -> {:ok, app}
+      {:error, faults} -> {:error, String.join(faults, "\n")}
+    end
+  end
+
+  # Opens the bot, registers its commands, connects, and returns when it is over. Exits with 1 if it cannot start.
+  # SIGTERM stops it gracefully, within `stop_ms`. `turns:` is for a bot on several machines: see `IdentifyTurns`.
+  pub fn run(type m, config: Result(BotConfig, String), turns: IdentifyTurn.Keeper? = nil) :: :ok when m: Program do
+    Whole.run(open(m), config, turns)
+  end
+
+  # Without a gateway, for interactions over HTTP. `registered:` is the result of `register`. `outlet:` is for tests.
+  pub fn start(
+    app: App,
+    config: BotConfig,
+    rest: Rest? = nil,
+    registered: Registry.Done? = nil,
+    outlet: Outlet? = nil
+  ) :: Result(Running, String) do
+    Whole.start(app, config, rest, registered, outlet)
+  end
+
+  # Handles what came. Interactions run in the background. For an event it returns when its functions end, to keep the
+  # order. Interactions missed while disconnected are not run, as their 3 seconds are over.
+  pub fn hear(running: Running, arrival: Arrival) :: :ok, do: Whole.hear(running, arrival)
+
+  # Stops accepting, waits `stop_ms` for running functions, and closes the values of the bot.
+  pub fn stop(running: Running) :: :ok, do: Whole.stop(running)
+
+  # Registers commands if they changed. Returns the changes, as "added /ban", and their ids.
+  pub fn register(app: App, config: BotConfig, rest: Rest) :: Result(Registry.Done, String) do
+    let fault = BotConfig.fault(config)
+
+    if (fault != nil) do
+      {:error, fault}
+    else
+      Registry.sync(rest, config.application, config.guild, App.commands(app))
+    end
+  end
+end

@@ -1,0 +1,70 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewThreadMessage do
+  pub struct @json(omit_nil: true)
+    content: String? = nil,
+    @json(omit_nil: true)
+    embeds: [Embed]? = nil,
+    @json(omit_nil: true)
+    allowed_mentions: AllowedMentions? = nil,
+    @json(omit_nil: true)
+    sticker_ids: [Id(Sticker)]? = nil,
+    @json(omit_nil: true)
+    components: [Component]? = nil,
+    @json(omit_nil: true)
+    flags: Flags(MessageFlag)? = nil,
+    @json(omit_nil: true)
+    attachments: [AttachmentNote]? = nil,
+    @json(omit_nil: true)
+    poll: NewPoll? = nil,
+    @json(omit_nil: true)
+    shared_client_theme: SharedTheme? = nil
+  derive Encode
+end
+
+impl Decode, for: NewThreadMessage do
+  pub fn decode(inout d) do
+    var one = %NewThreadMessage{}
+    var walk = Walk.start(
+      &d,
+      "NewThreadMessage",
+      [
+        "content",
+        "embeds",
+        "allowed_mentions",
+        "sticker_ids",
+        "components",
+        "flags",
+        "attachments",
+        "poll",
+        "shared_client_theme"
+      ],
+      0
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewThreadMessage, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.content = Walk.maybe_text(&walk, &d)
+        1 -> one.embeds = Walk.maybe(&walk, &d)
+        2 -> one.allowed_mentions = Walk.maybe(&walk, &d)
+        3 -> one.sticker_ids = Walk.maybe(&walk, &d)
+        4 -> one.components = Walk.maybe(&walk, &d)
+        5 -> one.flags = Walk.maybe(&walk, &d)
+        6 -> one.attachments = Walk.maybe(&walk, &d)
+        7 -> one.poll = Walk.maybe(&walk, &d)
+        _ -> one.shared_client_theme = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

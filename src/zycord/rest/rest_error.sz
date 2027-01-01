@@ -1,0 +1,47 @@
+from std.net.http import { Http }
+from std.codec import { DecodeError }
+
+# Why a request failed. Only with `:unsure` and `:server` may it have run, and then it is never retried, except a GET.
+mod RestError do
+  pub type RestError =
+    # Discord refused it, or redirected it.
+    | {:refused, Refusal}
+    # The limit opens too late: ms left. It did not run.
+    | {:limited, Int}
+    # Status 500 or above. May have run.
+    | {:server, Int}
+    # No answer. May have run.
+    | {:unsure, Http.Error}
+    # No connection. It did not run.
+    | {:unreachable, Http.Error}
+    # It ran, but the answer could not be decoded.
+    | {:unreadable, DecodeError} | {:unwritable, String}
+    # The search index is being built: retry after this many seconds.
+    | {:not_ready, Int}
+    # After a 401, nothing more is sent with this token.
+    | :token_refused
+    # The webhook was deleted.
+    | :webhook_gone
+    # `invalid` of the configuration was reached.
+    | :too_many_invalid
+    # `waiting` of the configuration was reached.
+    | :too_many_waiting | :closed
+
+  pub fn show(error: RestError) :: String do
+    case error do
+      {:refused, refusal} -> "Discord refused it: #{Refusal.show(refusal)}"
+      {:limited, ms} -> "its rate limit opens in #{ms} ms, and it may wait no more"
+      {:server, status} -> "Discord failed with #{status}; the request may have run"
+      {:unsure, why} -> "the answer did not come (#{why}); the request may have run"
+      {:unreachable, why} -> "no connection to Discord (#{why})"
+      {:unreadable, why} -> "the answer cannot be read: #{DecodeError.show(why)}"
+      {:unwritable, why} -> "the body cannot be written: #{why}"
+      {:not_ready, seconds} -> "the index of the search is not ready; ask again in #{seconds} s"
+      :token_refused -> "Discord refused the token before"
+      :webhook_gone -> "this webhook does not exist"
+      :too_many_invalid -> "too many answers 401, 403 and 429 in ten minutes"
+      :too_many_waiting -> "too many requests are waiting"
+      :closed -> "the client is closed"
+    end
+  end
+end

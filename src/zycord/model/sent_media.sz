@@ -1,0 +1,66 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod SentMedia do
+  pub struct
+    id: Id(Attachment),
+    url: String,
+    proxy_url: String? = nil,
+    width: Int? = nil,
+    height: Int? = nil,
+    placeholder: String? = nil,
+    placeholder_version: Int? = nil,
+    content_scan_metadata: ContentScanMetadata? = nil,
+    content_type: String? = nil,
+    flags: Flags(MediaFlag)? = nil,
+    attachment_id: Id(Attachment)? = nil
+end
+
+impl Decode, for: SentMedia do
+  pub fn decode(inout d) do
+    var one = %SentMedia{id: Id.of(0), url: ""}
+    var walk = Walk.start(
+      &d,
+      "SentMedia",
+      [
+        "id",
+        "url",
+        "proxy_url",
+        "width",
+        "height",
+        "placeholder",
+        "placeholder_version",
+        "content_scan_metadata",
+        "content_type",
+        "flags",
+        "attachment_id"
+      ],
+      3
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: SentMedia, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.url = Walk.text(&walk, &d)
+        2 -> one.proxy_url = Walk.maybe_text(&walk, &d)
+        3 -> one.width = Walk.maybe_int(&walk, &d)
+        4 -> one.height = Walk.maybe_int(&walk, &d)
+        5 -> one.placeholder = Walk.maybe_text(&walk, &d)
+        6 -> one.placeholder_version = Walk.maybe_int(&walk, &d)
+        7 -> one.content_scan_metadata = Walk.maybe(&walk, &d)
+        8 -> one.content_type = Walk.maybe_text(&walk, &d)
+        9 -> one.flags = Walk.maybe(&walk, &d)
+        _ -> one.attachment_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+      end
+    end
+    :ok
+  end
+end

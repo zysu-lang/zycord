@@ -1,0 +1,23 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode }
+
+mod ActivityLocation do
+  pub type ActivityLocation =
+    | {:guild_channel_location, GuildChannelLocation}
+    | {:private_channel_location, PrivateChannelLocation}
+    | {:other, Json.Value}
+end
+
+impl Decode, for: ActivityLocation do
+  pub fn decode(inout d) do
+    var ahead = d
+
+    case Tagged.text(&ahead, "kind") do
+      {:error, e} -> {:error, e}
+      {:ok, "gc"} -> Tagged.wrapped(&d, fn one: GuildChannelLocation -> {:guild_channel_location, one} end)
+      {:ok, "pc"} -> Tagged.wrapped(&d, fn one: PrivateChannelLocation -> {:private_channel_location, one} end)
+      {:ok, _} -> Tagged.wrapped(&d, fn one: Json.Value -> {:other, one} end)
+    end
+  end
+end

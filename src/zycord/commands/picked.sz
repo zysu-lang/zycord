@@ -1,0 +1,71 @@
+from zycord import { Member, Mentionable }
+from zycord.components import { Resolved }
+from zycord.model import { ComponentType, GuildChannel, Role, User }
+
+# The types for @Bot.picked: one item or a list.
+protocol Picked do
+  fn menu(type self) :: ComponentType
+
+  fn read(type self, values: [String], resolved: Resolved) :: Result(self, String)
+end
+
+# One picked item. A `String` comes from the client: check that it is one of yours.
+protocol Pickable do
+  fn kind(type self) :: ComponentType
+end
+
+impl Pickable, for: String do
+  fn kind(type self), do: :string_select
+end
+
+impl Pickable, for: User do
+  fn kind(type self), do: :user_select
+end
+
+impl Pickable, for: Member do
+  fn kind(type self), do: :user_select
+end
+
+impl Pickable, for: Role do
+  fn kind(type self), do: :role_select
+end
+
+impl Pickable, for: GuildChannel do
+  fn kind(type self), do: :channel_select
+end
+
+impl Pickable, for: Mentionable do
+  fn kind(type self), do: :mentionable_select
+end
+
+impl Picked, for: [t] when t: Pickable, t: OptionValue do
+  fn menu(type self), do: Pickable.kind(t)
+
+  fn read(type self, values, resolved), do: all(values, resolved, [])
+
+  fn all(values: [String], resolved: Resolved, sink found: [t]) :: Result([t], String) when t: OptionValue do
+    case values do
+      [] ->
+        {:ok, List.reverse(found)}
+
+      [first | rest] ->
+        let read: Result(t, String) = OptionValue.read(t, {:text, copy first}, resolved)
+
+        case read do
+          {:ok, one} -> all(rest, resolved, [one | found])
+          {:error, why} -> {:error, why}
+        end
+    end
+  end
+end
+
+impl Picked, for: t when t: Pickable, t: OptionValue do
+  fn menu(type self), do: Pickable.kind(t)
+
+  fn read(type self, values, resolved) do
+    case values do
+      [one] -> OptionValue.read(t, {:text, copy one}, resolved)
+      _ -> {:error, "exactly one is needed"}
+    end
+  end
+end

@@ -1,0 +1,19 @@
+from std.codec import { Decode, Decoder }
+
+# A field whose presence, always with null, is the information.
+mod Mark do
+  pub type Mark = :present | :absent
+end
+
+impl Decode, for: Mark do
+  pub fn decode(inout d) do
+    if (Decoder.null?(&d)) do
+      {:ok, :present}
+    else
+      case Decoder.skip_value(&d) do
+        {:ok, _} -> {:ok, :present}
+        {:error, e} -> {:error, e}
+      end
+    end
+  end
+end

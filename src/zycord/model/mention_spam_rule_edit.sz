@@ -1,0 +1,23 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+
+mod MentionSpamRuleEdit do
+  pub struct @json(omit_nil: true)
+    name: String? = nil,
+    @json(omit_nil: true)
+    event_type: RuleEventType? = nil,
+    @json(omit_nil: true)
+    actions: Change([NewRuleAction])? = nil,
+    @json(omit_nil: true)
+    enabled: Change(Bool)? = nil,
+    @json(omit_nil: true)
+    exempt_roles: Change([Id(Role)])? = nil,
+    @json(omit_nil: true)
+    exempt_channels: Change([Id(Channel)])? = nil,
+    @json(omit_nil: true)
+    trigger_type: RuleTriggerType? = nil,
+    @json(omit_nil: true)
+    trigger_metadata: Change(NewMentionSpamTrigger)? = nil
+  derive Encode
+end

@@ -1,0 +1,192 @@
+from std.text import { Json }
+from std.codec import { Decode, DecodeError }
+from zycord.gateway.events import { InteractionData }
+
+# Decodes a submitted form. It comes from the client, so all limits are checked again. Errors are shown to the person.
+mod FormReader do
+  pub fn read(
+    shape: FormShape,
+    parts: [InteractionData.SentPart],
+    resolved: Resolved,
+    type t
+  ) :: Result(t, String) when t: Decode do
+    with {:ok, pairs} <- fields(shape.fields, flat(parts), resolved, []) do
+      case Json.encode(whole(pairs)) do
+        {:error, why} ->
+          {:error, why}
+
+        {:ok, text} ->
+          case Json.decode(t, text) do
+            {:ok, form} -> {:ok, form}
+            {:error, why} -> {:error, "This form cannot be read: #{DecodeError.message(why)}"}
+          end
+      end
+    end
+  end
+
+  fn whole(pairs: [{String, Json.Value}]) :: Json.Value, do: {:object, Map.from_pairs(pairs)}
+
+  fn flat(parts: [InteractionData.SentPart]) :: [InteractionData.SentPart] do
+    List.flat_map(parts, fn part ->
+      let inside = part.component
+
+      [part] ++ if (inside == nil), do: flat(part.components), else: flat([inside])
+    end)
+  end
+
+  fn fields(
+    left: [FormField],
+    parts: [InteractionData.SentPart],
+    resolved: Resolved,
+    sink found: [{String, Json.Value}]
+  ) :: Result([{String, Json.Value}], String) do
+    case left do
+      [] ->
+        {:ok, found}
+
+      [field | rest] ->
+        let sent = List.find(parts, fn part -> part.custom_id == field.name end)
+
+        case if (sent == nil), do: {:ok, nil}, else: value(field, sent, resolved) do
+          {:error, why} -> {:error, "#{FormField.label(field)}: #{why}"}
+          {:ok, nil} when field.required -> {:error, "#{FormField.label(field)}: it is missing"}
+          {:ok, nil} -> fields(rest, parts, resolved, found)
+          {:ok, value} -> fields(rest, parts, resolved, [{field.name, value} | found])
+        end
+    end
+  end
+
+  fn value(field: FormField, part: InteractionData.SentPart, resolved: Resolved) :: Result(Json.Value?, String) do
+    case field.kind do
+      :bool -> flag(part.value)
+      :text -> text(field, written(part.value))
+      :int -> int(field, written(part.value))
+      :float -> float(written(part.value))
+      {:pick, _} -> picked(field, chosen(part))
+      {:picks, _} -> some(field, part.values, fn one -> choice(field, one) end)
+      {:one, thing} -> one(part.values, fn id -> beside(thing, id, resolved) end)
+      {:some, thing} -> some(field, part.values, fn id -> beside(thing, id, resolved) end)
+    end
+  end
+
+  fn flag(value: Json.Value?) :: Result(Json.Value?, String) do
+    case value do
+      {:bool, on} -> {:ok, {:bool, on}}
+      _ -> {:ok, {:bool, false}}
+    end
+  end
+
+  fn written(value: Json.Value?) :: String? do
+    case value do
+      {:text, ""} -> nil
+      {:text, said} -> said
+      _ -> nil
+    end
+  end
+
+  fn chosen(part: InteractionData.SentPart) :: String? do
+    case {part.values, part.value} do
+      {[first | _], _} -> first
+      {[], {:text, said}} -> said
+      _ -> nil
+    end
+  end
+
+  fn text(field: FormField, said: String?) :: Result(Json.Value?, String) do
+    let min = field.note.min
+    let max = field.note.max
+
+    case said do
+      nil -> {:ok, nil}
+      found when min != nil and String.length(found) < min -> {:error, "at least #{min} characters"}
+      found when max != nil and String.length(found) > max -> {:error, "at most #{max} characters"}
+      found -> {:ok, {:text, found}}
+    end
+  end
+
+  fn int(field: FormField, said: String?) :: Result(Json.Value?, String) do
+    let min = field.note.min
+    let max = field.note.max
+
+    if (said == nil) do
+      {:ok, nil}
+    else
+      case String.to_int(String.trim(said)) do
+        nil -> {:error, "write a whole number, as 12"}
+        n when min != nil and n < min -> {:error, "at least #{min}"}
+        n when max != nil and n > max -> {:error, "at most #{max}"}
+        n -> {:ok, {:int, n}}
+      end
+    end
+  end
+
+  fn float(said: String?) :: Result(Json.Value?, String) do
+    if (said == nil) do
+      {:ok, nil}
+    else
+      case String.to_float(String.replace(String.trim(said), ",", ".")) do
+        nil -> {:error, "write a number, as 1.5"}
+        n -> {:ok, {:number, "#{n}"}}
+      end
+    end
+  end
+
+  fn picked(field: FormField, said: String?) :: Result(Json.Value?, String) do
+    if (said == nil), do: {:ok, nil}, else: known(choice(field, said))
+  end
+
+  fn known(value: Json.Value?) :: Result(Json.Value?, String) do
+    if (value == nil), do: {:error, "this is not one of the choices"}, else: {:ok, value}
+  end
+
+  fn choice(field: FormField, said: String) :: Json.Value? do
+    if (List.any?(field.choices, fn one -> one.value == said end)), do: {:text, copy said}, else: nil
+  end
+
+  fn one(ids: [String], read: (String) -> Json.Value?) :: Result(Json.Value?, String) do
+    case ids do
+      [] -> {:ok, nil}
+      [first | _] -> known(read(first))
+    end
+  end
+
+  fn some(field: FormField, all: [String], read: (String) -> Json.Value?) :: Result(Json.Value?, String) do
+    let count = List.length(all)
+    let max = field.note.max
+    let min = field.note.min
+
+    cond do
+      count == 0 and not field.required -> {:ok, nil}
+      min != nil and count < min -> {:error, "at least #{min}"}
+      max != nil and count > max -> {:error, "at most #{max}"}
+      true -> listed(all, read, [])
+    end
+  end
+
+  fn listed(all: [String], read: (String) -> Json.Value?, sink found: [Json.Value]) :: Result(Json.Value?, String) do
+    case all do
+      [] ->
+        {:ok, {:array, List.reverse(found)}}
+
+      [first | rest] ->
+        let value = read(first)
+
+        if (value == nil), do: {:error, "this is not one of the choices"}, else: listed(rest, read, [value | found])
+    end
+  end
+
+  fn beside(thing: FormKind.Thing, id: String, resolved: Resolved) :: Json.Value? do
+    if (thing == :mentionable) do
+      let user = Resolved.find(resolved, "users", id)
+      let role = Resolved.find(resolved, "roles", id)
+
+      if (user != nil), do: tagged("user", user), else: if (role != nil), do: tagged("role", role), else: nil
+    else
+      Resolved.find(resolved, FormKind.place(thing), id)
+    end
+  end
+
+  fn tagged(kind: String, value: Json.Value) :: Json.Value do
+    whole([{"type", {:text, kind}}, {"value", value}])
+  end
+end

@@ -1,0 +1,11 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+
+mod WidgetSettingsEdit do
+  pub struct @json(omit_nil: true)
+    channel_id: Change(Id(Channel))? = nil,
+    @json(omit_nil: true)
+    enabled: Change(Bool)? = nil
+  derive Encode
+end

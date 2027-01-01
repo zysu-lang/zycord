@@ -1,0 +1,71 @@
+from std.io import { Log }
+from std.os import { Clock, Processes }
+
+# Ids of interactions over HTTP, against replays. Kept in memory as long as their signature is valid; other machines do
+# not know them. Two generations: when the new one is old enough or has `most / 2` ids, it replaces the old one.
+mod Once do
+  pub type Message = {:first, String, Reply(Bool)} | :close
+
+  type Ids = %{String => Bool}
+
+  pub fn start(ms: Int, most: Int) :: Pid(Message) do
+    let once: Pid(Message) = spawn fn -> keeping(ms, Int.max(1, most / 2), Map.new(), Map.new(), now()) end
+
+    Processes.tie(once, self())
+    once
+  end
+
+  pub fn close(once: Pid(Message)) :: :ok do
+    send once, :close
+    :ok
+  end
+
+  pub fn first?(once: Pid(Message), id: String) :: Bool do
+    case try_call(once, fn asker -> {:first, id, asker} end, timeout: -1) do
+      {:ok, first} -> first
+
+      # If unknown, do not run it.
+      {:error, _} -> false
+    end
+  end
+
+  fn keeping(ms: Int, half: Int, sink new: Ids, sink old: Ids, begun: Int) :: :ok receives Message do
+    receive do
+      :close ->
+        :ok
+
+      {:first, id, asker} ->
+        let late = now() - begun >= ms
+        let full = Map.size(new) >= half
+
+        if (full and not late) do
+          Log.warning(
+            "over HTTP come more than #{half} interactions in #{ms / 1000} s: the oldest ids are " <>
+              "forgotten, and one of them could be sent again"
+          )
+        end
+        if (late or full) do
+          asked(ms, half, Map.new(), new, now(), id, asker)
+        else
+          asked(ms, half, new, old, begun, id, asker)
+        end
+    end
+  end
+
+  fn asked(
+    ms: Int,
+    half: Int,
+    sink new: Ids,
+    sink old: Ids,
+    begun: Int,
+    id: String,
+    sink asker: Reply(Bool)
+  ) :: :ok receives Message do
+    let seen = Map.has?(new, id) or Map.has?(old, id)
+
+    reply asker, not seen
+    keeping(ms, half, if (seen), do: new, else: Map.put(new, id, true), old, begun)
+  end
+
+  fn now() :: Int, do: Clock.monotonic_ns() / 1000000
+end

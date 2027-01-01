@@ -1,0 +1,66 @@
+from std.io import { Log }
+from zycord.commands import { OptionDecl, OptionValue, Reading }
+from zycord.model import { Attachment, GuildChannel, Role, User }
+
+# Reads the options of `Command.new`. They are already valid, so a wrong name or type is a bug and ends this use.
+#
+#   let count = Options.int(given, "count")
+#   let who = Options.maybe(given, "who", User)
+mod Options do
+  pub fn text(given: Turn, name: String) :: String, do: needed(given, name, String)
+
+  pub fn int(given: Turn, name: String) :: Int, do: needed(given, name, Int)
+
+  pub fn float(given: Turn, name: String) :: Float, do: needed(given, name, Float)
+
+  pub fn bool(given: Turn, name: String) :: Bool, do: needed(given, name, Bool)
+
+  pub fn user(given: Turn, name: String) :: User, do: needed(given, name, User)
+
+  pub fn member(given: Turn, name: String) :: Member, do: needed(given, name, Member)
+
+  pub fn role(given: Turn, name: String) :: Role, do: needed(given, name, Role)
+
+  pub fn channel(given: Turn, name: String) :: GuildChannel, do: needed(given, name, GuildChannel)
+
+  pub fn mentionable(given: Turn, name: String) :: Mentionable, do: needed(given, name, Mentionable)
+
+  pub fn file(given: Turn, name: String) :: Attachment, do: needed(given, name, Attachment)
+
+  pub fn maybe(given: Turn, name: String, type t) :: t? when t: OptionValue do
+    case Map.get(given.options, name) do
+      nil -> nil
+
+      value ->
+        case OptionValue.read(t, value, given.resolved) do
+          {:ok, read} -> read
+
+          {:error, _} ->
+            lost("#{given.owner}: the option \"#{name}\" is not of the type that was asked")
+        end
+    end
+  end
+
+  fn needed(given: Turn, name: String, type t) :: t when t: OptionValue do
+    case maybe(given, name, t) do
+      nil -> lost("#{given.owner}: nobody filled the option \"#{name}\"; read it with Options.maybe")
+      value -> value
+    end
+  end
+
+  fn lost(why: String) :: Never do
+    Log.error(why)
+    exit(:wrong_option)
+  end
+
+  pub fn fault(given: Turn, option: OptionDecl) :: String? do
+    case Map.get(given.options, option.name) do
+      nil -> if (option.required), do: "#{option.name} is missing.", else: nil
+
+      value ->
+        let why = Reading.fault(option, value, given.resolved)
+
+        if (why == nil), do: nil, else: "#{option.name}: #{why}."
+    end
+  end
+end

@@ -1,0 +1,139 @@
+# A hash table with slots in leaves of 32, so changing a shared table copies one leaf and the list of leaves.
+mod Table do
+  pub struct Table(t) do
+    leaves: Array(Array([Cell(t)]))
+    size: Int
+  end
+
+  pub struct Cell(t) do
+    key: Int
+    value: t
+  end
+
+  const width: Int = 32
+
+  pub fn new() :: Table(t) do
+    let leaves: Array(Array([Cell(t)])) = Array.new()
+
+    %Table{leaves: leaves, size: 0}
+  end
+
+  pub fn of(items: [t], key: (t) -> Int) :: Table(t) do
+    var table: Table(t) = new()
+
+    for (item in items) do
+      put(&table, key(item), item)
+    end
+    table
+  end
+
+  pub fn size(table: Table(t)) :: Int, do: table.size
+
+  pub fn get(table: Table(t), key: Int) :: t?, do: found(cells(table, key), key)
+
+  pub fn has?(table: Table(t), key: Int) :: Bool, do: List.any?(cells(table, key), fn cell -> cell.key == key end)
+
+  pub fn values(table: Table(t)) :: [t], do: fold(table, [], fn _, value, all -> [value | all] end)
+
+  pub fn keys(table: Table(t)) :: [Int], do: fold(table, [], fn key, _, all -> [key | all] end)
+
+  pub fn fold(table: Table(t), start: r, join: (Int, t, r) -> r) :: r do
+    Array.reduce(table.leaves, start, fn leaf, all ->
+      Array.reduce(leaf, all, fn cells, some ->
+        List.reduce(cells, some, fn cell, one -> join(cell.key, cell.value, one) end)
+      end)
+    end)
+  end
+
+  pub fn put(inout table: Table(t), key: Int, value: t) :: :ok do
+    if (table.size >= Array.length(table.leaves) * width) do
+      grown(&table)
+    end
+    let before = cells(table, key)
+    let left = others(before, key)
+
+    if (List.length(left) == List.length(before)) do
+      table.size = table.size + 1
+    end
+    set(&table, key, [%Cell{key: key, value: value} | left])
+  end
+
+  pub fn delete(inout table: Table(t), key: Int) :: :ok do
+    let before = cells(table, key)
+    let left = others(before, key)
+
+    if (List.length(left) != List.length(before)) do
+      set(&table, key, left)
+      table.size = table.size - 1
+    end
+    :ok
+  end
+
+  # Takes it out, so that it can change in place. `put` returns it.
+  pub fn take(inout table: Table(t), key: Int) :: t? do
+    let value = get(table, key)
+
+    delete(&table, key)
+    value
+  end
+
+  fn cells(table: Table(t), key: Int) :: [Cell(t)] do
+    let leaves = Array.length(table.leaves)
+
+    if (leaves == 0) do
+      []
+    else
+      let at = place(key, leaves)
+
+      Array.at(Array.at(table.leaves, at / width), at &&& width - 1)
+    end
+  end
+
+  fn found(cells: [Cell(t)], key: Int) :: t? do
+    case cells do
+      [] -> nil
+      [cell | _] when cell.key == key -> cell.value
+      [_ | rest] -> found(rest, key)
+    end
+  end
+
+  fn others(cells: [Cell(t)], key: Int) :: [Cell(t)] do
+    case cells do
+      [] -> []
+      [cell] -> if (cell.key == key), do: [], else: cells
+      _ -> List.filter(cells, fn cell -> cell.key != key end)
+    end
+  end
+
+  # The leaf is taken out while it changes, or it would be copied.
+  fn set(inout table: Table(t), key: Int, cells: [Cell(t)]) :: :ok do
+    let none: Array([Cell(t)]) = Array.new()
+    let at = place(key, Array.length(table.leaves))
+    let leaf = Array.at(table.leaves, at / width)
+
+    table.leaves = Array.set(table.leaves, at / width, none)
+    table.leaves = Array.set(table.leaves, at / width, Array.set(leaf, at &&& width - 1, cells))
+    :ok
+  end
+
+  fn grown(inout table: Table(t)) :: :ok do
+    let was = table
+    let leaves = Int.max(1, Array.length(was.leaves) * 2)
+    let empty: [Cell(t)] = []
+
+    table.leaves = Array.map(Array.fill(leaves, 0), fn _ -> Array.fill(width, empty) end)
+    for (key in keys(was)) do
+      case get(was, key) do
+        nil -> :ok
+        value -> set(&table, key, [%Cell{key: key, value: value} | cells(table, key)])
+      end
+    end
+    :ok
+  end
+
+  fn place(key: Int, leaves: Int) :: Int do
+    let mixed = key *% -7046029254386353131
+
+    (mixed ^^^ (mixed >>> 32)) &&& leaves * width - 1
+  end
+end

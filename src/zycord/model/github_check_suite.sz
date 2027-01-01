@@ -1,0 +1,41 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod GithubCheckSuite do
+  pub struct @json(omit_nil: true)
+    conclusion: String? = nil,
+    @json(omit_nil: true)
+    head_branch: String? = nil,
+    head_sha: String,
+    @json(omit_nil: true)
+    pull_requests: [GithubCheckPullRequest]? = nil,
+    app: GithubCheckApp
+  derive Encode
+end
+
+impl Decode, for: GithubCheckSuite do
+  pub fn decode(inout d) do
+    var one = %GithubCheckSuite{head_sha: "", app: %GithubCheckApp{name: ""}}
+    var walk = Walk.start(&d, "GithubCheckSuite", ["conclusion", "head_branch", "head_sha", "pull_requests", "app"], 20)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: GithubCheckSuite, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.conclusion = Walk.maybe_text(&walk, &d)
+        1 -> one.head_branch = Walk.maybe_text(&walk, &d)
+        2 -> one.head_sha = Walk.text(&walk, &d)
+        3 -> one.pull_requests = Walk.maybe(&walk, &d)
+        _ -> one.app = Walk.value(&walk, &d, one.app)
+      end
+    end
+    :ok
+  end
+end

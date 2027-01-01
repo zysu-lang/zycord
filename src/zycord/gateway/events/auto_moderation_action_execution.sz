@@ -1,0 +1,23 @@
+from std.codec import { Decode }
+from zycord.model import { Channel, Guild, Id, Message, ModerationRule, RuleAction, RuleTriggerType, User }
+
+mod AutoModerationActionExecution do
+  pub struct
+    guild_id: Id(Guild),
+    action: RuleAction,
+    rule_id: Id(ModerationRule),
+    rule_trigger_type: RuleTriggerType,
+    user_id: Id(User),
+    channel_id: Id(Channel)? = nil,
+    message_id: Id(Message)? = nil,
+    alert_system_message_id: Id(Message)? = nil,
+    # Empty without :message_content.
+    content: String? = nil,
+    matched_content: String? = nil,
+    matched_keyword: String? = nil
+  derive Decode
+end
+
+impl GatewayEvent, for: AutoModerationActionExecution do
+  pub fn name(type self), do: :auto_moderation_action_execution
+end

@@ -1,0 +1,79 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.time import { Timestamptz }
+from std.codec import { Decode, Decoder }
+
+mod Member do
+  pub struct
+    avatar: String? = nil,
+    avatar_decoration_data: UserAvatarDecoration? = nil,
+    banner: String? = nil,
+    # End of the timeout. nil or in the past when there is none.
+    communication_disabled_until: Timestamptz? = nil,
+    flags: Flags(MemberFlag),
+    joined_at: Timestamptz?,
+    nick: String? = nil,
+    # Has not passed Membership Screening yet.
+    pending: Bool? = nil,
+    # Since when they boost the guild.
+    premium_since: Timestamptz? = nil,
+    roles: [Id(Role)],
+    collectibles: UserCollectibles? = nil,
+    user: User? = nil,
+    mute: Bool,
+    deaf: Bool
+end
+
+impl Decode, for: Member do
+  pub fn decode(inout d) do
+    var one = %Member{flags: Flags.none(), joined_at: nil, roles: [], mute: false, deaf: false}
+    var walk = Walk.start(
+      &d,
+      "Member",
+      [
+        "avatar",
+        "avatar_decoration_data",
+        "banner",
+        "communication_disabled_until",
+        "flags",
+        "joined_at",
+        "nick",
+        "pending",
+        "premium_since",
+        "roles",
+        "collectibles",
+        "user",
+        "mute",
+        "deaf"
+      ],
+      12816
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: Member, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.avatar = Walk.maybe_text(&walk, &d)
+        1 -> one.avatar_decoration_data = Walk.maybe(&walk, &d)
+        2 -> one.banner = Walk.maybe_text(&walk, &d)
+        3 -> one.communication_disabled_until = Walk.maybe(&walk, &d)
+        4 -> one.flags = Walk.flags_of(Walk.flags(&walk, &d))
+        5 -> one.joined_at = Walk.maybe(&walk, &d)
+        6 -> one.nick = Walk.maybe_text(&walk, &d)
+        7 -> one.pending = Walk.maybe_bool(&walk, &d)
+        8 -> one.premium_since = Walk.maybe(&walk, &d)
+        9 -> one.roles = Walk.value(&walk, &d, one.roles)
+        10 -> one.collectibles = Walk.maybe(&walk, &d)
+        11 -> one.user = Walk.maybe(&walk, &d)
+        12 -> one.mute = Walk.bool(&walk, &d)
+        _ -> one.deaf = Walk.bool(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

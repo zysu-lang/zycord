@@ -1,0 +1,43 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod WebhookType do
+  pub type WebhookType =
+    # Posts with a token.
+    | :guild_incoming
+    # Internal: posts what a followed channel publishes.
+    | :channel_follower
+    # For interactions.
+    | :application_incoming | {:unknown, Int}
+
+  pub fn code(value: WebhookType) :: Int do
+    case value do
+      :guild_incoming -> 1
+      :channel_follower -> 2
+      :application_incoming -> 3
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: WebhookType do
+    case code do
+      1 -> :guild_incoming
+      2 -> :channel_follower
+      3 -> :application_incoming
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: WebhookType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, WebhookType.code(value))
+end
+
+impl Decode, for: WebhookType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, WebhookType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

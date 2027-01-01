@@ -1,0 +1,4 @@
+# For ids that may be of several kinds, as an audit log target. `Id.same` converts them.
+mod Entity do
+  pub type Entity = :entity
+end

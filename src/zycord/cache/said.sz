@@ -1,0 +1,55 @@
+# A message record: a `Packed` followed by a fixed tail. Built once, when the event is read, so long messages are not
+# copied.
+mod Said do
+  pub struct
+    key: Int,
+    guild: Int,
+    stamp: Stamp,
+    record: String
+
+  # Tail: server, channel, shard, shard count, session, and whether the connection was lost since, so it may be stale.
+  const tail: Int = 29
+
+  pub fn made(key: Int, guild: Int, stamp: Stamp, sink text: String) :: Said do
+    let channel = Packed.id(text, Packed.find(text, Fields.channel_id), 0, guild)
+
+    %Said{key: key, guild: guild, stamp: stamp, record: ended(text, {guild, channel}, stamp, false)}
+  end
+
+  fn ended(sink text: String, place: {Int, Int}, stamp: Stamp, old: Bool) :: String do
+    let {guild, channel} = place
+    let placed = Octets.add(Octets.add(text, guild, 8), channel, 8)
+    let stamped = Octets.add(Octets.add(Octets.add(placed, stamp.shard, 3), stamp.count, 3), stamp.session, 6)
+    let all = String.byte_appended(stamped, if (old), do: 1, else: 0)
+
+    String.slice(all, 0, String.byte_size(all))
+  end
+
+  pub fn aged(record: String) :: String do
+    String.byte_appended(String.slice(record, 0, String.byte_size(record) - 1), 1)
+  end
+
+  pub fn guild(text: String, past: Int) :: Int, do: Octets.whole(text, past - tail)
+
+  pub fn channel(text: String, past: Int) :: Int, do: Octets.whole(text, past - tail + 8)
+
+  pub fn stamp(record: String) :: Stamp do
+    let at = String.byte_size(record) - tail + 16
+
+    %Stamp{
+      shard: Octets.read(record, at, 3),
+      count: Octets.read(record, at + 3, 3),
+      session: Octets.read(record, at + 6, 6)
+    }
+  end
+
+  pub fn old?(record: String) :: Bool, do: String.byte_at(record, String.byte_size(record) - 1) == 1
+
+  pub fn text(record: String) :: String, do: String.slice(record, 0, String.byte_size(record) - tail)
+
+  pub fn thing(key: Int, record: String) :: Thing do
+    %Thing{key: key, guild: guild(record, String.byte_size(record)), text: text(record)}
+  end
+
+  pub fn weight(record: String) :: Int, do: String.byte_size(record) + 16
+end

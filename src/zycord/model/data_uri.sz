@@ -1,0 +1,29 @@
+from std.text import { Base64 }
+from std.codec import { Decode, Encode, Encoder }
+
+# An image or sound inside JSON (RFC 2397).
+mod DataUri do
+  pub struct text: String
+
+  pub fn png(image: Binary) :: DataUri, do: of("image/png", image)
+
+  pub fn jpeg(image: Binary) :: DataUri, do: of("image/jpeg", image)
+
+  pub fn gif(image: Binary) :: DataUri, do: of("image/gif", image)
+
+  pub fn mp3(sound: Binary) :: DataUri, do: of("audio/mpeg", sound)
+
+  pub fn ogg(sound: Binary) :: DataUri, do: of("audio/ogg", sound)
+
+  pub fn of(media: String, bytes: Binary) :: DataUri do
+    %DataUri{text: "data:#{media};base64,#{Base64.encode(bytes)}"}
+  end
+end
+
+impl Encode, for: DataUri do
+  pub fn encode(uri, inout e), do: Encoder.string(&e, uri.text)
+end
+
+impl Decode, for: DataUri do
+  pub fn decode(inout d), do: Tagged.wrapped(&d, fn text: String -> %DataUri{text: text} end)
+end

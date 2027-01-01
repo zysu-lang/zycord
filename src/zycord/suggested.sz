@@ -1,0 +1,20 @@
+# What @Bot.suggests functions may return in a list.
+protocol Suggested do
+  fn suggestion(value: self) :: Suggestion
+end
+
+impl Suggested, for: Suggestion do
+  fn suggestion(value), do: value
+end
+
+impl Suggested, for: String do
+  fn suggestion(value), do: Suggestion.text(value, value)
+end
+
+impl Suggested, for: Int do
+  fn suggestion(value), do: Suggestion.int("#{value}", value)
+end
+
+impl Suggested, for: Float do
+  fn suggestion(value), do: Suggestion.float("#{value}", value)
+end

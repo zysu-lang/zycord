@@ -1,0 +1,137 @@
+from std.os import { Process }
+from zycord.rest import { Token }
+from zycord.gateway import { Sharding }
+from zycord.cache import { CacheOptions }
+from std.crypto import { Hmac, VerifyingKey }
+from zycord.model import { Application, Guild, Id, User }
+
+# The identity and secrets of a bot. Hidden fields never appear in "#{config}".
+mod BotConfig do
+  pub struct
+    # From the developer portal, under Bot.
+    hidden token: String,
+    # Signs custom_ids. Derived from the token when nil, so a new token then invalidates old buttons.
+    hidden key: String? = nil,
+    # For interactions over HTTP.
+    public_key: String? = nil,
+    # Oldest signature accepted over HTTP, against replays.
+    signature_ms: Int = 300000,
+    # Interaction ids remembered over HTTP, against replays. Beyond this the oldest are forgotten, and logged.
+    signature_ids: Int = 100000,
+    application: Id(Application)? = nil,
+    # For `owner_only: true`. Empty asks Discord.
+    owners: [Id(User)] = [],
+    # Registers commands only in this server, where they appear at once. For development.
+    guild: Id(Guild)? = nil,
+    register: Bool = true,
+    # `:auto`, `{:all, 8}`, or `{[0, 1, 2], 16}` for the shards of this machine.
+    shards: Sharding = :auto,
+    cache: CacheOptions? = nil,
+    # For a proxy or a test.
+    address: String = "https://discord.com/api/v10"
+
+  # Reads DISCORD_TOKEN and, optionally, DISCORD_KEY, DISCORD_PUBLIC_KEY, DISCORD_GUILD, ZYCORD_SHARDS and ZYCORD_API.
+  pub fn from_env() :: Result(BotConfig, String) do
+    let guild = Process.env("DISCORD_GUILD")
+    let server: Id(Guild)? = if (guild == nil or guild == ""), do: nil, else: Id.parse(guild)
+
+    let written = Process.env("ZYCORD_SHARDS")
+
+    with {:ok, shards} <- ShardText.read(if (written == nil), do: "auto", else: written) do
+      from_token(guild, server, shards)
+    end
+  end
+
+  fn from_token(guild: String?, server: Id(Guild)?, shards: Sharding) :: Result(BotConfig, String) do
+    let api = Process.env("ZYCORD_API")
+
+    case Process.env("DISCORD_TOKEN") do
+      nil -> {:error, "there is no DISCORD_TOKEN in the environment"}
+
+      "" -> {:error, "DISCORD_TOKEN is empty"}
+
+      _ when guild != nil and guild != "" and server == nil -> {:error, "DISCORD_GUILD is not the id of a server"}
+
+      token ->
+        let made = %BotConfig{
+          token: token,
+          key: Process.env("DISCORD_KEY"),
+          public_key: Process.env("DISCORD_PUBLIC_KEY"),
+          guild: server,
+          shards: shards
+        }
+
+        {:ok, if (api == nil or api == ""), do: made, else: %BotConfig{made | address: api}}
+    end
+  end
+
+  pub fn cache_options(config: BotConfig) :: CacheOptions do
+    let given = config.cache
+
+    if (given == nil), do: %CacheOptions{}, else: given
+  end
+
+  pub fn fault(config: BotConfig) :: String? do
+    let key = config.key
+    let cache = CacheOptions.fault(cache_options(config))
+
+    cond do
+      config.token == "" -> "the token is empty"
+
+      key != nil and String.byte_size(key) < 32 ->
+        "key: is shorter than 32 letters; make one with `openssl rand -hex 32`"
+
+      config.signature_ms < 1000 -> "signature_ms: #{config.signature_ms} is under 1000, and no request comes so fast"
+
+      config.signature_ids < 2 -> "signature_ids: #{config.signature_ids} keeps nothing; it is at least 2"
+
+      cache != nil -> cache
+
+      not String.starts_with?(config.address, "https://") and not String.starts_with?(config.address, "http://") ->
+        "address: does not begin with https://"
+
+      true ->
+        case public_key(config) do
+          {:ok, _} -> ShardText.fault(config.shards)
+          {:error, why} -> why
+        end
+    end
+  end
+
+  pub fn online_fault(config: BotConfig) :: String? do
+    let why = fault(config)
+
+    if (why != nil), do: why, else: Token.fault(config.token)
+  end
+
+  pub fn public_key(config: BotConfig) :: Result(VerifyingKey?, String) do
+    let written = config.public_key
+
+    if (written == nil or written == "") do
+      {:ok, nil}
+    else
+      case Octets.read(written) do
+        nil -> {:error, "public_key: is not in hexadecimal; copy it from the page of the app"}
+
+        octets ->
+          case VerifyingKey.from_ed25519(octets) do
+            {:ok, key} -> {:ok, key}
+            {:error, _} -> {:error, "public_key: is not a key of Ed25519; copy it from the page of the app"}
+          end
+      end
+    end
+  end
+
+  # The signing key. The token cannot be recovered from a derived one.
+  pub fn seal(config: BotConfig) :: Hmac do
+    let key = config.key
+
+    if (key != nil) do
+      Hmac.ready(Binary.from_string(key))
+    else
+      let made = Hmac.sha256(Binary.from_string(config.token), Binary.from_string("zycord custom_id key"))
+
+      Hmac.ready(made)
+    end
+  end
+end

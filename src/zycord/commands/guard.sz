@@ -1,0 +1,32 @@
+from zycord.model import { InteractionContextType, Permission }
+
+# Conditions that the bot itself checks on each use.
+mod Guard do
+  # What a limit is counted per.
+  pub type Who = :user | :server | :channel | :everybody
+
+  pub struct
+    # Empty: anywhere. Discord hides it elsewhere, and the bot checks again.
+    places: [InteractionContextType] = [],
+    needs: [Permission] = [],
+    bot_needs: [Permission] = [],
+    roles: [Int] = [],
+    owner_only: Bool = false,
+    cooldown: {Int, Int, Who}? = nil,
+    most_at_once: {Int, Who}? = nil
+
+  pub fn faults(guard: Guard) :: [String] do
+    let often = case guard.cooldown do
+      {times, ms, _} when times < 1 or ms < 1 ->
+        ["cooldown: {#{times}, #{ms}, ...} needs at least one use in at least 1 ms"]
+
+      _ -> []
+    end
+    let together = case guard.most_at_once do
+      {most, _} when most < 1 -> ["most_at_once: {#{most}, ...} lets nobody use it; it is at least 1"]
+      _ -> []
+    end
+
+    often ++ together
+  end
+end

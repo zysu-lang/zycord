@@ -1,0 +1,17 @@
+from zycord import { Bot }
+
+# A field of a form record, with its @Bot.field.
+mod FormField do
+  pub struct
+    name: String,
+    kind: FormKind,
+    note: Bot.Field,
+    required: Bool,
+    choices: [Choice] = []
+
+  pub fn label(field: FormField) :: String do
+    let said = field.note.label
+
+    if (said == ""), do: field.name, else: said
+  end
+end

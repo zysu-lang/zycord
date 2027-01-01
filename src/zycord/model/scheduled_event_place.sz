@@ -1,0 +1,39 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod ScheduledEventPlace do
+  pub type ScheduledEventPlace = :none | :stage_instance | :voice | :external | {:unknown, Int}
+
+  pub fn code(value: ScheduledEventPlace) :: Int do
+    case value do
+      :none -> 0
+      :stage_instance -> 1
+      :voice -> 2
+      :external -> 3
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: ScheduledEventPlace do
+    case code do
+      0 -> :none
+      1 -> :stage_instance
+      2 -> :voice
+      3 -> :external
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: ScheduledEventPlace do
+  pub fn encode(value, inout e), do: Encoder.int(&e, ScheduledEventPlace.code(value))
+end
+
+impl Decode, for: ScheduledEventPlace do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, ScheduledEventPlace.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

@@ -1,0 +1,66 @@
+# The custom_id of a component: a name and values separated by ":", up to 100 characters. Special characters are escaped
+# as %3A.
+mod CustomId do
+  pub fn most() :: Int, do: 100
+
+  # Marks a text to be sealed when the message is sent.
+  pub fn unsealed() :: String, do: "\u{1}"
+
+  # Sealed when the message is sent.
+  pub fn of(to: p) :: String when p: Pieces, do: unsealed() <> open(to)
+
+  # For functions with `sealed: false`: anyone can forge it.
+  pub fn open(to: p) :: String when p: Pieces do
+    case Pieces.all(to) do
+      [] -> ""
+      [name | values] -> String.join([name | List.map(values, fn one -> escaped(one) end)], ":")
+    end
+  end
+
+  pub fn pieces(text: String) :: [String]? do
+    let found = List.map(String.split(text, ":"), fn one -> plain(one) end)
+
+    if (List.any?(found, fn one -> one == nil end)) do
+      nil
+    else
+      List.flat_map(found, fn one -> if (one == nil), do: [], else: [one] end)
+    end
+  end
+
+  fn escaped(text: String) :: String do
+    let signs = [{"%", "%25"}, {":", "%3A"}, {"~", "%7E"}]
+
+    List.reduce(signs, copy text, fn one, done ->
+      let {sign, written} = one
+
+      String.replace(done, sign, written)
+    end)
+  end
+
+  fn plain(text: String) :: String? do
+    case String.split(text, "%") do
+      [] -> ""
+      [first | rest] -> unescaped(rest, copy first)
+    end
+  end
+
+  fn unescaped(parts: [String], done: String) :: String? do
+    case parts do
+      [] ->
+        done
+
+      [part | _] when String.byte_size(part) < 2 ->
+        nil
+
+      [part | rest] ->
+        let left = String.slice(part, 2, String.byte_size(part) - 2)
+
+        case String.slice(part, 0, 2) do
+          "25" -> unescaped(rest, done <> "%" <> left)
+          "3A" -> unescaped(rest, done <> ":" <> left)
+          "7E" -> unescaped(rest, done <> "~" <> left)
+          _ -> nil
+        end
+    end
+  end
+end

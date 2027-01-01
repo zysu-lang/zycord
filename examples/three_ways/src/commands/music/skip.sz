@@ -1,0 +1,7 @@
+from zycord import { Bot }
+
+mod Skip do
+  # Goes to the next song.
+  @Bot.command
+  pub fn skip() :: String, do: "Next!"
+end

@@ -1,0 +1,10 @@
+# Requests waiting for one route and resource, in order.
+mod Lane do
+  pub struct
+    route: String,
+    resource: String,
+    door: Request.Door,
+    line: Line(Ask),
+    # Changes with each move, so that old entries can be ignored.
+    ticket: Int = 0
+end

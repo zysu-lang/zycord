@@ -1,0 +1,54 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Encode }
+
+mod NewSubcommandOption do
+  pub type NewSubcommandOption =
+    | {:attachment_option, NewAttachmentOption}
+    | {:boolean_option, NewBooleanOption}
+    | {:channel_option, NewChannelOption}
+    | {:integer_option, NewIntegerOption}
+    | {:mentionable_option, NewMentionableOption}
+    | {:number_option, NewNumberOption}
+    | {:role_option, NewRoleOption}
+    | {:string_option, NewStringOption}
+    | {:user_option, NewUserOption}
+    | {:other, Json.Value}
+end
+
+impl Encode, for: NewSubcommandOption do
+  pub fn encode(value, inout e) do
+    case value do
+      {:attachment_option, one} -> Encode.encode(one, &e)
+      {:boolean_option, one} -> Encode.encode(one, &e)
+      {:channel_option, one} -> Encode.encode(one, &e)
+      {:integer_option, one} -> Encode.encode(one, &e)
+      {:mentionable_option, one} -> Encode.encode(one, &e)
+      {:number_option, one} -> Encode.encode(one, &e)
+      {:role_option, one} -> Encode.encode(one, &e)
+      {:string_option, one} -> Encode.encode(one, &e)
+      {:user_option, one} -> Encode.encode(one, &e)
+      {:other, one} -> Encode.encode(one, &e)
+    end
+  end
+end
+
+impl Decode, for: NewSubcommandOption do
+  pub fn decode(inout d) do
+    var ahead = d
+
+    case Tagged.number(&ahead, "type") do
+      {:error, e} -> {:error, e}
+      {:ok, 11} -> Tagged.wrapped(&d, fn one: NewAttachmentOption -> {:attachment_option, one} end)
+      {:ok, 5} -> Tagged.wrapped(&d, fn one: NewBooleanOption -> {:boolean_option, one} end)
+      {:ok, 7} -> Tagged.wrapped(&d, fn one: NewChannelOption -> {:channel_option, one} end)
+      {:ok, 4} -> Tagged.wrapped(&d, fn one: NewIntegerOption -> {:integer_option, one} end)
+      {:ok, 9} -> Tagged.wrapped(&d, fn one: NewMentionableOption -> {:mentionable_option, one} end)
+      {:ok, 10} -> Tagged.wrapped(&d, fn one: NewNumberOption -> {:number_option, one} end)
+      {:ok, 8} -> Tagged.wrapped(&d, fn one: NewRoleOption -> {:role_option, one} end)
+      {:ok, 3} -> Tagged.wrapped(&d, fn one: NewStringOption -> {:string_option, one} end)
+      {:ok, 6} -> Tagged.wrapped(&d, fn one: NewUserOption -> {:user_option, one} end)
+      {:ok, _} -> Tagged.wrapped(&d, fn one: Json.Value -> {:other, one} end)
+    end
+  end
+end

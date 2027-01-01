@@ -1,0 +1,26 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod TimeoutDetail do
+  pub struct duration_seconds: Int
+end
+
+impl Decode, for: TimeoutDetail do
+  pub fn decode(inout d) do
+    var one = %TimeoutDetail{duration_seconds: 0}
+    var walk = Walk.start(&d, "TimeoutDetail", ["duration_seconds"], 1)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: TimeoutDetail, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.duration_seconds = Walk.int(&walk, &d)
+    end
+    :ok
+  end
+end

@@ -1,0 +1,53 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from zycord.model import {
+  Id,
+  Message,
+  ProvisionalToken,
+  ProvisionalTokenRequest,
+  ProvisionalTokenRequestByBot,
+  ProvisionalUnmerge,
+  ProvisionalUnmergeByBot,
+  User
+}
+
+mod PartnerSdk do
+  pub fn update_user_message_external_moderation_metadata(
+    user_id_1: Id(User),
+    user_id_2: Id(User),
+    message_id: Id(Message),
+    body: %{String => String}
+  ) :: Request(Done) do
+    %Request{
+      method: "PUT",
+      route: "/partner-sdk/dms/{user_id_1}/{user_id_2}/messages/{message_id}/moderation-metadata",
+      path: "/partner-sdk/dms/#{Id.show(user_id_1)}/#{Id.show(user_id_2)}/messages/#{Id.show(message_id)}/moderation-metadata",
+      body: Payload.json(body)
+    }
+  end
+
+  pub fn partner_sdk_unmerge_provisional_account(body: ProvisionalUnmerge) :: Request(Done) do
+    %Request{
+      method: "POST",
+      route: "/partner-sdk/provisional-accounts/unmerge",
+      path: "/partner-sdk/provisional-accounts/unmerge",
+      body: Payload.json(body)
+    }
+  end
+
+  pub fn bot_partner_sdk_unmerge_provisional_account(body: ProvisionalUnmergeByBot) :: Request(Done) do
+    %Request{
+      method: "POST",
+      route: "/partner-sdk/provisional-accounts/unmerge/bot",
+      path: "/partner-sdk/provisional-accounts/unmerge/bot",
+      body: Payload.json(body)
+    }
+  end
+
+  pub fn partner_sdk_token(body: ProvisionalTokenRequest) :: Request(ProvisionalToken) do
+    %Request{method: "POST", route: "/partner-sdk/token", path: "/partner-sdk/token", body: Payload.json(body)}
+  end
+
+  pub fn bot_partner_sdk_token(body: ProvisionalTokenRequestByBot) :: Request(ProvisionalToken) do
+    %Request{method: "POST", route: "/partner-sdk/token/bot", path: "/partner-sdk/token/bot", body: Payload.json(body)}
+  end
+end

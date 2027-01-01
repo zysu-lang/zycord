@@ -1,0 +1,56 @@
+from std.net.tls import { TlsConfig }
+from zycord.model import { Flags, Intent }
+
+# Settings of the gateway connections.
+mod GatewayConfig do
+  pub struct
+    hidden token: String,
+    # See `EventName.intents_for`.
+    intents: Flags(Intent),
+    # `:auto`: as many as Discord recommends. `{:all, 8}`: a fixed number. `{[0, 1, 2], 16}`: these of 16, on this
+    # machine.
+    shards: Sharding = :auto,
+    presence: NewPresence? = nil,
+    # Above this many members, 50 to 250, offline ones are omitted.
+    large_threshold: Int? = nil,
+    system: String = "linux",
+    # From `Shards.close`, to resume.
+    sessions: [Session] = [],
+    # Events waiting for the program, per shard. When either limit is reached the shard stops reading.
+    waiting: Int = 1000,
+    waiting_bytes: Int = 67108864,
+    # Concurrent events per shard, each of another guild.
+    workers: Int = 64,
+    # Outgoing messages that can wait per shard, and for how long.
+    sending: Int = 100,
+    send_ms: Int = 60000,
+    message_bytes: Int = 16777216,
+    plain_bytes: Int = 67108864,
+    compress: Bool = true,
+    tls: TlsConfig? = nil,
+    connect_ms: Int = 10000,
+    open_ms: Int = 20000,
+    hello_ms: Int = 20000,
+    # How long to wait for guilds before a shard counts as complete.
+    guilds_ms: Int = 60000,
+    # Delay between failed connections: doubles up to `most_retry_ms`, with jitter.
+    retry_ms: Int = 1000,
+    most_retry_ms: Int = 60000,
+    # The same for sessions that last less than a minute, as each one uses up the daily limit.
+    most_fresh_ms: Int = 300000,
+    # Failed resumes before going back to the first address.
+    resume_tries: Int = 2,
+    # Extra domains trusted with the token when resuming, for a proxy or a test.
+    resume_hosts: [String] = [],
+    # Between two Identify of a bucket. Discord requires 5 s.
+    identify_ms: Int = 5250,
+    # Stops starting sessions when only this many are left: at 0 Discord resets the token.
+    spare_sessions: Int = 5,
+    # Stops with `{:looping, left}` when sessions keep ending and only this many are left, so that you can fix the bot
+    # and restart it.
+    kept_sessions: Int = 50,
+    # Extra close codes that stop everything.
+    fatal: [Int] = [],
+    # For logs. Runs in the process of the shard, so it must be quick.
+    news: ((News) -> :ok)? = nil
+end

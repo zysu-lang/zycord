@@ -1,0 +1,49 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.time import { Timestamptz }
+from std.codec import { Decode, Decoder }
+
+mod ScheduledEventException do
+  pub struct
+    event_id: Id(ScheduledEvent),
+    event_exception_id: Id(ScheduledEventException),
+    scheduled_start_time: Timestamptz?,
+    scheduled_end_time: Timestamptz?,
+    is_canceled: Bool
+end
+
+impl Decode, for: ScheduledEventException do
+  pub fn decode(inout d) do
+    var one = %ScheduledEventException{
+      event_id: Id.of(0),
+      event_exception_id: Id.of(0),
+      scheduled_start_time: nil,
+      scheduled_end_time: nil,
+      is_canceled: false
+    }
+    var walk = Walk.start(
+      &d,
+      "ScheduledEventException",
+      ["event_id", "event_exception_id", "scheduled_start_time", "scheduled_end_time", "is_canceled"],
+      19
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ScheduledEventException, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.event_id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.event_exception_id = %Id{number: Walk.id(&walk, &d)}
+        2 -> one.scheduled_start_time = Walk.maybe(&walk, &d)
+        3 -> one.scheduled_end_time = Walk.maybe(&walk, &d)
+        _ -> one.is_canceled = Walk.bool(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

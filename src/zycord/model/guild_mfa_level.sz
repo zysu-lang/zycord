@@ -1,0 +1,35 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod GuildMFALevel do
+  pub type GuildMFALevel = :none | :elevated | {:unknown, Int}
+
+  pub fn code(value: GuildMFALevel) :: Int do
+    case value do
+      :none -> 0
+      :elevated -> 1
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: GuildMFALevel do
+    case code do
+      0 -> :none
+      1 -> :elevated
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: GuildMFALevel do
+  pub fn encode(value, inout e), do: Encoder.int(&e, GuildMFALevel.code(value))
+end
+
+impl Decode, for: GuildMFALevel do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, GuildMFALevel.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

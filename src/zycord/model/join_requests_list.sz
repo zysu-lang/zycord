@@ -1,0 +1,31 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod JoinRequestsList do
+  pub struct
+    total: Int? = nil,
+    guild_join_requests: [JoinRequest]? = nil
+end
+
+impl Decode, for: JoinRequestsList do
+  pub fn decode(inout d) do
+    var one = %JoinRequestsList{}
+    var walk = Walk.start(&d, "JoinRequestsList", ["total", "guild_join_requests"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: JoinRequestsList, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.total = Walk.maybe_int(&walk, &d)
+        _ -> one.guild_join_requests = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

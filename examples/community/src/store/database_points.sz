@@ -1,0 +1,39 @@
+from zypg import { Zypg }
+from std.io import { Log }
+from std.codec import { Decode }
+
+# Uses the table of tables.sql. PGHOST, PGPORT, PGUSER, PGPASSWORD and PGDATABASE say where.
+mod DatabasePoints do
+  pub struct Sum do
+    sum: Int
+    derive Decode
+  end
+
+  pub fn open() :: Result(Points, String) do
+    with {:ok, settings} <- Settings.read() do
+      case Zypg.pool(settings, connections: 5, wait_ms: 500) do
+        {:error, why} -> {:error, Zypg.show(why)}
+
+        {:ok, pool} ->
+          {
+            :ok,
+            %Points{
+              add: fn who, more -> told(Zypg.query_one(pool, Sum, %AddPoints{who: who, more: more})) end,
+              count: fn -> told(Zypg.query_one(pool, Sum, %CountPoints{least: 1})) end,
+              close: fn -> Zypg.close(pool) end
+            }
+          }
+      end
+    end
+  end
+
+  fn told(answer: Result(Sum, Zypg.Failure)) :: Result(Int, :store_away) do
+    case answer do
+      {:ok, one} -> {:ok, one.sum}
+
+      {:error, why} ->
+        Log.error("the points: #{Zypg.show(why)}")
+        {:error, :store_away}
+    end
+  end
+end

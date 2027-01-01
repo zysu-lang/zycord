@@ -1,0 +1,44 @@
+from std.text import { Base64 }
+from std.crypto import { Hmac, Secret }
+
+# Proves that this bot wrote a custom_id for this kind of component. Does not limit who uses it, when or how often.
+#
+# The kind is signed too. Otherwise a client could send the custom_id of a button as that of a form, and skip its
+# checks.
+#
+# Format: "~" and 22 characters, the first 128 bits of HMAC-SHA256.
+mod Seal do
+  pub type Made = {:component, Int} | :form
+
+  fn letters() :: Int, do: 22
+
+  pub fn cost() :: Int, do: letters() + 1
+
+  pub fn sealed(key: Hmac, text: String, made: Made = {:component, 2}) :: String do
+    "#{text}~#{signature(key, text, made)}"
+  end
+
+  # Removes the seal. nil when missing or invalid.
+  pub fn opened(key: Hmac, text: String, made: Made = {:component, 2}) :: String? do
+    let at = String.byte_size(text) - cost()
+
+    if (at < 0 or String.slice(text, at, 1) != "~") do
+      nil
+    else
+      let inside = String.slice(text, 0, at)
+
+      if (Secret.same?(String.slice(text, at + 1, letters()), signature(key, inside, made))), do: inside, else: nil
+    end
+  end
+
+  # The prefix keeps the key from signing anything for another use.
+  fn signature(key: Hmac, text: String, made: Made) :: String do
+    let kind = case made do
+      {:component, number} -> "component #{number}"
+      :form -> "form"
+    end
+    let whole = Hmac.signed(key, Binary.from_string("zycord custom_id 2 #{kind}:#{text}"))
+
+    Base64.encode_url(Binary.slice(whole, 0, 16))
+  end
+end

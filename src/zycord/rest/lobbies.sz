@@ -1,0 +1,140 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from zycord.model import {
+  Id,
+  Lobby,
+  LobbyEdit,
+  LobbyGuildInvite,
+  LobbyLinkEdit,
+  LobbyMember,
+  LobbyMemberEdit,
+  LobbyMemberInBulk,
+  LobbyMessage,
+  LobbyToJoin,
+  Message,
+  NewLobby,
+  NewLobbyMessage,
+  User
+}
+
+mod Lobbies do
+  pub fn create_lobby(body: NewLobby) :: Request(Lobby) do
+    %Request{method: "POST", route: "/lobbies", path: "/lobbies", body: Payload.json(body)}
+  end
+
+  pub fn create_or_join_lobby(body: LobbyToJoin) :: Request(Lobby) do
+    %Request{method: "PUT", route: "/lobbies", path: "/lobbies", body: Payload.json(body)}
+  end
+
+  pub fn get_lobby(lobby_id: Id(Lobby)) :: Request(Lobby) do
+    %Request{method: "GET", route: "/lobbies/{lobby_id}", path: "/lobbies/#{Id.show(lobby_id)}"}
+  end
+
+  pub fn edit_lobby(lobby_id: Id(Lobby), body: LobbyEdit) :: Request(Lobby) do
+    %Request{
+      method: "PATCH",
+      route: "/lobbies/{lobby_id}",
+      path: "/lobbies/#{Id.show(lobby_id)}",
+      body: Payload.json(body)
+    }
+  end
+
+  # Also succeeds when it is already deleted.
+  pub fn delete_lobby(lobby_id: Id(Lobby)) :: Request(Done) do
+    %Request{method: "DELETE", route: "/lobbies/{lobby_id}", path: "/lobbies/#{Id.show(lobby_id)}"}
+  end
+
+  pub fn edit_lobby_channel_link(lobby_id: Id(Lobby), body: LobbyLinkEdit) :: Request(Lobby) do
+    %Request{
+      method: "PATCH",
+      route: "/lobbies/{lobby_id}/channel-linking",
+      path: "/lobbies/#{Id.show(lobby_id)}/channel-linking",
+      body: Payload.json(body)
+    }
+  end
+
+  pub fn leave_lobby(lobby_id: Id(Lobby)) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/lobbies/{lobby_id}/members/@me",
+      path: "/lobbies/#{Id.show(lobby_id)}/members/@me"
+    }
+  end
+
+  pub fn create_linked_lobby_guild_invite_for_self(lobby_id: Id(Lobby)) :: Request(LobbyGuildInvite) do
+    %Request{
+      method: "POST",
+      route: "/lobbies/{lobby_id}/members/@me/invites",
+      path: "/lobbies/#{Id.show(lobby_id)}/members/@me/invites"
+    }
+  end
+
+  pub fn bulk_update_lobby_members(lobby_id: Id(Lobby), body: [LobbyMemberInBulk]) :: Request([LobbyMember]) do
+    %Request{
+      method: "POST",
+      route: "/lobbies/{lobby_id}/members/bulk",
+      path: "/lobbies/#{Id.show(lobby_id)}/members/bulk",
+      body: Payload.json(body),
+      empty: :list
+    }
+  end
+
+  pub fn add_lobby_member(lobby_id: Id(Lobby), user_id: Id(User), body: LobbyMemberEdit) :: Request(LobbyMember) do
+    %Request{
+      method: "PUT",
+      route: "/lobbies/{lobby_id}/members/{user_id}",
+      path: "/lobbies/#{Id.show(lobby_id)}/members/#{Id.show(user_id)}",
+      body: Payload.json(body)
+    }
+  end
+
+  pub fn delete_lobby_member(lobby_id: Id(Lobby), user_id: Id(User)) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/lobbies/{lobby_id}/members/{user_id}",
+      path: "/lobbies/#{Id.show(lobby_id)}/members/#{Id.show(user_id)}"
+    }
+  end
+
+  pub fn create_linked_lobby_guild_invite_for_user(
+    lobby_id: Id(Lobby),
+    user_id: Id(User)
+  ) :: Request(LobbyGuildInvite) do
+    %Request{
+      method: "POST",
+      route: "/lobbies/{lobby_id}/members/{user_id}/invites",
+      path: "/lobbies/#{Id.show(lobby_id)}/members/#{Id.show(user_id)}/invites"
+    }
+  end
+
+  pub fn get_lobby_messages(lobby_id: Id(Lobby), limit: Int? = nil) :: Request([LobbyMessage]) do
+    %Request{
+      method: "GET",
+      route: "/lobbies/{lobby_id}/messages",
+      path: "/lobbies/#{Id.show(lobby_id)}/messages",
+      query: List.flatten([Query.number("limit", limit)]),
+      empty: :list
+    }
+  end
+
+  pub fn create_lobby_message(lobby_id: Id(Lobby), body: NewLobbyMessage) :: Request(LobbyMessage) do
+    %Request{
+      method: "POST",
+      route: "/lobbies/{lobby_id}/messages",
+      path: "/lobbies/#{Id.show(lobby_id)}/messages",
+      body: Payload.json(body)
+    }
+  end
+
+  pub fn update_lobby_message_external_moderation_metadata(
+    lobby_id: Id(Lobby),
+    message_id: Id(Message),
+    body: %{String => String}
+  ) :: Request(Done) do
+    %Request{
+      method: "PUT",
+      route: "/lobbies/{lobby_id}/messages/{message_id}/moderation-metadata",
+      path: "/lobbies/#{Id.show(lobby_id)}/messages/#{Id.show(message_id)}/moderation-metadata",
+      body: Payload.json(body)
+    }
+  end
+end

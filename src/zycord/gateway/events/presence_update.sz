@@ -1,0 +1,14 @@
+from std.codec import { Decode }
+from zycord.model import { Tagged, Tagged }
+
+mod PresenceUpdate do
+  pub struct presence: Presence
+end
+
+impl Decode, for: PresenceUpdate do
+  pub fn decode(inout d), do: Tagged.wrapped(&d, fn presence: Presence -> %PresenceUpdate{presence: presence} end)
+end
+
+impl GatewayEvent, for: PresenceUpdate do
+  pub fn name(type self), do: :presence_update
+end

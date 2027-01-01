@@ -1,0 +1,36 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod Collapsible do
+  pub struct @json(name: "type")
+    kind: ComponentType = :collapsible,
+    @json(omit_nil: true)
+    id: Int? = nil,
+    items: [CollapsibleItem]
+  derive Encode
+end
+
+impl Decode, for: Collapsible do
+  pub fn decode(inout d) do
+    var one = %Collapsible{items: []}
+    var walk = Walk.start(&d, "Collapsible", ["type", "id", "items"], 4)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: Collapsible, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = ComponentType.of(Walk.int(&walk, &d))
+        1 -> one.id = Walk.maybe_int(&walk, &d)
+        _ -> one.items = Walk.value(&walk, &d, one.items)
+      end
+    end
+    :ok
+  end
+end

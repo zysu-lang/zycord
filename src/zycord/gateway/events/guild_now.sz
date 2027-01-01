@@ -1,0 +1,59 @@
+from std.codec import { Decode }
+from std.time import { Timestamptz }
+from zycord.model import { Channel, Guild, Member, ScheduledEvent, SoundboardSound, StageInstance, Thread, VoiceState }
+
+# Without :guild_presences, or above 75,000 members, `members` and `presences` have only the bot and people in voice
+# channels.
+mod GuildNow do
+  pub struct
+    guild: Guild,
+    joined_at: Timestamptz? = nil,
+    large: Bool = false,
+    member_count: Int = 0,
+    voice_states: [VoiceState] = [],
+    members: [Member] = [],
+    channels: [Channel] = [],
+    threads: [Thread] = [],
+    presences: [Presence] = [],
+    stage_instances: [StageInstance] = [],
+    guild_scheduled_events: [ScheduledEvent] = [],
+    soundboard_sounds: [SoundboardSound] = []
+
+  pub struct Extra do
+    joined_at: Timestamptz? = nil
+    large: Bool = false
+    member_count: Int = 0
+    voice_states: [VoiceState] = []
+    members: [Member] = []
+    channels: [Channel] = []
+    threads: [Thread] = []
+    presences: [Presence] = []
+    stage_instances: [StageInstance] = []
+    guild_scheduled_events: [ScheduledEvent] = []
+    soundboard_sounds: [SoundboardSound] = []
+    derive Decode
+  end
+
+  pub fn joined(guild: Guild, extra: Extra) :: GuildNow do
+    %GuildNow{
+      guild: guild,
+      joined_at: extra.joined_at,
+      large: extra.large,
+      member_count: extra.member_count,
+      voice_states: extra.voice_states,
+      members: extra.members,
+      channels: extra.channels,
+      threads: extra.threads,
+      presences: extra.presences,
+      stage_instances: extra.stage_instances,
+      guild_scheduled_events: extra.guild_scheduled_events,
+      soundboard_sounds: extra.soundboard_sounds
+    }
+  end
+end
+
+impl Decode, for: GuildNow do
+  pub fn decode(inout d) do
+    Both.read(&d, fn guild: Guild, extra: GuildNow.Extra -> GuildNow.joined(guild, extra) end)
+  end
+end

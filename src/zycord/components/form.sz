@@ -1,0 +1,142 @@
+from zycord.model import {
+  Checkbox,
+  CheckboxGroup,
+  CheckboxOption,
+  FileUpload,
+  Label,
+  LabelPart,
+  ModalChannelSelect,
+  ModalMentionableSelect,
+  ModalPart,
+  ModalRoleSelect,
+  ModalStringSelect,
+  ModalUserSelect,
+  RadioGroup,
+  RadioOption,
+  SelectOption,
+  TextInput
+}
+
+# Builds a modal from a record. Each custom_id is a field name.
+mod Form do
+  pub fn parts(shape: FormShape) :: [ModalPart] do
+    List.map(shape.fields, fn field ->
+      {:label, %Label{label: FormField.label(field), description: field.note.about, component: part(field)}}
+    end)
+  end
+
+  fn part(field: FormField) :: LabelPart do
+    let note = field.note
+
+    case field.kind do
+      :bool -> {:checkbox, %Checkbox{custom_id: field.name}}
+      {:one, thing} -> menu(field, thing, 1, 1)
+      {:some, thing} -> menu(field, thing, note.min, note.max)
+      {:pick, _} -> one_choice(field)
+      {:picks, _} -> some_choices(field)
+      _ -> written(field)
+    end
+  end
+
+  fn written(field: FormField) :: LabelPart do
+    let note = field.note
+    let text = field.kind == :text
+
+    {
+      :text_input,
+      %TextInput{
+        custom_id: field.name,
+        style: if (note.lines == :many), do: :paragraph, else: :short,
+        placeholder: note.hint,
+        required: field.required,
+        min_length: if (text), do: note.min, else: nil,
+        # Enough for any 64-bit number.
+        max_length: if (text), do: note.max, else: 40
+      }
+    }
+  end
+
+  # A required menu needs at least one.
+  fn least(field: FormField, min: Int?) :: Int? do
+    if (field.required), do: min, else: if (min == nil), do: 0, else: min
+  end
+
+  fn menu(field: FormField, thing: FormKind.Thing, min: Int?, max: Int?) :: LabelPart do
+    let id = field.name
+    let hint = field.note.hint
+    let low = least(field, if (field.required), do: min, else: nil)
+    let must = field.required
+
+    case thing do
+      :user ->
+        {
+          :user_select,
+          %ModalUserSelect{custom_id: id, placeholder: hint, min_values: low, max_values: max, required: must}
+        }
+
+      :role ->
+        {
+          :role_select,
+          %ModalRoleSelect{custom_id: id, placeholder: hint, min_values: low, max_values: max, required: must}
+        }
+
+      :channel ->
+        {
+          :channel_select,
+          %ModalChannelSelect{custom_id: id, placeholder: hint, min_values: low, max_values: max, required: must}
+        }
+
+      :mentionable ->
+        {
+          :mentionable_select,
+          %ModalMentionableSelect{custom_id: id, placeholder: hint, min_values: low, max_values: max, required: must}
+        }
+
+      :file -> {:file_upload, %FileUpload{custom_id: id, min_values: low, max_values: max, required: must}}
+    end
+  end
+
+  fn one_choice(field: FormField) :: LabelPart do
+    let count = List.length(field.choices)
+
+    if (count >= 2 and count <= 10) do
+      let options = List.map(field.choices, fn one ->
+        %RadioOption{label: one.name, value: one.value, description: one.about}
+      end)
+
+      {:radio_group, %RadioGroup{custom_id: field.name, required: field.required, options: options}}
+    else
+      let options = List.map(field.choices, fn one ->
+        %SelectOption{label: one.name, value: one.value, description: one.about}
+      end)
+
+      {
+        :string_select,
+        %ModalStringSelect{
+          custom_id: field.name,
+          placeholder: field.note.hint,
+          min_values: least(field, nil),
+          required: field.required,
+          options: options
+        }
+      }
+    end
+  end
+
+  fn some_choices(field: FormField) :: LabelPart do
+    let options = List.map(field.choices, fn one ->
+      %CheckboxOption{label: one.name, value: one.value, description: one.about}
+    end)
+
+    {
+      :checkbox_group,
+      %CheckboxGroup{
+        custom_id: field.name,
+        min_values: least(field, field.note.min),
+        max_values: field.note.max,
+        required: field.required,
+        options: options
+      }
+    }
+  end
+end

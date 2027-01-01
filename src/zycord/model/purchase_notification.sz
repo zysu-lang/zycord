@@ -1,0 +1,31 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod PurchaseNotification do
+  pub struct
+    kind: PurchaseType,
+    guild_product_purchase: GuildProductPurchase? = nil
+end
+
+impl Decode, for: PurchaseNotification do
+  pub fn decode(inout d) do
+    var one = %PurchaseNotification{kind: {:unknown, 0}}
+    var walk = Walk.start(&d, "PurchaseNotification", ["type", "guild_product_purchase"], 1)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: PurchaseNotification, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = PurchaseType.of(Walk.int(&walk, &d))
+        _ -> one.guild_product_purchase = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

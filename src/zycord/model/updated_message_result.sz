@@ -1,0 +1,31 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod UpdatedMessageResult do
+  pub struct
+    kind: ReplyType = :update_message,
+    message: Message? = nil
+end
+
+impl Decode, for: UpdatedMessageResult do
+  pub fn decode(inout d) do
+    var one = %UpdatedMessageResult{}
+    var walk = Walk.start(&d, "UpdatedMessageResult", ["type", "message"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: UpdatedMessageResult, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = ReplyType.of(Walk.int(&walk, &d))
+        _ -> one.message = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

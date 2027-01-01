@@ -1,0 +1,17 @@
+from zycord.commands import { Declared, Entries, Spoken }
+
+# A group as a value: `Group.new("shop", "Buys and sells.", [buy, sell])` makes `/shop buy`. At most two levels.
+mod Group do
+  pub fn new(
+    name: String,
+    about: String,
+    commands: [Command],
+    names: Spoken = [],
+    abouts: Spoken = [],
+    category: String? = nil
+  ) :: Command do
+    let group = %Declared.Group{name: name, about: about, names: names, abouts: abouts, by_value: true}
+
+    %Command{routes: Entries.inside(group, category, List.flat_map(commands, fn one -> one.routes end))}
+  end
+end

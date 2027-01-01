@@ -1,0 +1,36 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod ModalTextDisplay do
+  pub struct @json(name: "type")
+    kind: ComponentType = :text_display,
+    @json(omit_nil: true)
+    id: Int? = nil,
+    content: String
+  derive Encode
+end
+
+impl Decode, for: ModalTextDisplay do
+  pub fn decode(inout d) do
+    var one = %ModalTextDisplay{content: ""}
+    var walk = Walk.start(&d, "ModalTextDisplay", ["type", "id", "content"], 4)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ModalTextDisplay, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = ComponentType.of(Walk.int(&walk, &d))
+        1 -> one.id = Walk.maybe_int(&walk, &d)
+        _ -> one.content = Walk.text(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

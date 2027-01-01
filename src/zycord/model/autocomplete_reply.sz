@@ -1,0 +1,10 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+
+mod AutocompleteReply do
+  pub struct @json(name: "type")
+    kind: ReplyType = :application_command_autocomplete_result,
+    data: Choices
+  derive Encode
+end

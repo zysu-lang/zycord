@@ -1,0 +1,38 @@
+from zycord.model import { Id }
+
+# A value inside a custom_id, as the 7 of "vote:7".
+protocol Piece do
+  fn write(value: self) :: String
+
+  fn read(type self, text: String) :: self?
+end
+
+impl Piece, for: String do
+  fn write(value), do: copy value
+
+  fn read(type self, text), do: copy text
+end
+
+impl Piece, for: Int do
+  fn write(value), do: "#{value}"
+
+  fn read(type self, text), do: String.to_int(text)
+end
+
+impl Piece, for: Bool do
+  fn write(value), do: if (value), do: "1", else: "0"
+
+  fn read(type self, text) do
+    case text do
+      "1" -> true
+      "0" -> false
+      _ -> nil
+    end
+  end
+end
+
+impl Piece, for: Id(t) do
+  fn write(value), do: Id.show(value)
+
+  fn read(type self, text), do: Id.parse(text)
+end

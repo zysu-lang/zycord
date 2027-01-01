@@ -1,0 +1,21 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+
+mod WebhookMessageEdit do
+  pub struct @json(omit_nil: true)
+    content: Change(String)? = nil,
+    @json(omit_nil: true)
+    embeds: Change([Embed])? = nil,
+    @json(omit_nil: true)
+    allowed_mentions: Change(AllowedMentions)? = nil,
+    @json(omit_nil: true)
+    components: Change([Component])? = nil,
+    @json(omit_nil: true)
+    attachments: Change([AttachmentNote])? = nil,
+    @json(omit_nil: true)
+    poll: Change(NewPoll)? = nil,
+    @json(omit_nil: true)
+    flags: Change(Flags(MessageFlag))? = nil
+  derive Encode
+end

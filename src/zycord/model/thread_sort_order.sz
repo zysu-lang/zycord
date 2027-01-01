@@ -1,0 +1,35 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod ThreadSortOrder do
+  pub type ThreadSortOrder = :latest_activity | :creation_date | {:unknown, Int}
+
+  pub fn code(value: ThreadSortOrder) :: Int do
+    case value do
+      :latest_activity -> 0
+      :creation_date -> 1
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: ThreadSortOrder do
+    case code do
+      0 -> :latest_activity
+      1 -> :creation_date
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: ThreadSortOrder do
+  pub fn encode(value, inout e), do: Encoder.int(&e, ThreadSortOrder.code(value))
+end
+
+impl Decode, for: ThreadSortOrder do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, ThreadSortOrder.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

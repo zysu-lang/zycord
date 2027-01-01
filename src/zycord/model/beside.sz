@@ -1,0 +1,7 @@
+from std.codec import { Decode }
+
+# Skips a decoder over the whole value of a union whose tag is inside it. See `Walk.start`.
+mod Beside do
+  pub struct nothing: Mark = :absent
+  derive Decode
+end

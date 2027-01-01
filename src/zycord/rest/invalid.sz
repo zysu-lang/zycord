@@ -1,0 +1,33 @@
+# Counts 401, 403 and 429 answers: at 10,000 in ten minutes Discord blocks the address.
+mod Invalid do
+  pub struct parts: [{Int, Int}] = []
+
+  const part: Int = 10000000000
+
+  const kept: Int = 60
+
+  pub fn added(invalid: Invalid, now: Int) :: Invalid do
+    let mine = now / part
+
+    case fresh(invalid.parts, mine) do
+      [{same, count} | rest] when same == mine -> %Invalid{parts: [{mine, count + 1} | rest]}
+      others -> %Invalid{parts: [{mine, 1} | others]}
+    end
+  end
+
+  pub fn count(invalid: Invalid, now: Int) :: Int do
+    List.reduce(fresh(invalid.parts, now / part), 0, fn one, sum ->
+      let {_, count} = one
+
+      count + sum
+    end)
+  end
+
+  fn fresh(parts: [{Int, Int}], mine: Int) :: [{Int, Int}] do
+    List.take_while(parts, fn one ->
+      let {at, _} = one
+
+      mine - at <= kept
+    end)
+  end
+end

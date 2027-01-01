@@ -1,0 +1,21 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from zycord.model import { Id, Interaction, InteractionReply, ReplyResult }
+
+mod Interactions do
+  pub fn create_interaction_response(
+    interaction_id: Id(Interaction),
+    interaction_token: String,
+    body: InteractionReply,
+    with_response: Bool? = nil
+  ) :: Request(ReplyResult?) do
+    %Request{
+      method: "POST",
+      route: "/interactions/{interaction_id}/{interaction_token}/callback",
+      path: "/interactions/#{Id.show(interaction_id)}/#{Percent.encoded(interaction_token)}/callback",
+      query: List.flatten([Query.flag("with_response", with_response)]),
+      body: Payload.json(body),
+      open: true,
+      empty: :maybe
+    }
+  end
+end

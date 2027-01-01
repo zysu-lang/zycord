@@ -1,0 +1,48 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod StandardSticker do
+  pub struct
+    id: Id(Sticker),
+    name: String,
+    tags: String,
+    kind: StickerType = :standard,
+    format_type: StickerFormatType?,
+    description: String?,
+    pack_id: Id(StickerPack)? = nil,
+    sort_value: Int? = nil
+end
+
+impl Decode, for: StandardSticker do
+  pub fn decode(inout d) do
+    var one = %StandardSticker{id: Id.of(0), name: "", tags: "", format_type: nil, description: nil}
+    var walk = Walk.start(
+      &d,
+      "StandardSticker",
+      ["id", "name", "tags", "type", "format_type", "description", "pack_id", "sort_value"],
+      7
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: StandardSticker, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.name = Walk.text(&walk, &d)
+        2 -> one.tags = Walk.text(&walk, &d)
+        3 -> one.kind = StickerType.of(Walk.int(&walk, &d))
+        4 -> one.format_type = Walk.maybe(&walk, &d)
+        5 -> one.description = Walk.maybe_text(&walk, &d)
+        6 -> one.pack_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        _ -> one.sort_value = Walk.maybe_int(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

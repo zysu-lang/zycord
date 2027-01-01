@@ -1,0 +1,15 @@
+from std.codec import { Encode, Encoder }
+
+# A change to an optional field: nil leaves it, `:clear` empties it, and `{:to, value}` sets it.
+mod Change do
+  pub type Change(t) = :clear | {:to, t}
+end
+
+impl Encode, for: Change.Change(t) when t: Encode do
+  pub fn encode(change, inout e) do
+    case change do
+      :clear -> Encoder.null(&e)
+      {:to, value} -> Encode.encode(value, &e)
+    end
+  end
+end

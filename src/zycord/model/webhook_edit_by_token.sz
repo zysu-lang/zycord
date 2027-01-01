@@ -1,0 +1,11 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+
+mod WebhookEditByToken do
+  pub struct @json(omit_nil: true)
+    name: String? = nil,
+    @json(omit_nil: true)
+    avatar: Change(DataUri)? = nil
+  derive Encode
+end

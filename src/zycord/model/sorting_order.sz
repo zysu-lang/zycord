@@ -1,0 +1,35 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod SortingOrder do
+  pub type SortingOrder = :asc | :desc | {:unknown, String}
+
+  pub fn code(value: SortingOrder) :: String do
+    case value do
+      :asc -> "asc"
+      :desc -> "desc"
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: String) :: SortingOrder do
+    case code do
+      "asc" -> :asc
+      "desc" -> :desc
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: SortingOrder do
+  pub fn encode(value, inout e), do: Encoder.string(&e, SortingOrder.code(value))
+end
+
+impl Decode, for: SortingOrder do
+  pub fn decode(inout d) do
+    case Decoder.string(&d) do
+      {:ok, code} -> {:ok, SortingOrder.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

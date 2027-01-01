@@ -1,0 +1,63 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from zycord.model import { Guild, Id, ModerationRule, ModerationRuleEdit, NewModerationRule }
+
+mod AutoModeration do
+  pub fn list_auto_moderation_rules(guild_id: Id(Guild)) :: Request([ModerationRule?]) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/auto-moderation/rules",
+      path: "/guilds/#{Id.show(guild_id)}/auto-moderation/rules",
+      empty: :list
+    }
+  end
+
+  pub fn create_auto_moderation_rule(
+    guild_id: Id(Guild),
+    body: NewModerationRule,
+    reason: String? = nil
+  ) :: Request(ModerationRule) do
+    %Request{
+      method: "POST",
+      route: "/guilds/{guild_id}/auto-moderation/rules",
+      path: "/guilds/#{Id.show(guild_id)}/auto-moderation/rules",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn get_auto_moderation_rule(guild_id: Id(Guild), rule_id: Id(ModerationRule)) :: Request(ModerationRule) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/auto-moderation/rules/{rule_id}",
+      path: "/guilds/#{Id.show(guild_id)}/auto-moderation/rules/#{Id.show(rule_id)}"
+    }
+  end
+
+  pub fn update_auto_moderation_rule(
+    guild_id: Id(Guild),
+    rule_id: Id(ModerationRule),
+    body: ModerationRuleEdit,
+    reason: String? = nil
+  ) :: Request(ModerationRule) do
+    %Request{
+      method: "PATCH",
+      route: "/guilds/{guild_id}/auto-moderation/rules/{rule_id}",
+      path: "/guilds/#{Id.show(guild_id)}/auto-moderation/rules/#{Id.show(rule_id)}",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn delete_auto_moderation_rule(
+    guild_id: Id(Guild),
+    rule_id: Id(ModerationRule),
+    reason: String? = nil
+  ) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/guilds/{guild_id}/auto-moderation/rules/{rule_id}",
+      path: "/guilds/#{Id.show(guild_id)}/auto-moderation/rules/#{Id.show(rule_id)}",
+      reason: reason
+    }
+  end
+end

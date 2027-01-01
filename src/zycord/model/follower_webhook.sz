@@ -1,0 +1,63 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod FollowerWebhook do
+  pub struct
+    application_id: Id(Application)?,
+    avatar: String?,
+    channel_id: Id(Channel)?,
+    guild_id: Id(Guild)? = nil,
+    id: Id(Webhook),
+    name: String?,
+    kind: WebhookType = :channel_follower,
+    user: User? = nil,
+    source_guild: WebhookSourceGuild? = nil,
+    source_channel: WebhookSourceChannel? = nil
+end
+
+impl Decode, for: FollowerWebhook do
+  pub fn decode(inout d) do
+    var one = %FollowerWebhook{application_id: nil, avatar: nil, channel_id: nil, id: Id.of(0), name: nil}
+    var walk = Walk.start(
+      &d,
+      "FollowerWebhook",
+      [
+        "application_id",
+        "avatar",
+        "channel_id",
+        "guild_id",
+        "id",
+        "name",
+        "type",
+        "user",
+        "source_guild",
+        "source_channel"
+      ],
+      16
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: FollowerWebhook, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.application_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        1 -> one.avatar = Walk.maybe_text(&walk, &d)
+        2 -> one.channel_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        3 -> one.guild_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        4 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        5 -> one.name = Walk.maybe_text(&walk, &d)
+        6 -> one.kind = WebhookType.of(Walk.int(&walk, &d))
+        7 -> one.user = Walk.maybe(&walk, &d)
+        8 -> one.source_guild = Walk.maybe(&walk, &d)
+        _ -> one.source_channel = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

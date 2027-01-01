@@ -1,0 +1,41 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod ThumbnailSize do
+  pub type ThumbnailSize = :large_responsive | :large | :medium_responsive | :medium | :small | {:unknown, Int}
+
+  pub fn code(value: ThumbnailSize) :: Int do
+    case value do
+      :large_responsive -> 0
+      :large -> 1
+      :medium_responsive -> 2
+      :medium -> 3
+      :small -> 4
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: ThumbnailSize do
+    case code do
+      0 -> :large_responsive
+      1 -> :large
+      2 -> :medium_responsive
+      3 -> :medium
+      4 -> :small
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: ThumbnailSize do
+  pub fn encode(value, inout e), do: Encoder.int(&e, ThumbnailSize.code(value))
+end
+
+impl Decode, for: ThumbnailSize do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, ThumbnailSize.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

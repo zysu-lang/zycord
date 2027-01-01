@@ -1,0 +1,126 @@
+from std.time import { Timestamptz }
+from zycord.commands import { Declared }
+from zycord.model import { Channel, GuildChannel, Id, Role, Thread, User }
+
+# Discord markdown. Contents are not escaped: use `escape` for user text.
+#
+#   "#{Text.bold(Text.escape(name))} is here since #{Text.time(at, style: :relative)}"
+mod Text do
+  pub fn bold(text: String) :: String, do: "**#{text}**"
+
+  pub fn italic(text: String) :: String, do: "*#{text}*"
+
+  pub fn underline(text: String) :: String, do: "__#{text}__"
+
+  pub fn strike(text: String) :: String, do: "~~#{text}~~"
+
+  pub fn spoiler(text: String) :: String, do: "||#{text}||"
+
+  # Separates consecutive backticks with an invisible character, because a run of them would end the code.
+  pub fn code(text: String) :: String do
+    if (String.contains?(text, "`")), do: "`` #{apart(text)} ``", else: "`#{text}`"
+  end
+
+  # `language` is for colors: "json", or "".
+  pub fn code_block(language: String, text: String) :: String do
+    "```#{language}\n#{if (String.contains?(text, "```")), do: apart(text), else: text}\n```"
+  end
+
+  # The first pass leaves pairs in longer runs; the second removes them.
+  fn apart(text: String) :: String do
+    let between = "`\u{200B}`"
+
+    String.replace(String.replace(text, "``", between), "``", between)
+  end
+
+  pub fn quote_of(text: String) :: String do
+    String.join(List.map(String.split(text, "\n"), fn line -> "> #{line}" end), "\n")
+  end
+
+  pub fn heading(text: String, level: Int = 1) :: String do
+    "#{String.repeat("#", Int.max(1, Int.min(3, level)))} #{text}"
+  end
+
+  pub fn small(text: String) :: String, do: "-# #{text}"
+
+  pub fn list(items: [String]) :: String, do: String.join(List.map(items, fn one -> "- #{one}" end), "\n")
+
+  pub fn numbered(items: [String]) :: String do
+    String.join(List.map(List.with_index(items), fn pair ->
+      let {one, at} = pair
+
+      "#{at + 1}. #{one}"
+    end), "\n")
+  end
+
+  # In <>, to suppress the preview. Escapes characters that would end the link.
+  pub fn link(label: String, url: String) :: String do
+    let clean = String.replace(String.replace(String.replace(url, ">", "%3E"), ")", "%29"), " ", "%20")
+
+    "[#{label}](<#{clean}>)"
+  end
+
+  pub type TimeStyle =
+    # 16:20 and 16:20:30.
+    | :time | :time_with_seconds
+    # 20/04/2021 and 20 April 2021.
+    | :date | :long_date | :date_time | :long_date_time
+    # "2 months ago", kept up to date.
+    | :relative
+
+  # Shown in the zone and language of each reader.
+  pub fn time(at: Timestamptz, style: TimeStyle = :date_time) :: String do
+    let ms = Timestamptz.to_unix_ms(at)
+    let seconds = if (ms == nil), do: 0, else: ms / 1000
+    let letter = case style do
+      :time -> "t"
+      :time_with_seconds -> "T"
+      :date -> "d"
+      :long_date -> "D"
+      :date_time -> "f"
+      :long_date_time -> "F"
+      :relative -> "R"
+    end
+
+    "<t:#{seconds}:#{letter}>"
+  end
+
+  # Notifies only if the message allows it: `Answer.mentioning`.
+  pub fn mention(user: User) :: String, do: mention(user.id)
+
+  pub fn mention(member: Member) :: String, do: mention(member.user.id)
+
+  pub fn mention(id: Id(User)) :: String, do: "<@#{Id.show(id)}>"
+
+  pub fn mention(role: Role) :: String, do: mention(role.id)
+
+  pub fn mention(id: Id(Role)) :: String, do: "<@&#{Id.show(id)}>"
+
+  pub fn mention(channel: GuildChannel) :: String, do: mention(channel.id)
+
+  pub fn mention(thread: Thread) :: String, do: mention(thread.id)
+
+  pub fn mention(id: Id(Channel)) :: String, do: "<##{Id.show(id)}>"
+
+  # Clickable. Without an id, only the name.
+  pub fn mention(commands: CommandList, command: Declared) :: String do
+    let name = Declared.whole(command)
+    let first = case String.split_once(name, " ") do
+      nil -> name
+      {group, _} -> group
+    end
+
+    case Map.get(commands.ids, "/" <> first) do
+      nil -> code("/#{name}")
+      id -> "</#{name}:#{id}>"
+    end
+  end
+
+  # Shows the text literally: no markdown and no mentions.
+  pub fn escape(text: String) :: String do
+    let signs = ["\\", "*", "_", "~", "`", "|", ">", "<", "[", "]", "(", ")", "#", "-", "+"]
+    let plain = List.reduce(signs, copy text, fn sign, done -> String.replace(done, sign, "\\" <> sign) end)
+
+    String.replace(plain, "@", "@\u{200B}")
+  end
+end

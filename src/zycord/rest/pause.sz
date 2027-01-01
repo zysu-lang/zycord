@@ -1,0 +1,23 @@
+# The wait after a 429: what Discord says, but never less than a minimum that doubles each time. A missing or zero value
+# would otherwise cause a flood.
+mod Pause do
+  const ms: Int = 1000000
+
+  pub const unsaid: Int = 500 * ms
+
+  pub const said: Int = 50 * ms
+
+  pub const most_unsaid: Int = 64000 * ms
+
+  pub const most_said: Int = 1000 * ms
+
+  # `before`: 429 answers in a row before this one.
+  pub fn after_429(told: Int?, before: Int) :: Int do
+    let times = 1 <<< Int.min(before, 7)
+
+    case told do
+      time when time != nil and time > 0 -> Int.max(time, Int.min(said * times, most_said))
+      _ -> Int.min(unsaid * times, most_unsaid)
+    end
+  end
+end

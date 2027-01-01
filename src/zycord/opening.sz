@@ -1,0 +1,76 @@
+from std.time import { Zone }
+from zycord.model import { Intent }
+from zycord.commands import { BotRules, Fault, Route, Sketch }
+
+# Validates a bot when it opens, and reports everything at once.
+mod Opening do
+  pub struct Said do
+    answer_ms: Int
+    run_ms: Int
+    event_ms: Int
+    most_runs: Int
+    stop_ms: Int
+    details: Bool
+    message_content: Bool
+    intents: [Intent]
+    words: Trouble.Words
+    around: [Route.Around]
+    cache: [BotRules.Remembered] = []
+  end
+
+  pub fn app(note: Said, routes: [Route]) :: Result(App, [String]) do
+    let options = %App.Options{
+      answer_ms: note.answer_ms,
+      run_ms: note.run_ms,
+      event_ms: note.event_ms,
+      most_runs: note.most_runs,
+      stop_ms: note.stop_ms,
+      details: note.details,
+      words: note.words,
+      around: note.around
+    }
+    let asked = %BotRules.Asked{
+      answer_ms: note.answer_ms,
+      run_ms: note.run_ms,
+      event_ms: note.event_ms,
+      most_runs: note.most_runs,
+      stop_ms: note.stop_ms,
+      message_content: note.message_content,
+      intents: note.intents,
+      cache: note.cache
+    }
+    let all = List.map(routes, fn route -> Sketch.of(route) end)
+    let faults = Fault.texts(BotRules.faults(asked, all) ++ List.flat_map(all, fn one -> nowhere(one) end))
+    let intents = BotRules.intents(asked, all)
+    let {kinds, _} = BotRules.remembered(note.cache, intents)
+
+    if (faults != []) do
+      {:error, faults}
+    else
+      {
+        :ok,
+        %App{
+          routes: routes,
+          options: options,
+          intents: intents,
+          cache: kinds,
+          cache_named: note.cache != [],
+          close: fn -> :ok end
+        }
+      }
+    end
+  end
+
+  # Time zones depend on the machine.
+  fn nowhere(one: Sketch) :: [Fault] do
+    case one.what do
+      {:at, _, zone} ->
+        case Zone.find(zone) do
+          {:ok, _} -> []
+          {:error, _} -> Fault.of(one.owner, ["there is no zone \"#{zone}\"; write one as \"Europe/Lisbon\""])
+        end
+
+      _ -> []
+    end
+  end
+end

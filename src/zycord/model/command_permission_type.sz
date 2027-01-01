@@ -1,0 +1,37 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod CommandPermissionType do
+  pub type CommandPermissionType = :role | :user | :channel | {:unknown, Int}
+
+  pub fn code(value: CommandPermissionType) :: Int do
+    case value do
+      :role -> 1
+      :user -> 2
+      :channel -> 3
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: CommandPermissionType do
+    case code do
+      1 -> :role
+      2 -> :user
+      3 -> :channel
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: CommandPermissionType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, CommandPermissionType.code(value))
+end
+
+impl Decode, for: CommandPermissionType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, CommandPermissionType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

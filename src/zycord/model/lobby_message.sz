@@ -1,0 +1,74 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod LobbyMessage do
+  pub struct
+    id: Id(Message),
+    kind: MessageType,
+    content: String,
+    lobby_id: Id(Lobby),
+    channel_id: Id(Channel),
+    author: User,
+    lobby_member: MessageLobbyMember? = nil,
+    metadata: %{String => String}? = nil,
+    moderation_metadata: %{String => String}? = nil,
+    flags: Flags(MessageFlag),
+    application_id: Id(Application)? = nil
+end
+
+impl Decode, for: LobbyMessage do
+  pub fn decode(inout d) do
+    var one = %LobbyMessage{
+      id: Id.of(0),
+      kind: {:unknown, 0},
+      content: "",
+      lobby_id: Id.of(0),
+      channel_id: Id.of(0),
+      author: %User{id: Id.of(0), username: "", avatar: nil, discriminator: "", global_name: nil},
+      flags: Flags.none()
+    }
+    var walk = Walk.start(
+      &d,
+      "LobbyMessage",
+      [
+        "id",
+        "type",
+        "content",
+        "lobby_id",
+        "channel_id",
+        "author",
+        "lobby_member",
+        "metadata",
+        "moderation_metadata",
+        "flags",
+        "application_id"
+      ],
+      575
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: LobbyMessage, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.kind = MessageType.of(Walk.int(&walk, &d))
+        2 -> one.content = Walk.text(&walk, &d)
+        3 -> one.lobby_id = %Id{number: Walk.id(&walk, &d)}
+        4 -> one.channel_id = %Id{number: Walk.id(&walk, &d)}
+        5 -> one.author = Walk.value(&walk, &d, one.author)
+        6 -> one.lobby_member = Walk.maybe(&walk, &d)
+        7 -> one.metadata = Walk.maybe(&walk, &d)
+        8 -> one.moderation_metadata = Walk.maybe(&walk, &d)
+        9 -> one.flags = Walk.flags_of(Walk.flags(&walk, &d))
+        _ -> one.application_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+      end
+    end
+    :ok
+  end
+end

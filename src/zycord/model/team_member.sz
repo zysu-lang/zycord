@@ -1,0 +1,43 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod TeamMember do
+  pub struct
+    user: User,
+    team_id: Id(Team),
+    membership_state: TeamMembershipState,
+    role: TeamMemberRole,
+    permissions: [Flags(Permission)]
+end
+
+impl Decode, for: TeamMember do
+  pub fn decode(inout d) do
+    var one = %TeamMember{
+      user: %User{id: Id.of(0), username: "", avatar: nil, discriminator: "", global_name: nil},
+      team_id: Id.of(0),
+      membership_state: {:unknown, 0},
+      role: {:unknown, ""},
+      permissions: []
+    }
+    var walk = Walk.start(&d, "TeamMember", ["user", "team_id", "membership_state", "role", "permissions"], 31)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: TeamMember, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.user = Walk.value(&walk, &d, one.user)
+        1 -> one.team_id = %Id{number: Walk.id(&walk, &d)}
+        2 -> one.membership_state = TeamMembershipState.of(Walk.int(&walk, &d))
+        3 -> one.role = TeamMemberRole.of(Walk.text(&walk, &d))
+        _ -> one.permissions = Walk.value(&walk, &d, one.permissions)
+      end
+    end
+    :ok
+  end
+end

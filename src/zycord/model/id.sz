@@ -1,0 +1,110 @@
+from std.time import { Timestamptz }
+from std.codec import { Decode, DecodeError, Decoder, Encode, Encoder }
+
+# A snowflake, typed by what it identifies, so `Id(User)` and `Id(Guild)` do not mix. A text in JSON.
+mod Id do
+  pub struct Id(t) do
+    number: UInt64
+  end
+
+  # 2015-01-01.
+  const epoch_ms: Int = 1420070400000
+
+  const largest: String = "18446744073709551615"
+
+  pub compile fn of(number: Int) :: Id(t), do: %Id{number: UInt64.wrap(number)}
+
+  pub compile fn parse(text: String) :: Id(t)? do
+    case number_of(text) do
+      nil -> nil
+      number -> %Id{number: number}
+    end
+  end
+
+  pub fn show(id: Id(t)) :: String, do: UInt64.show(id.number)
+
+  # Changes the type. Some things share an id, as a thread and its first message, or a guild and @everyone.
+  pub fn same(id: Id(a)) :: Id(b), do: %Id{number: id.number}
+
+  pub fn made_at(id: Id(t)) :: Timestamptz do
+    Timestamptz.from_unix_ms(milliseconds(id.number >>> 22) + epoch_ms)
+  end
+
+  # The lowest id at a time, to ask for what came before or after it.
+  pub fn from_time(at: Timestamptz) :: Id(t) do
+    case Timestamptz.to_unix_ms(at) do
+      nil -> of(0)
+      ms -> of(Int.max(ms - epoch_ms, 0) <<< 22)
+    end
+  end
+
+  fn milliseconds(number: UInt64) :: Int do
+    case UInt64.to_int(number) do
+      nil -> 0
+      ms -> ms
+    end
+  end
+
+  compile fn number_of(text: String) :: UInt64? do
+    let size = String.byte_size(text)
+
+    cond do
+      size == 0 or size > 20 -> nil
+      size == 20 and String.compare(text, largest) > 0 -> nil
+      true -> digits(text, 0, 0)
+    end
+  end
+
+  # Overflows an Int, but the bits are right.
+  compile fn digits(text: String, at: Int, sum: Int) :: UInt64? do
+    if (at == String.byte_size(text)) do
+      UInt64.wrap(sum)
+    else
+      let digit = String.byte_at(text, at) - 48
+
+      if (digit < 0 or digit > 9), do: nil, else: digits(text, at + 1, sum *% 10 +% digit)
+    end
+  end
+end
+
+impl Encode, for: Id(t) do
+  pub fn encode(id, inout e), do: Encoder.string(&e, Id.show(id))
+end
+
+# Discord sends very small ids as numbers.
+impl Decode, for: Id(t) do
+  pub fn decode(inout d) do
+    # The cache stores ids as numbers, so this avoids a text.
+    let kept: Result(UInt64, DecodeError)? = if (Decoder.uncommon?(d)), do: Decoder.uint64(&d), else: nil
+
+    case kept do
+      {:ok, number} -> {:ok, %Id{number: number}}
+      _ -> said(&d)
+    end
+  end
+
+  fn said(inout d: dec) :: Result(Id(t), DecodeError) when dec: Decoder do
+    if (Decoder.kind(d) == :number) do
+      case Decoder.uint64(&d) do
+        {:ok, number} -> {:ok, %Id{number: number}}
+        {:error, e} -> {:error, e}
+      end
+    else
+      case Decoder.string(&d) do
+        {:ok, text} ->
+          let found: Id(t)? = Id.parse(text)
+
+          read(d, found)
+
+        {:error, e} -> {:error, e}
+      end
+    end
+  end
+
+  fn read(d: dec, found: Id(t)?) :: Result(Id(t), DecodeError) when dec: Decoder do
+    case found do
+      nil -> {:error, Decoder.error_for(d, {:expected, "an id", nil})}
+      id -> {:ok, id}
+    end
+  end
+end

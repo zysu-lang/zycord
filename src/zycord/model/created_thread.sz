@@ -1,0 +1,113 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.time import { Timestamptz }
+from std.codec import { Decode, Decoder }
+
+mod CreatedThread do
+  pub struct
+    id: Id(Channel),
+    kind: ChannelType,
+    last_message_id: Id(Message)? = nil,
+    flags: Flags(ChannelFlag),
+    last_pin_timestamp: Timestamptz? = nil,
+    guild_id: Id(Guild),
+    name: String,
+    parent_id: Id(Channel)? = nil,
+    rate_limit_per_user: Int? = nil,
+    bitrate: Int? = nil,
+    user_limit: Int? = nil,
+    rtc_region: String? = nil,
+    video_quality_mode: VideoQualityModes? = nil,
+    permissions: Flags(Permission)? = nil,
+    owner_id: Id(User),
+    thread_metadata: ThreadMetadata,
+    message_count: Int,
+    member_count: Int,
+    total_message_sent: Int,
+    applied_tags: [Id(ForumTag)]? = nil,
+    member: ThreadMember? = nil
+end
+
+impl Decode, for: CreatedThread do
+  pub fn decode(inout d) do
+    var one = %CreatedThread{
+      id: Id.of(0),
+      kind: {:unknown, 0},
+      flags: Flags.none(),
+      guild_id: Id.of(0),
+      name: "",
+      owner_id: Id.of(0),
+      thread_metadata: %ThreadMetadata{
+        archived: false,
+        archive_timestamp: nil,
+        auto_archive_duration: {:unknown, 0},
+        locked: false
+      },
+      message_count: 0,
+      member_count: 0,
+      total_message_sent: 0
+    }
+    var walk = Walk.start(
+      &d,
+      "CreatedThread",
+      [
+        "id",
+        "type",
+        "last_message_id",
+        "flags",
+        "last_pin_timestamp",
+        "guild_id",
+        "name",
+        "parent_id",
+        "rate_limit_per_user",
+        "bitrate",
+        "user_limit",
+        "rtc_region",
+        "video_quality_mode",
+        "permissions",
+        "owner_id",
+        "thread_metadata",
+        "message_count",
+        "member_count",
+        "total_message_sent",
+        "applied_tags",
+        "member"
+      ],
+      508011
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: CreatedThread, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.kind = ChannelType.of(Walk.int(&walk, &d))
+        2 -> one.last_message_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        3 -> one.flags = Walk.flags_of(Walk.flags(&walk, &d))
+        4 -> one.last_pin_timestamp = Walk.maybe(&walk, &d)
+        5 -> one.guild_id = %Id{number: Walk.id(&walk, &d)}
+        6 -> one.name = Walk.text(&walk, &d)
+        7 -> one.parent_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        8 -> one.rate_limit_per_user = Walk.maybe_int(&walk, &d)
+        9 -> one.bitrate = Walk.maybe_int(&walk, &d)
+        10 -> one.user_limit = Walk.maybe_int(&walk, &d)
+        11 -> one.rtc_region = Walk.maybe_text(&walk, &d)
+        12 -> one.video_quality_mode = Walk.maybe(&walk, &d)
+        13 -> one.permissions = Walk.maybe(&walk, &d)
+        14 -> one.owner_id = %Id{number: Walk.id(&walk, &d)}
+        15 -> one.thread_metadata = Walk.value(&walk, &d, one.thread_metadata)
+        16 -> one.message_count = Walk.int(&walk, &d)
+        17 -> one.member_count = Walk.int(&walk, &d)
+        18 -> one.total_message_sent = Walk.int(&walk, &d)
+        19 -> one.applied_tags = Walk.maybe(&walk, &d)
+        _ -> one.member = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

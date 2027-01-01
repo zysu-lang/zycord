@@ -1,0 +1,7 @@
+import commands.music
+from zycord import { Bot }
+
+# By folder: everything in commands/music becomes `/music ...`.
+@Bot.group("music", about: "Songs in this server", commands: [music], category: "Fun")
+mod Music do
+end

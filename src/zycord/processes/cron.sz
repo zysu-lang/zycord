@@ -1,0 +1,235 @@
+from std.time import { Date, Time, Timestamp, Timestamptz, Zone }
+
+# A schedule in cron format: minute, hour, day of month, month and day of week (0 and 7 are Sunday). A field is *, a
+# number, 1-5, */15, 8-18/2, or several with commas. When both days are given, either is enough.
+#
+# On clock changes: with a * in the hour it follows real time, so it also runs in the repeated hour and skips the
+# missing one. With a fixed hour it runs once that day; if 02:30 is skipped, right after the jump.
+mod Cron do
+  pub struct
+    minutes: [Int],
+    hours: [Int],
+    days: [Int],
+    months: [Int],
+    # 0 (Sunday) to 6.
+    weekdays: [Int],
+    any_day: Bool,
+    any_hour: Bool,
+    any_weekday: Bool
+
+  # Also runs at compile time, for @Bot.at.
+  pub fn read(text: String) :: Result(Cron, String) do
+    case List.filter(String.split(text, " "), fn one -> one != "" end) do
+      [minute, hour, day, month, weekday] ->
+        with {:ok, minutes} <- field(minute, 0, 59, "minute"),
+             {:ok, hours} <- field(hour, 0, 23, "hour"),
+             {:ok, days} <- field(day, 1, 31, "day"),
+             {:ok, months} <- field(month, 1, 12, "month"),
+             {:ok, weekdays} <- field(weekday, 0, 7, "day of the week") do
+          let week = List.uniq(List.map(weekdays, fn one -> if (one == 7), do: 0, else: one end))
+          let cron = %Cron{
+            minutes: minutes,
+            hours: hours,
+            days: days,
+            months: months,
+            weekdays: week,
+            any_hour: String.starts_with?(hour, "*"),
+            any_day: String.starts_with?(day, "*"),
+            any_weekday: String.starts_with?(weekday, "*")
+          }
+
+          if (possible?(cron)), do: {:ok, cron}, else: {:error, "\"#{text}\" is of a day that no month has"}
+        end
+
+      all ->
+        {:error, "\"#{text}\" has #{List.length(all)} fields, and needs 5: minute, hour, day, month, day of the week"}
+    end
+  end
+
+  fn possible?(cron: Cron) :: Bool do
+    let least = List.reduce(cron.days, 31, fn one, found -> Int.min(one, found) end)
+
+    not cron.any_weekday or List.any?(cron.months, fn month -> least <= longest(month) end)
+  end
+
+  fn longest(month: Int) :: Int do
+    cond do
+      month == 2 -> 29
+      List.member?([4, 6, 9, 11], month) -> 30
+      true -> 31
+    end
+  end
+
+  fn field(text: String, least: Int, most: Int, name: String) :: Result([Int], String) do
+    let found = List.map(String.split(text, ","), fn one -> span(one, least, most) end)
+
+    if (List.any?(found, fn one -> one == nil end)) do
+      {
+        :error,
+        "\"#{text}\" is not a #{name}: write *, a number from #{least} to #{most}, 1-5, */15, or some with a comma"
+      }
+    else
+      {:ok, List.uniq(List.flat_map(found, fn one -> if (one == nil), do: [], else: one end))}
+    end
+  end
+
+  fn span(text: String, least: Int, most: Int) :: [Int]? do
+    let {ends, step} = case String.split(text, "/") do
+      [one] -> {one, 1}
+      [before, written] -> {before, number(written)}
+      _ -> {"", 0}
+    end
+    let {first, last} = case String.split(ends, "-") do
+      _ when ends == "*" -> {least, most}
+
+      [one] ->
+        let n = number(one)
+
+        {n, if (step == 1), do: n, else: most}
+
+      [a, b] -> {number(a), number(b)}
+
+      _ -> {-1, -1}
+    end
+
+    if (step < 1 or first < least or last > most or first > last) do
+      nil
+    else
+      List.filter(List.range(first, last + 1), fn n -> Int.rem(n - first, step) == 0 end)
+    end
+  end
+
+  fn number(text: String) :: Int do
+    case String.to_int(text) do
+      nil -> -1
+      n -> n
+    end
+  end
+
+  pub fn next(cron: Cron, zone: Zone, after_that: Timestamptz) :: Timestamptz? do
+    looked(cron, zone, after_that, Timestamp.date(Zone.to_timestamp(zone, after_that)), 2930)
+  end
+
+  fn looked(cron: Cron, zone: Zone, after_that: Timestamptz, day: Date, left: Int) :: Timestamptz? do
+    let found = cond do
+      not runs_on?(cron, day) -> nil
+      cron.any_hour -> passing(cron, zone, after_that, day)
+      true -> first(times(cron), zone, after_that, day)
+    end
+
+    cond do
+      found != nil -> found
+      left == 0 -> nil
+      true -> looked(cron, zone, after_that, Date.add(day, 1), left - 1)
+    end
+  end
+
+  # Follows real minutes, so a repeated hour counts twice.
+  fn passing(cron: Cron, zone: Zone, after_that: Timestamptz, day: Date) :: Timestamptz? do
+    let begins = Zone.start_of_day(zone, day)
+    let later = milliseconds(after_that) / 60000 + 1
+    let first = if (begins == nil), do: later, else: Int.max(later, milliseconds(begins) / 60000)
+
+    if (begins == nil), do: nil, else: minute(cron, zone, day, first)
+  end
+
+  fn minute(cron: Cron, zone: Zone, day: Date, at: Int) :: Timestamptz? do
+    let instant = Timestamptz.from_unix_ms(at * 60000)
+    let shown = Zone.to_timestamp(zone, instant)
+
+    if (Timestamp.date(shown) != day) do
+      nil
+    else
+      let time = Timestamp.time(shown)
+      let minutes = if (time == nil), do: -1, else: time.micros / 60000000
+
+      if (List.member?(cron.hours, minutes / 60) and List.member?(cron.minutes, Int.rem(minutes, 60))) do
+        instant
+      else
+        minute(cron, zone, day, at + 1)
+      end
+    end
+  end
+
+  fn milliseconds(at: Timestamptz) :: Int do
+    case Timestamptz.to_unix_ms(at) do
+      nil -> 0
+      ms -> ms
+    end
+  end
+
+  fn times(cron: Cron) :: [{Int, Int}] do
+    let all = List.flat_map(cron.hours, fn hour -> List.map(cron.minutes, fn minute -> {hour, minute} end) end)
+
+    List.sort(all, fn a, b ->
+      let {hour, minute} = a
+      let {other, second} = b
+
+      hour * 60 + minute < other * 60 + second
+    end)
+  end
+
+  fn first(times: [{Int, Int}], zone: Zone, after_that: Timestamptz, day: Date) :: Timestamptz? do
+    case times do
+      [] ->
+        nil
+
+      [{hour, minute} | rest] ->
+        let at = case Time.new(hour, minute, 0) do
+          nil -> nil
+          time -> once(zone, Zone.instants(zone, Timestamp.new(day, time)))
+        end
+
+        if (at != nil and Timestamptz.before?(after_that, at)), do: at, else: first(rest, zone, after_that, day)
+    end
+  end
+
+  fn once(zone: Zone, found: Zone.Found) :: Timestamptz do
+    case found do
+      {:one, at} -> at
+      {:twice, at, _} -> at
+      {:skipped, before, after_it} -> jumped(zone, milliseconds(before) / 60000, milliseconds(after_it) / 60000)
+    end
+  end
+
+  fn jumped(zone: Zone, before: Int, after_it: Int) :: Timestamptz do
+    if (after_it - before <= 1) do
+      Timestamptz.from_unix_ms(after_it * 60000)
+    else
+      let middle = (before + after_it) / 2
+
+      if (offset(zone, middle) == offset(zone, before)) do
+        jumped(zone, middle, after_it)
+      else
+        jumped(zone, before, middle)
+      end
+    end
+  end
+
+  fn offset(zone: Zone, minute: Int) :: Int do
+    case Zone.offset(zone, Timestamptz.from_unix_ms(minute * 60000)) do
+      nil -> 0
+      found -> found.seconds
+    end
+  end
+
+  fn runs_on?(cron: Cron, date: Date) :: Bool do
+    case Date.parts(date) do
+      nil -> false
+
+      {_, month, day} ->
+        let in_month = List.member?(cron.days, day)
+
+        let in_week = List.member?(cron.weekdays, weekday(date))
+        let of_day = if (cron.any_day or cron.any_weekday), do: in_month and in_week, else: in_month or in_week
+
+        List.member?(cron.months, month) and of_day
+    end
+  end
+
+  pub fn weekday(date: Date) :: Int do
+    let from_saturday = Int.rem(date.days + 6, 7)
+
+    if (from_saturday < 0), do: from_saturday + 7, else: from_saturday
+  end
+end

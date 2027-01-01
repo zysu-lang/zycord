@@ -1,0 +1,42 @@
+from std.io import { Log }
+from zycord.processes import { Watch }
+
+# Tells the person that the program will not answer, according to what was already said.
+mod Excuse do
+  pub fn tell(outlet: Outlet, ticket: Ticket, stage: Watch.Stage, text: String) :: :ok do
+    let nobody = Raw.object([{"parse", {:array, []}}])
+    let message = Raw.object([{"content", {:text, text}}, {"flags", {:int, 64}}, {"allowed_mentions", nobody}])
+
+    told(
+      case stage do
+        :nothing ->
+          let first = Raw.object([{"type", {:int, 4}}, {"data", message}])
+
+          Outlet.tell(outlet, ticket, {:first, first, []})
+
+        # Replaces "thinking...".
+        :waiting -> Outlet.tell(outlet, ticket, {:edit, Raw.object([{"content", {:text, copy text}}]), []})
+
+        _ -> Outlet.tell(outlet, ticket, {:follow, message, []})
+      end
+    )
+  end
+
+  # Acknowledges a button without showing anything.
+  pub fn nothing(outlet: Outlet, ticket: Ticket) :: :ok do
+    told(Outlet.tell(outlet, ticket, {:first, Raw.object([{"type", {:int, 6}}]), []}))
+  end
+
+  pub fn no_lines(outlet: Outlet, ticket: Ticket) :: :ok do
+    let data = Raw.object([{"choices", {:array, []}}])
+
+    told(Outlet.tell(outlet, ticket, {:first, Raw.object([{"type", {:int, 8}}, {"data", data}]), []}))
+  end
+
+  fn told(sent: Outlet.Sent) :: :ok do
+    case sent do
+      {:ok, _} -> :ok
+      {:error, why} -> Log.error("the person was not told: #{why}")
+    end
+  end
+end

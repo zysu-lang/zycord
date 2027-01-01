@@ -1,0 +1,23 @@
+from zycord.components import { Buttons }
+from zycord import { Answer, Bot, Context }
+
+mod Polls do
+  # Asks this channel something.
+  @Bot.command(category: "Fun")
+  pub fn poll(
+    # What to ask.
+    @Bot.option(max: 200) question: String,
+    @Bot.context here: Context
+  ) :: Answer do
+    let by = here.user.id
+
+    Answer.with(
+      Answer.say(question),
+      [
+        Buttons.success("Yes", {"vote", "yes"}),
+        Buttons.danger("No", {"vote", "no"}),
+        Buttons.secondary("Close", {"close", by})
+      ]
+    )
+  end
+end

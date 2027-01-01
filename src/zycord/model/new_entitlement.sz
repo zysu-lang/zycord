@@ -1,0 +1,36 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewEntitlement do
+  pub struct
+    sku_id: Id(Sku),
+    # A guild or a user: see `owner_type`.
+    owner_id: Id(User),
+    # Says whether `owner_id` is a guild or a user.
+    owner_type: EntitlementOwnerType
+  derive Encode
+end
+
+impl Decode, for: NewEntitlement do
+  pub fn decode(inout d) do
+    var one = %NewEntitlement{sku_id: Id.of(0), owner_id: Id.of(0), owner_type: {:unknown, 0}}
+    var walk = Walk.start(&d, "NewEntitlement", ["sku_id", "owner_id", "owner_type"], 7)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewEntitlement, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.sku_id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.owner_id = %Id{number: Walk.id(&walk, &d)}
+        _ -> one.owner_type = EntitlementOwnerType.of(Walk.int(&walk, &d))
+      end
+    end
+    :ok
+  end
+end

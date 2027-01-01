@@ -1,0 +1,69 @@
+from zycord.model import { ApplicationIntegrationType, Locale, Permission }
+
+# A command as declared in the program.
+mod Declared do
+  pub type Kind = :chat | :user | :message
+
+  pub struct
+    owner: String,
+    kind: Kind,
+    name: String,
+    about: String = "",
+    names: Spoken = [],
+    abouts: Spoken = [],
+    options: [OptionDecl] = [],
+    permissions: [Permission] = [],
+    installs: [ApplicationIntegrationType] = [],
+    nsfw: Bool = false,
+    # Checked by the bot on each use.
+    guard: Guard,
+    # Only for lists of commands: Discord does not have it.
+    category: String? = nil,
+    # Made by `Command.new`, which changes the advice in errors.
+    by_value: Bool = false,
+    path: [Group] = []
+
+  pub struct Group do
+    name: String
+    about: String
+    names: Spoken = []
+    abouts: Spoken = []
+    by_value: Bool = false
+  end
+
+  pub fn whole_in(command: Declared, locale: Locale?) :: String do
+    let groups = List.map(command.path, fn group -> Spoken.said(group.name, group.names, locale) end)
+
+    String.join(groups ++ [Spoken.said(command.name, command.names, locale)], " ")
+  end
+
+  pub fn about_in(command: Declared, locale: Locale?) :: String do
+    Spoken.said(command.about, command.abouts, locale)
+  end
+
+  pub fn by(commands: [Declared], key: (Declared) -> String) :: [[Declared]] do
+    let keyed = List.map(commands, fn one -> {key(one), one} end)
+    let none: %{String => [Declared]} = Map.new()
+    let all = List.reduce(keyed, none, fn pair, found ->
+      let {name, one} = pair
+      let before = Map.get(found, name)
+
+      Map.put(found, name, if (before == nil), do: [one], else: [one | before])
+    end)
+
+    List.flat_map(List.uniq(List.map(keyed, fn pair ->
+      let {name, _} = pair
+
+      name
+    end)), fn name ->
+      case Map.get(all, name) do
+        nil -> []
+        found -> [List.reverse(found)]
+      end
+    end)
+  end
+
+  pub fn whole(command: Declared) :: String do
+    String.join(List.map(command.path, fn group -> group.name end) ++ [command.name], " ")
+  end
+end

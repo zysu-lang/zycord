@@ -1,0 +1,49 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod VerificationLevel do
+  pub type VerificationLevel = :none
+    # A verified email.
+    | :low
+    # Registered for more than 5 minutes.
+    | :medium
+    # A member for more than 10 minutes.
+    | :high
+    # A verified phone.
+    | :very_high | {:unknown, Int}
+
+  pub fn code(value: VerificationLevel) :: Int do
+    case value do
+      :none -> 0
+      :low -> 1
+      :medium -> 2
+      :high -> 3
+      :very_high -> 4
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: VerificationLevel do
+    case code do
+      0 -> :none
+      1 -> :low
+      2 -> :medium
+      3 -> :high
+      4 -> :very_high
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: VerificationLevel do
+  pub fn encode(value, inout e), do: Encoder.int(&e, VerificationLevel.code(value))
+end
+
+impl Decode, for: VerificationLevel do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, VerificationLevel.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

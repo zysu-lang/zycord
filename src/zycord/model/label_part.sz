@@ -1,0 +1,60 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Encode }
+
+mod LabelPart do
+  pub type LabelPart =
+    | {:channel_select, ModalChannelSelect}
+    | {:checkbox, Checkbox}
+    | {:checkbox_group, CheckboxGroup}
+    | {:color_picker, ColorPicker}
+    | {:file_upload, FileUpload}
+    | {:mentionable_select, ModalMentionableSelect}
+    | {:radio_group, RadioGroup}
+    | {:role_select, ModalRoleSelect}
+    | {:string_select, ModalStringSelect}
+    | {:text_input, TextInput}
+    | {:user_select, ModalUserSelect}
+    | {:other, Json.Value}
+end
+
+impl Encode, for: LabelPart do
+  pub fn encode(value, inout e) do
+    case value do
+      {:channel_select, one} -> Encode.encode(one, &e)
+      {:checkbox, one} -> Encode.encode(one, &e)
+      {:checkbox_group, one} -> Encode.encode(one, &e)
+      {:color_picker, one} -> Encode.encode(one, &e)
+      {:file_upload, one} -> Encode.encode(one, &e)
+      {:mentionable_select, one} -> Encode.encode(one, &e)
+      {:radio_group, one} -> Encode.encode(one, &e)
+      {:role_select, one} -> Encode.encode(one, &e)
+      {:string_select, one} -> Encode.encode(one, &e)
+      {:text_input, one} -> Encode.encode(one, &e)
+      {:user_select, one} -> Encode.encode(one, &e)
+      {:other, one} -> Encode.encode(one, &e)
+    end
+  end
+end
+
+impl Decode, for: LabelPart do
+  pub fn decode(inout d) do
+    var ahead = d
+
+    case Tagged.number(&ahead, "type") do
+      {:error, e} -> {:error, e}
+      {:ok, 8} -> Tagged.wrapped(&d, fn one: ModalChannelSelect -> {:channel_select, one} end)
+      {:ok, 23} -> Tagged.wrapped(&d, fn one: Checkbox -> {:checkbox, one} end)
+      {:ok, 22} -> Tagged.wrapped(&d, fn one: CheckboxGroup -> {:checkbox_group, one} end)
+      {:ok, 28} -> Tagged.wrapped(&d, fn one: ColorPicker -> {:color_picker, one} end)
+      {:ok, 19} -> Tagged.wrapped(&d, fn one: FileUpload -> {:file_upload, one} end)
+      {:ok, 7} -> Tagged.wrapped(&d, fn one: ModalMentionableSelect -> {:mentionable_select, one} end)
+      {:ok, 21} -> Tagged.wrapped(&d, fn one: RadioGroup -> {:radio_group, one} end)
+      {:ok, 6} -> Tagged.wrapped(&d, fn one: ModalRoleSelect -> {:role_select, one} end)
+      {:ok, 3} -> Tagged.wrapped(&d, fn one: ModalStringSelect -> {:string_select, one} end)
+      {:ok, 4} -> Tagged.wrapped(&d, fn one: TextInput -> {:text_input, one} end)
+      {:ok, 5} -> Tagged.wrapped(&d, fn one: ModalUserSelect -> {:user_select, one} end)
+      {:ok, _} -> Tagged.wrapped(&d, fn one: Json.Value -> {:other, one} end)
+    end
+  end
+end

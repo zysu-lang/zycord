@@ -1,0 +1,5 @@
+mod Outcome do
+  pub type Outcome = {:say, Answer} | :quiet
+    # Suggestions for an option.
+    | {:suggest, [Suggestion]}
+end

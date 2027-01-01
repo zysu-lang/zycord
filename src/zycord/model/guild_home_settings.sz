@@ -1,0 +1,42 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod GuildHomeSettings do
+  pub struct
+    guild_id: Id(Guild),
+    enabled: Bool,
+    welcome_message: WelcomeMessage? = nil,
+    new_member_actions: [NewMemberAction],
+    resource_channels: [ResourceChannel]
+end
+
+impl Decode, for: GuildHomeSettings do
+  pub fn decode(inout d) do
+    var one = %GuildHomeSettings{guild_id: Id.of(0), enabled: false, new_member_actions: [], resource_channels: []}
+    var walk = Walk.start(
+      &d,
+      "GuildHomeSettings",
+      ["guild_id", "enabled", "welcome_message", "new_member_actions", "resource_channels"],
+      27
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: GuildHomeSettings, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.guild_id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.enabled = Walk.bool(&walk, &d)
+        2 -> one.welcome_message = Walk.maybe(&walk, &d)
+        3 -> one.new_member_actions = Walk.value(&walk, &d, one.new_member_actions)
+        _ -> one.resource_channels = Walk.value(&walk, &d, one.resource_channels)
+      end
+    end
+    :ok
+  end
+end

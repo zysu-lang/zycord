@@ -1,0 +1,25 @@
+from std.text import { Json }
+from zycord.rest import { Rest }
+from zycord.cache import { Cache }
+from zycord.components import { Resolved }
+from zycord.gateway.events import { InteractionData }
+
+# One use of the bot, as its function and those of `around:` see it.
+mod Turn do
+  pub struct
+    owner: String,
+    here: Context? = nil,
+    arrival: Arrival? = nil,
+    rest: Rest? = nil,
+    cache: Cache? = nil,
+    commands: CommandList,
+    # People, roles, channels and files sent with the interaction.
+    hidden resolved: Resolved,
+    hidden options: %{String => Json.Value} = %{},
+    hidden values: [{String, String}] = [],
+    hidden picked: [String] = [],
+    hidden parts: [InteractionData.SentPart] = [],
+    # Id of the clicked user or message.
+    target: String = "",
+    hidden typed: String = ""
+end

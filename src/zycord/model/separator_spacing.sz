@@ -1,0 +1,35 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod SeparatorSpacing do
+  pub type SeparatorSpacing = :small | :large | {:unknown, Int}
+
+  pub fn code(value: SeparatorSpacing) :: Int do
+    case value do
+      :small -> 1
+      :large -> 2
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: SeparatorSpacing do
+    case code do
+      1 -> :small
+      2 -> :large
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: SeparatorSpacing do
+  pub fn encode(value, inout e), do: Encoder.int(&e, SeparatorSpacing.code(value))
+end
+
+impl Decode, for: SeparatorSpacing do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, SeparatorSpacing.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

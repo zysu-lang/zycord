@@ -1,0 +1,70 @@
+from zycord.model import { Intent }
+
+# Log lines about what the cache keeps, its limits, and what is left out and why.
+mod Notice do
+  # `chosen`: the program set `cache:`. If not, the log also says how to.
+  pub fn lines(kinds: [Kinds.Kind], intents: [Intent], options: CacheOptions, chosen: Bool) :: [String] do
+    if (kinds == [] and chosen) do
+      ["cache: it keeps nothing"]
+    else
+      let kept = if (kinds == []) do
+        "cache: it keeps nothing"
+      else
+        "cache: it keeps #{String.join(List.map(kinds, fn kind -> limited(kind, options) end), ", ")}"
+      end
+
+      [kept] ++ if (chosen), do: [], else: left_out(kinds, intents) ++ textless(kinds, intents) ++ [advice()]
+    end
+  end
+
+  fn limited(kind: Kinds.Kind, options: CacheOptions) :: String do
+    case kind do
+      :members -> "members (#{bound(options.most_members, options.members_idle_ms)})"
+
+      :presences ->
+        let megabytes = options.most_presence_octets / 1048576
+
+        "presences (#{bound(options.most_presences, options.presences_idle_ms)}, and #{megabytes} MB of them)"
+
+      :messages ->
+        let megabytes = options.most_message_octets / 1048576
+
+        "messages (#{bound(options.most_messages, options.messages_idle_ms)}, and #{megabytes} MB of them)"
+
+      _ -> "#{kind}"
+    end
+  end
+
+  fn bound(most: Int, idle_ms: Int?) :: String do
+    "at most #{most}" <> if (idle_ms == nil), do: "", else: ", and for #{idle_ms} ms without use"
+  end
+
+  fn left_out(kinds: [Kinds.Kind], intents: [Intent]) :: [String] do
+    let out = List.filter(Kinds.all(), fn kind -> not List.member?(kinds, kind) end)
+    let reasons = List.uniq(List.map(out, fn kind -> Kinds.missing(kind, intents) end))
+
+    List.map(reasons, fn missing ->
+      let same = List.filter(out, fn kind -> Kinds.missing(kind, intents) == missing end)
+
+      "cache: no #{String.join(List.map(same, fn kind -> "#{kind}" end), ", ")}: #{lacking(missing)}"
+    end)
+  end
+
+  pub fn lacking(missing: [Intent]) :: String do
+    let names = String.join(List.map(missing, fn one -> ":#{one}" end), " and ")
+
+    "without the intent #{names} they would be old, and nobody would know"
+  end
+
+  fn textless(kinds: [Kinds.Kind], intents: [Intent]) :: [String] do
+    if (List.member?(kinds, :messages) and not List.member?(intents, :message_content)) do
+      ["cache: most messages come without their text: the intent :message_content is missing"]
+    else
+      []
+    end
+  end
+
+  fn advice() :: String do
+    "cache: to keep less write cache: [:servers, :channels, :roles] in @Bot.app, or cache: [:none] for nothing"
+  end
+end

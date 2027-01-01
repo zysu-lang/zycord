@@ -1,0 +1,26 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod Permissions do
+  pub struct permissions: Flags(Permission)
+end
+
+impl Decode, for: Permissions do
+  pub fn decode(inout d) do
+    var one = %Permissions{permissions: Flags.none()}
+    var walk = Walk.start(&d, "Permissions", ["permissions"], 1)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: Permissions, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.permissions = Walk.flags_of(Walk.flags(&walk, &d))
+    end
+    :ok
+  end
+end

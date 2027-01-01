@@ -1,0 +1,56 @@
+from zycord.rest import { Upload }
+from zycord.model import { AllowedMentions, Embed, NewMessage }
+
+# What `Chat` can send. Use NewMessage for what an `Answer` lacks.
+protocol Written do
+  fn message(value: self) :: Result({NewMessage, [Upload]}, String)
+end
+
+impl Written, for: String do
+  fn message(value), do: Written.message(Answer.say(value))
+end
+
+impl Written, for: Embed do
+  fn message(value), do: Written.message(Answer.say(value))
+end
+
+impl Written, for: NewMessage do
+  fn message(value) do
+    let mentions = value.allowed_mentions
+    let nobody = %AllowedMentions{parse: []}
+
+    {:ok, {%NewMessage{value | allowed_mentions: if (mentions == nil), do: nobody, else: mentions}, []}}
+  end
+end
+
+impl Written, for: Answer do
+  fn message(value) do
+    let fault = Answer.fault(value)
+
+    case value.place do
+      _ when fault != nil -> {:error, fault}
+
+      {:modal, _} -> {:error, "a form opens only for who used something: give it back from the function"}
+
+      _ when value.only_you -> {:error, "only who used something can have an answer that nobody else sees"}
+
+      _ ->
+        let said = Answer.message(value)
+
+        {
+          :ok,
+          {
+            %NewMessage{
+              content: said.content,
+              embeds: said.embeds,
+              allowed_mentions: said.allowed_mentions,
+              components: said.components,
+              poll: said.poll,
+              flags: said.flags
+            },
+            value.files
+          }
+        }
+    end
+  end
+end

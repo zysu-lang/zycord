@@ -1,0 +1,18 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+mod EmbedMediaFlag do
+  pub type EmbedMediaFlag = :is_animated
+end
+
+impl Flag, for: EmbedMediaFlag do
+  pub fn bit(flag) do
+    case flag do
+      :is_animated -> 5
+    end
+  end
+
+  pub fn all(type self) do
+    [:is_animated]
+  end
+
+  pub fn text?(type self), do: false
+end

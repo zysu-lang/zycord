@@ -1,0 +1,26 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod GuildPrune do
+  pub struct pruned: Int?
+end
+
+impl Decode, for: GuildPrune do
+  pub fn decode(inout d) do
+    var one = %GuildPrune{pruned: nil}
+    var walk = Walk.start(&d, "GuildPrune", ["pruned"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: GuildPrune, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.pruned = Walk.maybe_int(&walk, &d)
+    end
+    :ok
+  end
+end

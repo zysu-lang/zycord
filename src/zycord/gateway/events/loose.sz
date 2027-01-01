@@ -1,0 +1,71 @@
+from std.text import { Json }
+from zycord.model import { Id }
+
+mod Loose do
+  pub fn text(fields: %{String => Json.Value}, name: String) :: String? do
+    case Map.get(fields, name) do
+      nil -> nil
+      value -> as_text(value)
+    end
+  end
+
+  pub fn as_text(value: Json.Value) :: String? do
+    case value do
+      {:text, text} -> text
+      _ -> nil
+    end
+  end
+
+  pub fn int(fields: %{String => Json.Value}, name: String) :: Int? do
+    case Map.get(fields, name) do
+      {:int, number} -> number
+      _ -> nil
+    end
+  end
+
+  pub fn bool(fields: %{String => Json.Value}, name: String) :: Bool? do
+    case Map.get(fields, name) do
+      {:bool, one} -> one
+      _ -> nil
+    end
+  end
+
+  pub fn id(fields: %{String => Json.Value}, name: String) :: Id(t)? do
+    case text(fields, name) do
+      nil -> nil
+      written -> Id.parse(written)
+    end
+  end
+
+  pub fn object(fields: %{String => Json.Value}, name: String) :: %{String => Json.Value} do
+    case Map.get(fields, name) do
+      {:object, inner} -> inner
+      _ -> %{}
+    end
+  end
+
+  pub fn objects(fields: %{String => Json.Value}, name: String) :: [%{String => Json.Value}] do
+    List.flat_map(list(fields, name), fn one ->
+      case one do
+        {:object, inner} -> [inner]
+        _ -> []
+      end
+    end)
+  end
+
+  pub fn texts(fields: %{String => Json.Value}, name: String) :: [String] do
+    List.flat_map(list(fields, name), fn one ->
+      case one do
+        {:text, text} -> [text]
+        _ -> []
+      end
+    end)
+  end
+
+  pub fn list(fields: %{String => Json.Value}, name: String) :: [Json.Value] do
+    case Map.get(fields, name) do
+      {:array, items} -> items
+      _ -> []
+    end
+  end
+end

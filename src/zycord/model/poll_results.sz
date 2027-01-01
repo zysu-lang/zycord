@@ -1,0 +1,32 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod PollResults do
+  pub struct
+    answer_counts: [PollResultsEntry],
+    # Until then the counts are approximate.
+    is_finalized: Bool
+end
+
+impl Decode, for: PollResults do
+  pub fn decode(inout d) do
+    var one = %PollResults{answer_counts: [], is_finalized: false}
+    var walk = Walk.start(&d, "PollResults", ["answer_counts", "is_finalized"], 3)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: PollResults, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.answer_counts = Walk.value(&walk, &d, one.answer_counts)
+        _ -> one.is_finalized = Walk.bool(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

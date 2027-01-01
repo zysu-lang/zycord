@@ -1,0 +1,7 @@
+# A file to send. Embeds can show it with `attachment://` and its name.
+mod Upload do
+  pub struct
+    name: String,
+    bytes: Binary,
+    media: String? = nil
+end

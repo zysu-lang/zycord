@@ -1,0 +1,51 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod GithubIssue do
+  pub struct
+    id: Int,
+    number: Int,
+    html_url: String,
+    user: GithubUser,
+    title: String,
+    @json(omit_nil: true)
+    body: String? = nil,
+    @json(omit_nil: true)
+    pull_request: Json.Value? = nil
+  derive Encode
+end
+
+impl Decode, for: GithubIssue do
+  pub fn decode(inout d) do
+    var one = %GithubIssue{
+      id: 0,
+      number: 0,
+      html_url: "",
+      user: %GithubUser{id: 0, login: "", html_url: "", avatar_url: ""},
+      title: ""
+    }
+    var walk = Walk.start(&d, "GithubIssue", ["id", "number", "html_url", "user", "title", "body", "pull_request"], 31)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: GithubIssue, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = Walk.int(&walk, &d)
+        1 -> one.number = Walk.int(&walk, &d)
+        2 -> one.html_url = Walk.text(&walk, &d)
+        3 -> one.user = Walk.value(&walk, &d, one.user)
+        4 -> one.title = Walk.text(&walk, &d)
+        5 -> one.body = Walk.maybe_text(&walk, &d)
+        _ -> one.pull_request = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

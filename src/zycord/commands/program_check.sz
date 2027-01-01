@@ -1,0 +1,263 @@
+from zycord import { Bot }
+from zycord.model import { OptionType }
+from zycord.components import { Choice, FormShape }
+from std.compile.annotations import {
+  CompileError,
+  FnInfo,
+  FunctionShape,
+  ModuleShape,
+  ParamInfo,
+  ParamShape,
+  ProgramShape,
+  SourceAt,
+  TypeName
+}
+
+# Runs `BotRules` at compile time. Types are only names here, so what depends on their contents, or on `made:`, is
+# checked when the bot opens.
+mod ProgramCheck do
+  pub type OnFunction =
+    | {:command, Bot.SlashCommand}
+    | {:user_command, Bot.UserCommand}
+    | {:message_command, Bot.MessageCommand}
+    | {:button, Bot.Button}
+    | {:select, Bot.Select}
+    | {:modal, Bot.SentForm}
+    | {:on, Bot.On}
+    | {:every, Bot.Every}
+    | {:at, Bot.At}
+    | {:suggests, Bot.Suggests}
+    | {:on_error, Bot.OnError}
+
+  pub type OnParam =
+    | {:option, Bot.Asked}
+    | {:choice, Bot.Choose}
+    | {:target, Bot.Target}
+    | {:typed, Bot.Typed}
+    | {:piece, Bot.InId}
+    | {:picked, Bot.FromMenu}
+    | {:form, Bot.FromForm}
+    | {:event, Bot.Happened}
+    | {:context, Bot.Here}
+    | {:cache, Bot.Known}
+    | {:before, Bot.Was}
+    | {:rest, Bot.Client}
+    | {:asks, Bot.Asks}
+
+  pub type Shape = ProgramShape(Bot.AppOptions, Bot.Group, OnFunction, OnParam)
+
+  type Function = FunctionShape(OnFunction, OnParam)
+
+  type Module = ModuleShape(Bot.Group, OnFunction, OnParam)
+
+  type Found = {Function, Sketch}
+
+  pub fn errors(shape: Shape) :: [CompileError] do
+    let note = shape.note
+    let found = List.flat_map(shape.modules, fn one -> of_module(one) end)
+    let all = List.map(found, fn one ->
+      let {_, sketch} = one
+
+      sketch
+    end)
+    let asked = %BotRules.Asked{
+      answer_ms: note.answer_ms,
+      run_ms: note.run_ms,
+      event_ms: note.event_ms,
+      most_runs: note.most_runs,
+      stop_ms: note.stop_ms,
+      message_content: note.message_content,
+      intents: note.intents,
+      cache: note.cache,
+      whole: note.made == nil
+    }
+
+    List.map(BotRules.faults(asked, all), fn one -> CompileError.at(place(shape, found, one.place), one.text) end)
+  end
+
+  fn of_module(module: Module) :: [Found] do
+    let own = List.flat_map(module.functions, fn f ->
+      case sketch(f) do
+        nil -> []
+        made -> [{f, made}]
+      end
+    end)
+    let all = own ++ List.flat_map(module.modules, fn inside -> of_module(inside) end)
+
+    case module.notes do
+      [] -> all
+
+      [group | _] ->
+        List.map(all, fn one ->
+          let {f, made} = one
+
+          {f, %Sketch{made | what: Entries.in_group(Entries.group(group), group.category, made.what)}}
+        end)
+    end
+  end
+
+  # nil for a function that the bot does not run.
+  fn sketch(f: Function) :: Sketch? do
+    let seen = List.flat_map(f.params, fn param -> seen(param) end)
+
+    case f.notes do
+      [{:command, note} | _] -> Entries.of_command(f.info, note, seen)
+      [{:user_command, note} | _] -> Entries.of_user_command(f.info, note, seen)
+      [{:message_command, note} | _] -> Entries.of_message_command(f.info, note, seen)
+      [{:button, note} | _] -> Entries.of_button(f.info, note, seen)
+      [{:select, note} | _] -> Entries.of_select(f.info, note, seen)
+      [{:modal, note} | _] -> Entries.of_modal(f.info, note, seen)
+      [{:on, _} | _] -> Entries.of_on(f.info, seen)
+      [{:every, note} | _] -> Entries.of_every(f.info, note, seen)
+      [{:at, note} | _] -> Entries.of_at(f.info, note, seen)
+      [{:suggests, _} | _] -> Entries.of_suggests(f.info, seen)
+      _ -> nil
+    end
+  end
+
+  fn seen(param: ParamShape(OnParam)) :: [Seen] do
+    let info = param.info
+
+    case param.notes do
+      [{:option, note} | _] ->
+        case option_kind(info.holds) do
+          nil -> []
+          kind -> [{:option, Entries.option(info, note, kind)}]
+        end
+
+      [{:choice, note} | _] -> [{:option, Entries.choice(info, note, choices(info.holds))}]
+
+      _ -> read(info)
+    end
+  end
+
+  fn read(info: ParamInfo) :: [Seen] do
+    case info.source do
+      "target" -> [{:target, if (Entries.last(info.holds) == "Message"), do: :message, else: :user}]
+      "typed" -> [{:place, "typed"}]
+      "piece" -> [{:piece, info.name}]
+      "picked" -> [{:picked, :user_select}]
+      "form" -> [{:form, form(info.holds)}]
+      "event" -> [{:event, Entries.event(info)}]
+      "context" -> [{:place, Entries.last(info.holds)}]
+      "cache" -> [{:place, "Cache"}]
+      "before" -> [{:place, "before"}]
+      "rest" -> [{:place, "Rest"}]
+      "asks" -> asked(info.asks)
+      _ -> []
+    end
+  end
+
+  fn asked(f: FnInfo?) :: [Seen] do
+    if (f == nil), do: [], else: List.flat_map(f.params, fn one -> read(one) end)
+  end
+
+  fn option_kind(name: TypeName) :: OptionType? do
+    case Entries.last(name) do
+      "String" -> :string
+      "Int" -> :integer
+      "Float" -> :number
+      "Bool" -> :boolean
+      "User" -> :user
+      "Member" -> :user
+      "Role" -> :role
+      "GuildChannel" -> :channel
+      "Attachment" -> :attachment
+      "Mentionable" -> :mentionable
+      _ -> nil
+    end
+  end
+
+  # nil when it is not a union. Unknown types get a placeholder, and are checked by `Bot.check`.
+  fn choices(name: TypeName) :: [Choice]? do
+    case name do
+      {:optional, inner} -> choices(inner)
+      {:named, _} -> [%Choice{name: "-", value: "-"}]
+      _ -> nil
+    end
+  end
+
+  fn form(name: TypeName) :: FormShape do
+    case name do
+      {:named, full} -> %FormShape{name: full, fields: [], faults: []}
+      _ -> FormShape.no_record()
+    end
+  end
+
+  fn place(shape: Shape, found: [Found], place: Fault.Place) :: SourceAt do
+    case place do
+      :bot -> shape.at
+
+      {:function, owner} -> function(shape, found, owner)
+
+      {:param, owner, name} -> param(shape, found, owner, fn one -> one.info.name == name end)
+
+      # The last one: of two with the same name, the second is wrong.
+      {:option, owner, name} -> param(shape, found, owner, fn one -> option_name(one) == name end)
+
+      {:reads, owner, word} ->
+        param(shape, found, owner, fn one -> List.any?(seen(one), fn seen -> BotRules.word(seen) == word end) end)
+
+      {:group, name} ->
+        case List.find(List.flat_map(shape.modules, fn one -> groups(one) end), fn one ->
+          group_name(one) == name
+        end) do
+          nil -> shape.at
+          group -> group.at
+        end
+    end
+  end
+
+  fn function(shape: Shape, found: [Found], owner: String) :: SourceAt do
+    case of_owner(found, owner) do
+      nil -> shape.at
+      f -> f.at
+    end
+  end
+
+  fn of_owner(found: [Found], owner: String) :: Function? do
+    let mine = List.find(found, fn one ->
+      let {_, made} = one
+
+      made.owner == owner
+    end)
+
+    case mine do
+      nil -> nil
+      {f, _} -> f
+    end
+  end
+
+  fn param(shape: Shape, found: [Found], owner: String, wanted: (ParamShape(OnParam)) -> Bool) :: SourceAt do
+    case of_owner(found, owner) do
+      nil -> shape.at
+
+      f ->
+        case List.find(List.reverse(f.params), wanted) do
+          nil -> f.at
+          one -> one.at
+        end
+    end
+  end
+
+  fn option_name(param: ParamShape(OnParam)) :: String? do
+    case param.notes do
+      [{:option, note} | _] -> Reading.name(note.name, param.info)
+      [{:choice, note} | _] -> Reading.name(note.name, param.info)
+      _ -> nil
+    end
+  end
+
+  fn groups(module: Module) :: [Module] do
+    let own = if (module.notes == []), do: [], else: [module]
+
+    own ++ List.flat_map(module.modules, fn one -> groups(one) end)
+  end
+
+  fn group_name(module: Module) :: String do
+    case module.notes do
+      [group | _] -> group.name
+      [] -> ""
+    end
+  end
+end

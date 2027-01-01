@@ -1,0 +1,53 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod FileUpload do
+  pub struct @json(name: "type")
+    kind: ComponentType = :file_upload,
+    @json(omit_nil: true)
+    id: Int? = nil,
+    custom_id: String,
+    @json(omit_nil: true)
+    min_values: Int? = nil,
+    @json(omit_nil: true)
+    max_values: Int? = nil,
+    @json(omit_nil: true)
+    required: Bool? = nil,
+    @json(omit_nil: true)
+    file_types: [String]? = nil
+  derive Encode
+end
+
+impl Decode, for: FileUpload do
+  pub fn decode(inout d) do
+    var one = %FileUpload{custom_id: ""}
+    var walk = Walk.start(
+      &d,
+      "FileUpload",
+      ["type", "id", "custom_id", "min_values", "max_values", "required", "file_types"],
+      4
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: FileUpload, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = ComponentType.of(Walk.int(&walk, &d))
+        1 -> one.id = Walk.maybe_int(&walk, &d)
+        2 -> one.custom_id = Walk.text(&walk, &d)
+        3 -> one.min_values = Walk.maybe_int(&walk, &d)
+        4 -> one.max_values = Walk.maybe_int(&walk, &d)
+        5 -> one.required = Walk.maybe_bool(&walk, &d)
+        _ -> one.file_types = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

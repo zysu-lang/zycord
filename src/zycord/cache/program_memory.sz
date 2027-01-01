@@ -1,0 +1,32 @@
+from std.io import { File }
+from std.os import { Process }
+
+# Resident memory of the program, as the system reports it.
+mod ProgramMemory do
+  pub fn octets() :: Int? do
+    case File.read("/proc/self/statm") do
+      {:ok, text} -> pages(String.split(text, " "))
+      {:error, _} -> told()
+    end
+  end
+
+  # The second number is the resident pages.
+  fn pages(words: [String]) :: Int? do
+    let {_, size} = Process.capture("getconf PAGESIZE")
+    let page = String.to_int(String.trim(size))
+    let count = case words do
+      [_, one | _] -> String.to_int(one)
+      _ -> nil
+    end
+
+    if (count == nil or page == nil), do: nil, else: count * page
+  end
+
+  # For macOS, which has no /proc.
+  fn told() :: Int? do
+    let {_, text} = Process.capture("ps -o rss= -p #{Process.pid()}")
+    let kilobytes = String.to_int(String.trim(text))
+
+    if (kilobytes == nil), do: nil, else: kilobytes * 1024
+  end
+end

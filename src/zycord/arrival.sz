@@ -1,0 +1,32 @@
+from zycord.cache import { Before }
+from zycord.model import { Guild, Id }
+from zycord.gateway import { Dispatch }
+from zycord.gateway.events import { EventName }
+
+# What came from Discord, still as JSON: a gateway event, or an interaction as `:interaction_create`.
+mod Arrival do
+  pub struct
+    name: EventName,
+    # May contain a token.
+    hidden data: String,
+    guild: Id(Guild)? = nil,
+    # For `:guild_create`: :unknown means that the bot has just joined.
+    guild_was: Dispatch.GuildWas = :available,
+    missed: Bool = false,
+    # What the cache had before the change.
+    before: Before = :nothing
+
+  pub fn interaction(data: String) :: Arrival, do: %Arrival{name: :interaction_create, data: data}
+
+  pub fn event(name: EventName, data: String) :: Arrival, do: %Arrival{name: name, data: data}
+
+  pub fn of(dispatch: Dispatch) :: Arrival do
+    %Arrival{
+      name: dispatch.name,
+      data: dispatch.data,
+      guild: dispatch.guild_id,
+      guild_was: dispatch.guild_was,
+      missed: dispatch.missed
+    }
+  end
+end

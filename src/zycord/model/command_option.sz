@@ -1,0 +1,41 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode }
+
+mod CommandOption do
+  pub type CommandOption =
+    | {:attachment_option, AttachmentOption}
+    | {:boolean_option, BooleanOption}
+    | {:channel_option, ChannelOption}
+    | {:integer_option, IntegerOption}
+    | {:mentionable_option, MentionableOption}
+    | {:number_option, NumberOption}
+    | {:role_option, RoleOption}
+    | {:string_option, StringOption}
+    | {:subcommand_group, SubcommandGroup}
+    | {:subcommand, Subcommand}
+    | {:user_option, UserOption}
+    | {:other, Json.Value}
+end
+
+impl Decode, for: CommandOption do
+  pub fn decode(inout d) do
+    var ahead = d
+
+    case Tagged.number(&ahead, "type") do
+      {:error, e} -> {:error, e}
+      {:ok, 11} -> Tagged.wrapped(&d, fn one: AttachmentOption -> {:attachment_option, one} end)
+      {:ok, 5} -> Tagged.wrapped(&d, fn one: BooleanOption -> {:boolean_option, one} end)
+      {:ok, 7} -> Tagged.wrapped(&d, fn one: ChannelOption -> {:channel_option, one} end)
+      {:ok, 4} -> Tagged.wrapped(&d, fn one: IntegerOption -> {:integer_option, one} end)
+      {:ok, 9} -> Tagged.wrapped(&d, fn one: MentionableOption -> {:mentionable_option, one} end)
+      {:ok, 10} -> Tagged.wrapped(&d, fn one: NumberOption -> {:number_option, one} end)
+      {:ok, 8} -> Tagged.wrapped(&d, fn one: RoleOption -> {:role_option, one} end)
+      {:ok, 3} -> Tagged.wrapped(&d, fn one: StringOption -> {:string_option, one} end)
+      {:ok, 2} -> Tagged.wrapped(&d, fn one: SubcommandGroup -> {:subcommand_group, one} end)
+      {:ok, 1} -> Tagged.wrapped(&d, fn one: Subcommand -> {:subcommand, one} end)
+      {:ok, 6} -> Tagged.wrapped(&d, fn one: UserOption -> {:user_option, one} end)
+      {:ok, _} -> Tagged.wrapped(&d, fn one: Json.Value -> {:other, one} end)
+    end
+  end
+end

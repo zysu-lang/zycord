@@ -1,0 +1,25 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode }
+
+mod Invite do
+  pub type Invite =
+    | {:friend_invite, FriendInvite}
+    | {:group_invite, GroupInvite}
+    | {:guild_invite, GuildInvite}
+    | {:other, Json.Value}
+end
+
+impl Decode, for: Invite do
+  pub fn decode(inout d) do
+    var ahead = d
+
+    case Tagged.number(&ahead, "type") do
+      {:error, e} -> {:error, e}
+      {:ok, 2} -> Tagged.wrapped(&d, fn one: FriendInvite -> {:friend_invite, one} end)
+      {:ok, 1} -> Tagged.wrapped(&d, fn one: GroupInvite -> {:group_invite, one} end)
+      {:ok, 0} -> Tagged.wrapped(&d, fn one: GuildInvite -> {:guild_invite, one} end)
+      {:ok, _} -> Tagged.wrapped(&d, fn one: Json.Value -> {:other, one} end)
+    end
+  end
+end

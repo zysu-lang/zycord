@@ -1,0 +1,9 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+
+mod OwnNickEdit do
+  pub struct @json(omit_nil: true)
+    nick: Change(String)? = nil
+  derive Encode
+end

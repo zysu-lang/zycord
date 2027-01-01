@@ -1,0 +1,24 @@
+# An error in a bot: text and place. The compiler shows it at the place; on opening only the text is shown.
+mod Fault do
+  pub type Place =
+    | :bot
+    | {:function, String}
+    | {:param, String, String}
+    | {:option, String, String}
+    | {:reads, String, String}
+    | {:group, String}
+
+  pub struct
+    place: Place,
+    text: String
+
+  pub fn of(owner: String, faults: [String]) :: [Fault] do
+    List.map(faults, fn why -> %Fault{place: {:function, owner}, text: "#{owner}: #{why}"} end)
+  end
+
+  pub fn at(place: Place, faults: [String]) :: [Fault] do
+    List.map(faults, fn why -> %Fault{place: place, text: why} end)
+  end
+
+  pub fn texts(faults: [Fault]) :: [String], do: List.uniq(List.map(faults, fn one -> one.text end))
+end

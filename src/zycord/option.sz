@@ -1,0 +1,143 @@
+from zycord.components import { Choice }
+from zycord.commands import { OptionDecl, Spoken }
+from zycord.model import { ChannelType, OptionType }
+
+# An option of `Command.new`. Required unless `required: false`.
+mod Option do
+  pub struct
+    declared: OptionDecl,
+    lines: ((Turn) -> Outcome)? = nil
+
+  fn of(name: String, about: String, kind: OptionType, type_text: String, required: Bool) :: OptionDecl do
+    %OptionDecl{name: name, about: about, kind: kind, type_text: type_text, required: required, by_value: true}
+  end
+
+  pub fn text(
+    name: String,
+    about: String,
+    required: Bool = true,
+    min: Int? = nil,
+    max: Int? = nil,
+    suggest: ((String) -> [Suggestion])? = nil,
+    names: Spoken = [],
+    abouts: Spoken = []
+  ) :: Option do
+    let plain = of(name, about, :string, "String", required)
+    let declared = %OptionDecl{plain | min: min, max: max, suggests: suggest != nil, names: names, abouts: abouts}
+
+    %Option{
+      declared: declared,
+      lines: if (suggest == nil), do: nil, else: fn turn -> {:suggest, suggest(turn.typed)} end
+    }
+  end
+
+  pub fn int(
+    name: String,
+    about: String,
+    required: Bool = true,
+    min: Int? = nil,
+    max: Int? = nil,
+    names: Spoken = [],
+    abouts: Spoken = []
+  ) :: Option do
+    let plain = of(name, about, :integer, "Int", required)
+
+    %Option{declared: %OptionDecl{plain | min: min, max: max, names: names, abouts: abouts}}
+  end
+
+  pub fn float(
+    name: String,
+    about: String,
+    required: Bool = true,
+    min: Float? = nil,
+    max: Float? = nil,
+    names: Spoken = [],
+    abouts: Spoken = []
+  ) :: Option do
+    let plain = of(name, about, :number, "Float", required)
+
+    %Option{declared: %OptionDecl{plain | min_float: min, max_float: max, names: names, abouts: abouts}}
+  end
+
+  # Up to 25 choices, as {value, label}.
+  pub fn choice(
+    name: String,
+    about: String,
+    choices: [{String, String}],
+    required: Bool = true,
+    names: Spoken = [],
+    abouts: Spoken = []
+  ) :: Option do
+    let plain = of(name, about, :string, "String", required)
+    let all = List.map(choices, fn one ->
+      let {value, shown} = one
+
+      %Choice{name: shown, value: value}
+    end)
+
+    %Option{declared: %OptionDecl{plain | choices: all, chosen: true, names: names, abouts: abouts}}
+  end
+
+  pub fn bool(name: String, about: String, required: Bool = true, names: Spoken = [], abouts: Spoken = []) :: Option do
+    spoken(of(name, about, :boolean, "Bool", required), names, abouts)
+  end
+
+  pub fn user(name: String, about: String, required: Bool = true, names: Spoken = [], abouts: Spoken = []) :: Option do
+    spoken(of(name, about, :user, "User", required), names, abouts)
+  end
+
+  pub fn member(
+    name: String,
+    about: String,
+    required: Bool = true,
+    names: Spoken = [],
+    abouts: Spoken = []
+  ) :: Option do
+    spoken(of(name, about, :user, "Member", required), names, abouts)
+  end
+
+  pub fn role(name: String, about: String, required: Bool = true, names: Spoken = [], abouts: Spoken = []) :: Option do
+    spoken(of(name, about, :role, "Role", required), names, abouts)
+  end
+
+  pub fn mentionable(
+    name: String,
+    about: String,
+    required: Bool = true,
+    names: Spoken = [],
+    abouts: Spoken = []
+  ) :: Option do
+    spoken(of(name, about, :mentionable, "Mentionable", required), names, abouts)
+  end
+
+  pub fn channel(
+    name: String,
+    about: String,
+    required: Bool = true,
+    kinds: [ChannelType] = [],
+    names: Spoken = [],
+    abouts: Spoken = []
+  ) :: Option do
+    let plain = of(name, about, :channel, "GuildChannel", required)
+
+    spoken(%OptionDecl{plain | kinds: kinds}, names, abouts)
+  end
+
+  # `files`: "image", "video", "audio" or extensions, as ".pdf".
+  pub fn file(
+    name: String,
+    about: String,
+    required: Bool = true,
+    files: [String] = [],
+    names: Spoken = [],
+    abouts: Spoken = []
+  ) :: Option do
+    let plain = of(name, about, :attachment, "Attachment", required)
+
+    spoken(%OptionDecl{plain | files: files}, names, abouts)
+  end
+
+  fn spoken(declared: OptionDecl, names: Spoken, abouts: Spoken) :: Option do
+    %Option{declared: %OptionDecl{declared | names: names, abouts: abouts}}
+  end
+end

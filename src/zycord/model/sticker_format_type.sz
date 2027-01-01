@@ -1,0 +1,39 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod StickerFormatType do
+  pub type StickerFormatType = :png | :apng | :lottie | :gif | {:unknown, Int}
+
+  pub fn code(value: StickerFormatType) :: Int do
+    case value do
+      :png -> 1
+      :apng -> 2
+      :lottie -> 3
+      :gif -> 4
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: StickerFormatType do
+    case code do
+      1 -> :png
+      2 -> :apng
+      3 -> :lottie
+      4 -> :gif
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: StickerFormatType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, StickerFormatType.code(value))
+end
+
+impl Decode, for: StickerFormatType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, StickerFormatType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

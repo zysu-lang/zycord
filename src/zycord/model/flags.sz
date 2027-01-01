@@ -1,0 +1,216 @@
+from std.codec import { Decode, DecodeError, Decoder, Encode, Encoder }
+
+# A set of bits with names. Unknown bits are kept, in any number.
+mod Flags do
+  pub struct Flags(t) do
+    # The first 63 bits.
+    bits: Int
+    # Further bits, 21 per item, lowest first.
+    beyond: [Int] = []
+  end
+
+  const first_beyond: Int = 63
+
+  const part: Int = 21
+
+  # Longest number accepted, in digits.
+  const longest: Int = 1000
+
+  pub fn none() :: Flags(t), do: %Flags{bits: 0}
+
+  pub fn of(names: [t]) :: Flags(t) when t: Flag do
+    let empty: Flags(t) = none()
+
+    List.reduce(names, empty, fn name, all -> with_bit(all, Flag.bit(name), true) end)
+  end
+
+  pub fn has?(flags: Flags(t)?, name: t) :: Bool when t: Flag do
+    case flags do
+      nil -> false
+      found -> on?(found, Flag.bit(name))
+    end
+  end
+
+  pub fn has_all?(flags: Flags(t)?, names: [t]) :: Bool when t: Flag do
+    List.all?(names, fn name -> has?(flags, name) end)
+  end
+
+  pub fn with(flags: Flags(t), names: [t]) :: Flags(t) when t: Flag do
+    List.reduce(names, flags, fn name, all -> with_bit(all, Flag.bit(name), true) end)
+  end
+
+  pub fn without(flags: Flags(t), names: [t]) :: Flags(t) when t: Flag do
+    List.reduce(names, flags, fn name, all -> with_bit(all, Flag.bit(name), false) end)
+  end
+
+  pub fn names(flags: Flags(t)) :: [t] when t: Flag do
+    List.filter(Flag.all(t), fn name -> has?(flags, name) end)
+  end
+
+  fn on?(flags: Flags(t), bit: Int) :: Bool do
+    if (bit < first_beyond) do
+      (flags.bits >>> bit &&& 1) == 1
+    else
+      let far = bit - first_beyond
+
+      case List.at(flags.beyond, far / part) do
+        nil -> false
+        some -> (some >>> Int.rem(far, part) &&& 1) == 1
+      end
+    end
+  end
+
+  fn with_bit(flags: Flags(t), bit: Int, on: Bool) :: Flags(t) do
+    if (bit < first_beyond) do
+      let one = 1 <<< bit
+
+      %Flags{flags | bits: if (on), do: flags.bits ||| one, else: flags.bits &&& ~~~one}
+    else
+      let far = bit - first_beyond
+
+      %Flags{flags | beyond: trimmed(changed(flags.beyond, far / part, 1 <<< Int.rem(far, part), on))}
+    end
+  end
+
+  fn changed(parts: [Int], at: Int, one: Int, on: Bool) :: [Int] do
+    let {some, rest} = case parts do
+      [first | others] -> {first, others}
+      [] -> {0, []}
+    end
+
+    if (at > 0) do
+      [some | changed(rest, at - 1, one, on)]
+    else
+      [if (on), do: some ||| one, else: some &&& ~~~one | rest]
+    end
+  end
+
+  fn trimmed(parts: [Int]) :: [Int], do: List.reverse(List.drop_while(List.reverse(parts), fn one -> one == 0 end))
+
+  pub fn show(flags: Flags(t)) :: String do
+    if (flags.beyond == []) do
+      "#{flags.bits}"
+    else
+      let low = List.map([0, 1, 2], fn at -> flags.bits >>> (at * part) &&& (1 <<< part) - 1 end)
+
+      written(List.reverse(low ++ flags.beyond), [])
+    end
+  end
+
+  fn written(parts: [Int], sink digits: [String]) :: String do
+    if (parts == []) do
+      String.concat(digits)
+    else
+      let {tenth, digit} = List.reduce(parts, {[], 0}, fn one, state ->
+        let {done, left} = state
+        let whole = left * (1 <<< part) + one
+
+        {[whole / 10 | done], Int.rem(whole, 10)}
+      end)
+
+      written(List.drop_while(List.reverse(tenth), fn one -> one == 0 end), ["#{digit}" | digits])
+    end
+  end
+
+  pub fn parse(text: String) :: Flags(t)? do
+    case String.to_int(text) do
+      nil -> large_of(text)
+      small -> %Flags{bits: small}
+    end
+  end
+
+  fn large_of(text: String) :: Flags(t)? do
+    let size = String.byte_size(text)
+
+    if (size == 0 or size > longest or not digits?(text, 0)) do
+      nil
+    else
+      let parts = parts_of(text, 0, [])
+
+      %Flags{bits: lowest(parts), beyond: trimmed(List.drop(parts, 3))}
+    end
+  end
+
+  fn digits?(text: String, at: Int) :: Bool do
+    if (at == String.byte_size(text)) do
+      true
+    else
+      let byte = String.byte_at(text, at)
+
+      byte >= 48 and byte <= 57 and digits?(text, at + 1)
+    end
+  end
+
+  fn parts_of(text: String, at: Int, sink parts: [Int]) :: [Int] do
+    if (at == String.byte_size(text)) do
+      parts
+    else
+      parts_of(text, at + 1, times_ten(parts, String.byte_at(text, at) - 48))
+    end
+  end
+
+  fn times_ten(parts: [Int], more: Int) :: [Int] do
+    case parts do
+      [] ->
+        if (more == 0), do: [], else: [more]
+
+      [one | rest] ->
+        let whole = one * 10 + more
+
+        [whole &&& (1 <<< part) - 1 | times_ten(rest, whole >>> part)]
+    end
+  end
+
+  fn lowest(parts: [Int]) :: Int do
+    List.reduce(List.reverse(List.take(parts, 3)), 0, fn one, sum -> sum <<< part ||| one end)
+  end
+end
+
+impl Encode, for: Flags(t) when t: Flag do
+  pub fn encode(flags, inout e) do
+    if (Flag.text?(t)), do: Encoder.string(&e, Flags.show(flags)), else: Encoder.number_text(&e, Flags.show(flags))
+  end
+end
+
+# From a number or a text: Discord uses both.
+impl Decode, for: Flags(t) do
+  pub fn decode(inout d) do
+    # The cache stores them as numbers, so this avoids a text.
+    let kept: Result(UInt64, DecodeError)? = if (Decoder.uncommon?(d)), do: Decoder.uint64(&d), else: nil
+
+    case kept do
+      {:ok, number} -> {:ok, of_number(number)}
+      _ -> read(&d)
+    end
+  end
+
+  fn of_number(number: UInt64) :: Flags(t) do
+    case UInt64.to_int(number) do
+      nil -> %Flags{bits: low(number), beyond: [1]}
+      bits -> %Flags{bits: bits}
+    end
+  end
+
+  fn low(number: UInt64) :: Int do
+    case UInt64.to_int(number &&& UInt64.wrap(9223372036854775807)) do
+      nil -> 0
+      bits -> bits
+    end
+  end
+
+  fn read(inout d: dec) :: Result(Flags(t), DecodeError) when dec: Decoder do
+    let said = if (Decoder.kind(d) == :string), do: Decoder.string(&d), else: Decoder.number_text(&d)
+
+    case said do
+      {:error, e} -> {:error, e}
+
+      {:ok, text} ->
+        let found: Flags(t)? = Flags.parse(text)
+
+        case found do
+          nil -> {:error, Decoder.error_for(d, {:expected, "a number of flags", nil})}
+          flags -> {:ok, flags}
+        end
+    end
+  end
+end

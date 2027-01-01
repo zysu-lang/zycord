@@ -1,0 +1,37 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod VideoQualityModes do
+  pub type VideoQualityModes = :auto
+    # 720p.
+    | :full | {:unknown, Int}
+
+  pub fn code(value: VideoQualityModes) :: Int do
+    case value do
+      :auto -> 1
+      :full -> 2
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: VideoQualityModes do
+    case code do
+      1 -> :auto
+      2 -> :full
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: VideoQualityModes do
+  pub fn encode(value, inout e), do: Encoder.int(&e, VideoQualityModes.code(value))
+end
+
+impl Decode, for: VideoQualityModes do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, VideoQualityModes.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

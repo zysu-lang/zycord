@@ -1,0 +1,338 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from zycord.model import {
+  AuditLog,
+  AuditLogAction,
+  AuditLogEntry,
+  AuthorType,
+  Channel,
+  ChannelPosition,
+  Entity,
+  Guild,
+  GuildChannel,
+  GuildEdit,
+  GuildHomeSettings,
+  GuildPreview,
+  GuildSearch,
+  GuildWithCounts,
+  HasOption,
+  Id,
+  Incidents,
+  IncidentsEdit,
+  Integration,
+  Message,
+  NewChannel,
+  Onboarding,
+  OnboardingEdit,
+  Permissions,
+  Role,
+  SearchableEmbedType,
+  SortingMode,
+  SortingOrder,
+  ThreadList,
+  User,
+  UserOnboarding,
+  VanityUrl,
+  VoiceRegion,
+  WelcomeScreen,
+  WelcomeScreenEdit,
+  Widget,
+  WidgetSettings,
+  WidgetSettingsEdit,
+  WidgetStyle
+}
+
+mod Guilds do
+  pub fn get_guild(guild_id: Id(Guild), with_counts: Bool? = nil) :: Request(GuildWithCounts) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}",
+      path: "/guilds/#{Id.show(guild_id)}",
+      query: List.flatten([Query.flag("with_counts", with_counts)])
+    }
+  end
+
+  pub fn update_guild(guild_id: Id(Guild), body: GuildEdit, reason: String? = nil) :: Request(Guild) do
+    %Request{
+      method: "PATCH",
+      route: "/guilds/{guild_id}",
+      path: "/guilds/#{Id.show(guild_id)}",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn list_guild_audit_log_entries(
+    guild_id: Id(Guild),
+    user_id: Id(User)? = nil,
+    target_id: Id(Entity)? = nil,
+    action_type: AuditLogAction? = nil,
+    before_id: Id(AuditLogEntry)? = nil,
+    after_id: Id(AuditLogEntry)? = nil,
+    limit: Int? = nil
+  ) :: Request(AuditLog) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/audit-logs",
+      path: "/guilds/#{Id.show(guild_id)}/audit-logs",
+      query: List.flatten(
+        [
+          Query.id("user_id", user_id),
+          Query.id("target_id", target_id),
+          Query.shown("action_type", action_type, fn one -> "#{AuditLogAction.code(one)}" end),
+          Query.id("before", before_id),
+          Query.id("after", after_id),
+          Query.number("limit", limit)
+        ]
+      )
+    }
+  end
+
+  pub fn list_guild_channels(guild_id: Id(Guild)) :: Request([Channel]) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/channels",
+      path: "/guilds/#{Id.show(guild_id)}/channels",
+      empty: :list
+    }
+  end
+
+  pub fn create_guild_channel(guild_id: Id(Guild), body: NewChannel, reason: String? = nil) :: Request(GuildChannel) do
+    %Request{
+      method: "POST",
+      route: "/guilds/{guild_id}/channels",
+      path: "/guilds/#{Id.show(guild_id)}/channels",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn bulk_update_guild_channels(
+    guild_id: Id(Guild),
+    body: [ChannelPosition],
+    reason: String? = nil
+  ) :: Request(Done) do
+    %Request{
+      method: "PATCH",
+      route: "/guilds/{guild_id}/channels",
+      path: "/guilds/#{Id.show(guild_id)}/channels",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn update_guild_incident_actions(guild_id: Id(Guild), body: IncidentsEdit) :: Request(Incidents) do
+    %Request{
+      method: "PUT",
+      route: "/guilds/{guild_id}/incident-actions",
+      path: "/guilds/#{Id.show(guild_id)}/incident-actions",
+      body: Payload.json(body)
+    }
+  end
+
+  pub fn list_guild_integrations(guild_id: Id(Guild)) :: Request([Integration]) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/integrations",
+      path: "/guilds/#{Id.show(guild_id)}/integrations",
+      empty: :list
+    }
+  end
+
+  pub fn delete_guild_integration(
+    guild_id: Id(Guild),
+    integration_id: Id(Integration),
+    reason: String? = nil
+  ) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/guilds/{guild_id}/integrations/{integration_id}",
+      path: "/guilds/#{Id.show(guild_id)}/integrations/#{Id.show(integration_id)}",
+      reason: reason
+    }
+  end
+
+  pub fn guild_search(
+    guild_id: Id(Guild),
+    sort_by: SortingMode? = nil,
+    sort_order: SortingOrder? = nil,
+    content: String? = nil,
+    slop: Int? = nil,
+    author_id: [Id(User)] = [],
+    author_type: [AuthorType] = [],
+    mentions: [Id(User)] = [],
+    mentions_role_id: [Id(Role)] = [],
+    replied_to_user_id: [Id(User)] = [],
+    replied_to_message_id: [Id(Message)] = [],
+    mention_everyone: Bool? = nil,
+    min_id: Id(Entity)? = nil,
+    max_id: Id(Entity)? = nil,
+    limit: Int? = nil,
+    offset: Int? = nil,
+    has: [HasOption] = [],
+    link_hostname: [String] = [],
+    embed_provider: [String] = [],
+    embed_type: [SearchableEmbedType] = [],
+    attachment_extension: [String] = [],
+    attachment_filename: [String] = [],
+    pinned: Bool? = nil,
+    include_nsfw: Bool? = nil,
+    channel_id: [Id(Channel)] = []
+  ) :: Request(GuildSearch) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/messages/search",
+      path: "/guilds/#{Id.show(guild_id)}/messages/search",
+      query: List.flatten(
+        [
+          Query.shown("sort_by", sort_by, fn one -> "#{SortingMode.code(one)}" end),
+          Query.shown("sort_order", sort_order, fn one -> "#{SortingOrder.code(one)}" end),
+          Query.text("content", content),
+          Query.number("slop", slop),
+          Query.ids("author_id", author_id),
+          Query.each("author_type", author_type, fn one -> "#{AuthorType.code(one)}" end),
+          Query.ids("mentions", mentions),
+          Query.ids("mentions_role_id", mentions_role_id),
+          Query.ids("replied_to_user_id", replied_to_user_id),
+          Query.ids("replied_to_message_id", replied_to_message_id),
+          Query.flag("mention_everyone", mention_everyone),
+          Query.id("min_id", min_id),
+          Query.id("max_id", max_id),
+          Query.number("limit", limit),
+          Query.number("offset", offset),
+          Query.each("has", has, fn one -> "#{HasOption.code(one)}" end),
+          Query.texts("link_hostname", link_hostname),
+          Query.texts("embed_provider", embed_provider),
+          Query.each("embed_type", embed_type, fn one -> "#{SearchableEmbedType.code(one)}" end),
+          Query.texts("attachment_extension", attachment_extension),
+          Query.texts("attachment_filename", attachment_filename),
+          Query.flag("pinned", pinned),
+          Query.flag("include_nsfw", include_nsfw),
+          Query.ids("channel_id", channel_id)
+        ]
+      )
+    }
+  end
+
+  pub fn get_guild_new_member_welcome(guild_id: Id(Guild)) :: Request(GuildHomeSettings?) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/new-member-welcome",
+      path: "/guilds/#{Id.show(guild_id)}/new-member-welcome",
+      empty: :maybe
+    }
+  end
+
+  pub fn get_guilds_onboarding(guild_id: Id(Guild)) :: Request(UserOnboarding) do
+    %Request{method: "GET", route: "/guilds/{guild_id}/onboarding", path: "/guilds/#{Id.show(guild_id)}/onboarding"}
+  end
+
+  pub fn put_guilds_onboarding(
+    guild_id: Id(Guild),
+    body: OnboardingEdit,
+    reason: String? = nil
+  ) :: Request(Onboarding) do
+    %Request{
+      method: "PUT",
+      route: "/guilds/{guild_id}/onboarding",
+      path: "/guilds/#{Id.show(guild_id)}/onboarding",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  # With all roles applied, also @everyone.
+  pub fn get_guild_member_permissions(guild_id: Id(Guild), user_id: Id(User)) :: Request(Permissions) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/permissions/member/{user_id}",
+      path: "/guilds/#{Id.show(guild_id)}/permissions/member/#{Id.show(user_id)}"
+    }
+  end
+
+  # Combined with those of @everyone.
+  pub fn get_guild_role_permissions(guild_id: Id(Guild), role_id: Id(Role)) :: Request(Permissions) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/permissions/role/{role_id}",
+      path: "/guilds/#{Id.show(guild_id)}/permissions/role/#{Id.show(role_id)}"
+    }
+  end
+
+  pub fn get_guild_preview(guild_id: Id(Guild)) :: Request(GuildPreview) do
+    %Request{method: "GET", route: "/guilds/{guild_id}/preview", path: "/guilds/#{Id.show(guild_id)}/preview"}
+  end
+
+  pub fn list_guild_voice_regions(guild_id: Id(Guild)) :: Request([VoiceRegion]) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/regions",
+      path: "/guilds/#{Id.show(guild_id)}/regions",
+      empty: :list
+    }
+  end
+
+  pub fn get_active_guild_threads(guild_id: Id(Guild)) :: Request(ThreadList) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/threads/active",
+      path: "/guilds/#{Id.show(guild_id)}/threads/active"
+    }
+  end
+
+  pub fn get_guild_vanity_url(guild_id: Id(Guild)) :: Request(VanityUrl) do
+    %Request{method: "GET", route: "/guilds/{guild_id}/vanity-url", path: "/guilds/#{Id.show(guild_id)}/vanity-url"}
+  end
+
+  pub fn get_guild_welcome_screen(guild_id: Id(Guild)) :: Request(WelcomeScreen) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/welcome-screen",
+      path: "/guilds/#{Id.show(guild_id)}/welcome-screen"
+    }
+  end
+
+  pub fn update_guild_welcome_screen(
+    guild_id: Id(Guild),
+    body: WelcomeScreenEdit,
+    reason: String? = nil
+  ) :: Request(WelcomeScreen) do
+    %Request{
+      method: "PATCH",
+      route: "/guilds/{guild_id}/welcome-screen",
+      path: "/guilds/#{Id.show(guild_id)}/welcome-screen",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn get_guild_widget_settings(guild_id: Id(Guild)) :: Request(WidgetSettings) do
+    %Request{method: "GET", route: "/guilds/{guild_id}/widget", path: "/guilds/#{Id.show(guild_id)}/widget"}
+  end
+
+  pub fn update_guild_widget_settings(
+    guild_id: Id(Guild),
+    body: WidgetSettingsEdit,
+    reason: String? = nil
+  ) :: Request(WidgetSettings) do
+    %Request{
+      method: "PATCH",
+      route: "/guilds/{guild_id}/widget",
+      path: "/guilds/#{Id.show(guild_id)}/widget",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn get_guild_widget(guild_id: Id(Guild)) :: Request(Widget) do
+    %Request{method: "GET", route: "/guilds/{guild_id}/widget.json", path: "/guilds/#{Id.show(guild_id)}/widget.json"}
+  end
+
+  pub fn get_guild_widget_png(guild_id: Id(Guild), style: WidgetStyle? = nil) :: Request(Download) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/widget.png",
+      path: "/guilds/#{Id.show(guild_id)}/widget.png",
+      query: List.flatten([Query.shown("style", style, fn one -> "#{WidgetStyle.code(one)}" end)])
+    }
+  end
+end

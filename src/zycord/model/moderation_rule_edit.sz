@@ -1,0 +1,26 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+
+mod ModerationRuleEdit do
+  pub type ModerationRuleEdit =
+    | {:preset_rule, PresetRuleEdit}
+    | {:keyword_rule, KeywordRuleEdit}
+    | {:spam_rule, SpamRuleEdit}
+    | {:mention_spam_rule, MentionSpamRuleEdit}
+    | {:profile_rule, ProfileRuleEdit}
+    | {:other, Json.Value}
+end
+
+impl Encode, for: ModerationRuleEdit do
+  pub fn encode(value, inout e) do
+    case value do
+      {:preset_rule, one} -> Encode.encode(one, &e)
+      {:keyword_rule, one} -> Encode.encode(one, &e)
+      {:spam_rule, one} -> Encode.encode(one, &e)
+      {:mention_spam_rule, one} -> Encode.encode(one, &e)
+      {:profile_rule, one} -> Encode.encode(one, &e)
+      {:other, one} -> Encode.encode(one, &e)
+    end
+  end
+end

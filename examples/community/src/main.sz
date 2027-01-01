@@ -1,0 +1,45 @@
+import tasks
+import events
+import commands
+import components
+from std.os import { Process }
+from zycord.help import { Help }
+from zycord import { Answer, Bot, BotConfig }
+
+# Needs no privileged intent.
+@Bot.app(commands: [commands, Help], components: [components], events: [events], tasks: [tasks])
+mod Main do
+  pub type Reason = :nothing_plays | :server_busy | :store_away
+
+  # Every error of this bot. A new one does not compile until it is handled here.
+  @Bot.on_error
+  pub fn answer(why: Reason) :: Answer do
+    case why do
+      :nothing_plays -> Answer.whisper("Nothing is in the queue. Try /music play.")
+      :server_busy -> Answer.whisper("The music is not ready. Try again in a moment.")
+      :store_away -> Answer.whisper("The points cannot be read right now.")
+    end
+  end
+
+  # `check` validates the bot without connecting, as before a deploy.
+  pub fn main(args: [String]) :: :ok do
+    case args do
+      ["check"] -> checked()
+      _ -> Bot.run(Main, BotConfig.from_env())
+    end
+  end
+
+  fn checked() :: :ok do
+    case Bot.open(Main) do
+      {:ok, app} ->
+        let close = app.close
+
+        print("the bot is good")
+        close()
+
+      {:error, why} ->
+        print(why)
+        Process.exit(1)
+    end
+  end
+end

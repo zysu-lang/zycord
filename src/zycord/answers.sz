@@ -1,0 +1,22 @@
+from zycord.model import { Embed }
+
+# What a function of a bot may return. :ok says nothing.
+protocol Answers do
+  fn answer(value: self) :: Answer?
+end
+
+impl Answers, for: Answer do
+  fn answer(value), do: value
+end
+
+impl Answers, for: String do
+  fn answer(value), do: Answer.say(value)
+end
+
+impl Answers, for: :ok do
+  fn answer(value), do: nil
+end
+
+impl Answers, for: Embed do
+  fn answer(value), do: Answer.say(value)
+end

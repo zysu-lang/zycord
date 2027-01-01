@@ -1,0 +1,86 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod GuildTemplateSnapshot do
+  pub struct
+    name: String,
+    description: String?,
+    region: String?,
+    verification_level: VerificationLevel,
+    default_message_notifications: NotificationLevel,
+    explicit_content_filter: GuildExplicitContentFilterType,
+    preferred_locale: Locale,
+    afk_channel_id: Id(Channel)?,
+    afk_timeout: AfkTimeout,
+    system_channel_id: Id(Channel)?,
+    system_channel_flags: Flags(SystemChannelFlag),
+    roles: [GuildTemplateRole],
+    channels: [GuildTemplateChannel]
+end
+
+impl Decode, for: GuildTemplateSnapshot do
+  pub fn decode(inout d) do
+    var one = %GuildTemplateSnapshot{
+      name: "",
+      description: nil,
+      region: nil,
+      verification_level: {:unknown, 0},
+      default_message_notifications: {:unknown, 0},
+      explicit_content_filter: {:unknown, 0},
+      preferred_locale: {:unknown, ""},
+      afk_channel_id: nil,
+      afk_timeout: {:unknown, 0},
+      system_channel_id: nil,
+      system_channel_flags: Flags.none(),
+      roles: [],
+      channels: []
+    }
+    var walk = Walk.start(
+      &d,
+      "GuildTemplateSnapshot",
+      [
+        "name",
+        "description",
+        "region",
+        "verification_level",
+        "default_message_notifications",
+        "explicit_content_filter",
+        "preferred_locale",
+        "afk_channel_id",
+        "afk_timeout",
+        "system_channel_id",
+        "system_channel_flags",
+        "roles",
+        "channels"
+      ],
+      7545
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: GuildTemplateSnapshot, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.name = Walk.text(&walk, &d)
+        1 -> one.description = Walk.maybe_text(&walk, &d)
+        2 -> one.region = Walk.maybe_text(&walk, &d)
+        3 -> one.verification_level = VerificationLevel.of(Walk.int(&walk, &d))
+        4 -> one.default_message_notifications = NotificationLevel.of(Walk.int(&walk, &d))
+        5 -> one.explicit_content_filter = GuildExplicitContentFilterType.of(Walk.int(&walk, &d))
+        6 -> one.preferred_locale = Locale.of(Walk.text(&walk, &d))
+        7 -> one.afk_channel_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        8 -> one.afk_timeout = AfkTimeout.of(Walk.int(&walk, &d))
+        9 -> one.system_channel_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        10 -> one.system_channel_flags = Walk.flags_of(Walk.flags(&walk, &d))
+        11 -> one.roles = Walk.value(&walk, &d, one.roles)
+        _ -> one.channels = Walk.value(&walk, &d, one.channels)
+      end
+    end
+    :ok
+  end
+end

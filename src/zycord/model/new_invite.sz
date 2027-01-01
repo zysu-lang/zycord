@@ -1,0 +1,70 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewInvite do
+  pub struct @json(omit_nil: true)
+    max_age: Int? = nil,
+    @json(omit_nil: true)
+    temporary: Bool? = nil,
+    @json(omit_nil: true)
+    max_uses: Int? = nil,
+    @json(omit_nil: true)
+    unique: Bool? = nil,
+    @json(omit_nil: true)
+    target_user_id: Id(User)? = nil,
+    @json(omit_nil: true)
+    target_application_id: Id(Application)? = nil,
+    @json(omit_nil: true)
+    target_type: InviteTargetType? = nil,
+    @json(omit_nil: true)
+    role_ids: [Id(Role)]? = nil,
+    @json(omit_nil: true)
+    target_user_ids: [Id(User)]? = nil
+  derive Encode
+end
+
+impl Decode, for: NewInvite do
+  pub fn decode(inout d) do
+    var one = %NewInvite{}
+    var walk = Walk.start(
+      &d,
+      "NewInvite",
+      [
+        "max_age",
+        "temporary",
+        "max_uses",
+        "unique",
+        "target_user_id",
+        "target_application_id",
+        "target_type",
+        "role_ids",
+        "target_user_ids"
+      ],
+      0
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewInvite, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.max_age = Walk.maybe_int(&walk, &d)
+        1 -> one.temporary = Walk.maybe_bool(&walk, &d)
+        2 -> one.max_uses = Walk.maybe_int(&walk, &d)
+        3 -> one.unique = Walk.maybe_bool(&walk, &d)
+        4 -> one.target_user_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        5 -> one.target_application_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        6 -> one.target_type = Walk.maybe(&walk, &d)
+        7 -> one.role_ids = Walk.maybe(&walk, &d)
+        _ -> one.target_user_ids = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

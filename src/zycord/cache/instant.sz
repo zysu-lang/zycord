@@ -1,0 +1,97 @@
+# Converts timestamps of Discord, as "2023-05-01T10:00:00.000000+00:00", to numbers since 1970.
+mod Instant do
+  # So that the microseconds fit in `Tag.instant_size`.
+  const last_year: Int = 2200
+
+  pub const with_fraction: Int = 32
+
+  pub const without_fraction: Int = 25
+
+  # In microseconds. -1 unless `show` would write exactly the same text.
+  pub fn read(text: String, base: Int, size: Int) :: Int do
+    if ((size != with_fraction and size != without_fraction) or not shaped?(text, base, size)) do
+      -1
+    else
+      let year = digits(text, base, 4)
+      let month = digits(text, base + 5, 2)
+      let day = digits(text, base + 8, 2)
+      let hour = digits(text, base + 11, 2)
+      let minute = digits(text, base + 14, 2)
+      let second = digits(text, base + 17, 2)
+      let days = days(year, month, day)
+      let fraction = if (size == with_fraction), do: digits(text, base + 20, 6), else: 0
+
+      if (
+        year < 1970 or
+        year > last_year or
+        month > 12 or
+        hour > 23 or
+        minute > 59 or
+        second > 59 or
+        date(days) != {year, month, day}
+      ) do
+        -1
+      else
+        (((days * 24 + hour) * 60 + minute) * 60 + second) * 1000000 + fraction
+      end
+    end
+  end
+
+  fn shaped?(text: String, base: Int, size: Int) :: Bool do
+    let form = if (size == with_fraction), do: "0000-00-00T00:00:00.000000+00:00", else: "0000-00-00T00:00:00+00:00"
+    var at = 0
+
+    while (at < size and fits?(String.byte_at(form, at), String.byte_at(text, base + at), size - at > 6)) do
+      at = at + 1
+    end
+    at == size
+  end
+
+  # A 0 in the form stands for any digit, but in the offset only for 0.
+  fn fits?(form: Int, byte: Int, free: Bool) :: Bool do
+    form == byte or (free and form == 48 and byte >= 48 and byte <= 57)
+  end
+
+  fn digits(text: String, base: Int, count: Int) :: Int do
+    var all = 0
+
+    for (at in 0..count - 1) do
+      all = all * 10 + String.byte_at(text, base + at) - 48
+    end
+    all
+  end
+
+  # Counts from March 1 of year 0, so that the leap day comes last.
+  fn days(year: Int, month: Int, day: Int) :: Int do
+    let y = if (month <= 2), do: year - 1, else: year
+    let m = if (month <= 2), do: month + 9, else: month - 3
+
+    y * 365 + y / 4 - y / 100 + y / 400 + (m * 153 + 2) / 5 + day - 1 - 719468
+  end
+
+  fn date(days: Int) :: {Int, Int, Int} do
+    let all = days + 719468
+    let era = all / 146097
+    let left = Int.rem(all, 146097)
+    let year = (left - left / 1460 + left / 36524 - left / 146096) / 365
+    let day = left - (365 * year + year / 4 - year / 100)
+    let m = (5 * day + 2) / 153
+    let month = if (m < 10), do: m + 3, else: m - 9
+
+    {era * 400 + year + if (month <= 2), do: 1, else: 0, month, day - (153 * m + 2) / 5 + 1}
+  end
+
+  pub fn show(micros: Int, fraction: Bool) :: String do
+    let seconds = micros / 1000000
+    let {year, month, day} = date(seconds / 86400)
+    let inside = Int.rem(seconds, 86400)
+    let clock = "#{two(inside / 3600)}:#{two(Int.rem(inside / 60, 60))}:#{two(Int.rem(inside, 60))}"
+    let small = if (fraction), do: ".#{padded(Int.rem(micros, 1000000), 6)}", else: ""
+
+    "#{padded(year, 4)}-#{two(month)}-#{two(day)}T#{clock}#{small}+00:00"
+  end
+
+  fn two(number: Int) :: String, do: if (number < 10), do: "0#{number}", else: "#{number}"
+
+  fn padded(number: Int, width: Int) :: String, do: String.pad_start("#{number}", width, "0")
+end

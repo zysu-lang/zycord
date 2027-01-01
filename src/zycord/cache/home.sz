@@ -1,0 +1,14 @@
+# A server in a keeper: the view, which readers get by one pointer, and the two sets that change with almost every
+# event.
+mod Home do
+  pub struct
+    view: [View],
+    members: Pages,
+    presences: Pages,
+    # When it all arrived: the time of last use for what nobody used since.
+    came: Int = 0
+
+  pub fn with_view(sink home: Home, change: (View) -> View) :: Home do
+    %Home{home | view: List.map(home.view, change)}
+  end
+end

@@ -1,0 +1,14 @@
+from std.codec import { Decode }
+from zycord.model import { Channel, Guild, Id }
+
+mod VoiceChannelStatusUpdate do
+  pub struct
+    id: Id(Channel),
+    guild_id: Id(Guild),
+    status: String? = nil
+  derive Decode
+end
+
+impl GatewayEvent, for: VoiceChannelStatusUpdate do
+  pub fn name(type self), do: :voice_channel_status_update
+end

@@ -1,0 +1,198 @@
+from std.text import { Json }
+from std.codec import { Encode }
+from zycord.model import {
+  ApplicationIntegrationType,
+  ChannelType,
+  CommandType,
+  Flags,
+  InteractionContextType,
+  OptionType,
+  Permission
+}
+
+# A command as Discord expects it. Our own type, because the OpenAPI description lacks `nsfw`.
+mod CommandJson do
+  pub struct
+    name: String,
+    @json(omit_nil: true)
+    name_localizations: %{String => String}? = nil,
+    @json(omit_nil: true)
+    description: String? = nil,
+    @json(omit_nil: true)
+    description_localizations: %{String => String}? = nil,
+    @json(omit_nil: true)
+    options: [Option]? = nil,
+    @json(omit_nil: true)
+    default_member_permissions: Flags(Permission)? = nil,
+    @json(omit_nil: true)
+    contexts: [InteractionContextType]? = nil,
+    @json(omit_nil: true)
+    integration_types: [ApplicationIntegrationType]? = nil,
+    nsfw: Bool = false,
+    @json(name: "type")
+    kind: CommandType
+  derive Encode
+
+  pub struct Option do
+    @json(name: "type")
+    kind: OptionType
+    name: String
+    @json(omit_nil: true)
+    name_localizations: %{String => String}? = nil
+    description: String
+    @json(omit_nil: true)
+    description_localizations: %{String => String}? = nil
+    @json(omit_nil: true)
+    required: Bool? = nil
+    @json(omit_nil: true)
+    choices: [Choice]? = nil
+    @json(omit_nil: true)
+    options: [Option]? = nil
+    @json(omit_nil: true)
+    channel_types: [ChannelType]? = nil
+    @json(omit_nil: true)
+    min_value: Float? = nil
+    @json(omit_nil: true)
+    max_value: Float? = nil
+    @json(omit_nil: true)
+    min_length: Int? = nil
+    @json(omit_nil: true)
+    max_length: Int? = nil
+    @json(omit_nil: true)
+    autocomplete: Bool? = nil
+    @json(omit_nil: true)
+    file_types: [String]? = nil
+    derive Encode
+  end
+
+  pub struct Choice do
+    name: String
+    value: String
+    derive Encode
+  end
+
+  fn listed(all: [t]) :: [t]?, do: if (all == []), do: nil, else: all
+
+  # Groups subcommands under their command, in order of first appearance.
+  pub fn all(commands: [Declared]) :: [CommandJson] do
+    List.flat_map(Declared.by(commands, fn one -> "#{one.kind} #{first_name(one)}" end), fn root ->
+      case root do
+        [] -> []
+        [first | rest] -> [whole(first, rest)]
+      end
+    end)
+  end
+
+  pub fn first_name(command: Declared) :: String do
+    case command.path do
+      [] -> command.name
+      [group | _] -> group.name
+    end
+  end
+
+  fn whole(first: Declared, rest: [Declared]) :: CommandJson do
+    let made = head(first)
+
+    case first.path do
+      [] -> %CommandJson{made | options: listed(List.map(first.options, fn one -> option(one) end))}
+
+      [group | _] ->
+        %CommandJson{
+          made | name: group.name,
+          name_localizations: Spoken.map(group.names),
+          description: group.about,
+          description_localizations: Spoken.map(group.abouts),
+          options: inside([first | rest])
+        }
+    end
+  end
+
+  fn head(command: Declared) :: CommandJson do
+    %CommandJson{
+      name: command.name,
+      name_localizations: Spoken.map(command.names),
+      description: if (command.kind == :chat), do: command.about, else: nil,
+      description_localizations: Spoken.map(command.abouts),
+      default_member_permissions: if (command.permissions == []), do: nil, else: Flags.of(command.permissions),
+      contexts: listed(command.guard.places),
+      integration_types: listed(command.installs),
+      nsfw: command.nsfw,
+      kind: case command.kind do
+        :chat -> :chat
+        :user -> :user
+        :message -> :message
+      end
+    }
+  end
+
+  fn inside(commands: [Declared]) :: [Option] do
+    List.flat_map(Declared.by(commands, &second_name/1), fn all ->
+      case all do
+        [] -> []
+        [first | rest] -> [second(first, rest)]
+      end
+    end)
+  end
+
+  fn second_name(command: Declared) :: String do
+    case command.path do
+      [_, group | _] -> group.name
+      _ -> command.name
+    end
+  end
+
+  fn second(first: Declared, rest: [Declared]) :: Option do
+    case first.path do
+      [_, group | _] ->
+        %Option{
+          kind: :sub_command_group,
+          name: group.name,
+          name_localizations: Spoken.map(group.names),
+          description: group.about,
+          description_localizations: Spoken.map(group.abouts),
+          options: List.map([first | rest], fn one -> subcommand(one) end)
+        }
+
+      _ -> subcommand(first)
+    end
+  end
+
+  fn subcommand(command: Declared) :: Option do
+    %Option{
+      kind: :sub_command,
+      name: command.name,
+      name_localizations: Spoken.map(command.names),
+      description: command.about,
+      description_localizations: Spoken.map(command.abouts),
+      options: listed(List.map(command.options, fn one -> option(one) end))
+    }
+  end
+
+  fn option(one: OptionDecl) :: Option do
+    let text = one.kind == :string
+    let choices = one.choices
+
+    %Option{
+      kind: one.kind,
+      name: one.name,
+      name_localizations: Spoken.map(one.names),
+      description: one.about,
+      description_localizations: Spoken.map(one.abouts),
+      required: if (one.required), do: true, else: nil,
+      choices: if (choices == nil) do
+        nil
+      else
+        List.map(choices, fn choice -> %Choice{name: choice.name, value: choice.value} end)
+      end,
+      channel_types: listed(one.kinds),
+      min_value: if (text), do: nil, else: number(one.min, one.min_float),
+      max_value: if (text), do: nil, else: number(one.max, one.max_float),
+      min_length: if (text), do: one.min, else: nil,
+      max_length: if (text), do: one.max, else: nil,
+      autocomplete: if (one.suggests), do: true, else: nil,
+      file_types: listed(one.files)
+    }
+  end
+
+  fn number(whole: Int?, exact: Float?) :: Float?, do: if (whole == nil), do: exact, else: Float.from_int(whole)
+end

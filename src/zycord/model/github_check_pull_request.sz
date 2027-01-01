@@ -1,0 +1,27 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode }
+
+mod GithubCheckPullRequest do
+  pub struct number: Int
+  derive Encode
+end
+
+impl Decode, for: GithubCheckPullRequest do
+  pub fn decode(inout d) do
+    var one = %GithubCheckPullRequest{number: 0}
+    var walk = Walk.start(&d, "GithubCheckPullRequest", ["number"], 1)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: GithubCheckPullRequest, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.number = Walk.int(&walk, &d)
+    end
+    :ok
+  end
+end

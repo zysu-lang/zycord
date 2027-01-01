@@ -1,0 +1,22 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+
+mod Choices do
+  pub type Choices =
+    | {:integer_choices, IntegerChoices}
+    | {:number_choices, NumberChoices}
+    | {:string_choices, StringChoices}
+    | {:other, Json.Value}
+end
+
+impl Encode, for: Choices do
+  pub fn encode(value, inout e) do
+    case value do
+      {:integer_choices, one} -> Encode.encode(one, &e)
+      {:number_choices, one} -> Encode.encode(one, &e)
+      {:string_choices, one} -> Encode.encode(one, &e)
+      {:other, one} -> Encode.encode(one, &e)
+    end
+  end
+end

@@ -1,0 +1,37 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod GatewayBot do
+  pub struct
+    url: String,
+    session_start_limit: GatewayBotSessionStartLimit,
+    shards: Int
+end
+
+impl Decode, for: GatewayBot do
+  pub fn decode(inout d) do
+    var one = %GatewayBot{
+      url: "",
+      session_start_limit: %GatewayBotSessionStartLimit{max_concurrency: 0, remaining: 0, reset_after: 0, total: 0},
+      shards: 0
+    }
+    var walk = Walk.start(&d, "GatewayBot", ["url", "session_start_limit", "shards"], 7)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: GatewayBot, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.url = Walk.text(&walk, &d)
+        1 -> one.session_start_limit = Walk.value(&walk, &d, one.session_start_limit)
+        _ -> one.shards = Walk.int(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

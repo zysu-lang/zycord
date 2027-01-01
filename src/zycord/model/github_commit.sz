@@ -1,0 +1,36 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode }
+
+mod GithubCommit do
+  pub struct
+    id: String,
+    url: String,
+    message: String,
+    author: GithubAuthor
+  derive Encode
+end
+
+impl Decode, for: GithubCommit do
+  pub fn decode(inout d) do
+    var one = %GithubCommit{id: "", url: "", message: "", author: %GithubAuthor{name: ""}}
+    var walk = Walk.start(&d, "GithubCommit", ["id", "url", "message", "author"], 15)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: GithubCommit, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = Walk.text(&walk, &d)
+        1 -> one.url = Walk.text(&walk, &d)
+        2 -> one.message = Walk.text(&walk, &d)
+        _ -> one.author = Walk.value(&walk, &d, one.author)
+      end
+    end
+    :ok
+  end
+end

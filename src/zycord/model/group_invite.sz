@@ -1,0 +1,53 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.time import { Timestamptz }
+from std.codec import { Decode, Decoder }
+
+mod GroupInvite do
+  pub struct
+    kind: InviteType = :group_dm,
+    code: String,
+    inviter: User? = nil,
+    max_age: Int? = nil,
+    created_at: Timestamptz? = nil,
+    expires_at: Timestamptz?,
+    channel: InviteChannel,
+    approximate_member_count: Int? = nil
+end
+
+impl Decode, for: GroupInvite do
+  pub fn decode(inout d) do
+    var one = %GroupInvite{
+      code: "",
+      expires_at: nil,
+      channel: %InviteChannel{id: Id.of(0), kind: {:unknown, 0}, name: nil}
+    }
+    var walk = Walk.start(
+      &d,
+      "GroupInvite",
+      ["type", "code", "inviter", "max_age", "created_at", "expires_at", "channel", "approximate_member_count"],
+      66
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: GroupInvite, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = InviteType.of(Walk.int(&walk, &d))
+        1 -> one.code = Walk.text(&walk, &d)
+        2 -> one.inviter = Walk.maybe(&walk, &d)
+        3 -> one.max_age = Walk.maybe_int(&walk, &d)
+        4 -> one.created_at = Walk.maybe(&walk, &d)
+        5 -> one.expires_at = Walk.maybe(&walk, &d)
+        6 -> one.channel = Walk.value(&walk, &d, one.channel)
+        _ -> one.approximate_member_count = Walk.maybe_int(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

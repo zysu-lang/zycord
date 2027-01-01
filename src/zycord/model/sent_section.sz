@@ -1,0 +1,35 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod SentSection do
+  pub struct
+    kind: ComponentType = :section,
+    id: Int? = nil,
+    components: [SentTextDisplay],
+    accessory: SentAccessory
+end
+
+impl Decode, for: SentSection do
+  pub fn decode(inout d) do
+    var one = %SentSection{components: [], accessory: {:other, :null}}
+    var walk = Walk.start(&d, "SentSection", ["type", "id", "components", "accessory"], 12)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: SentSection, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = ComponentType.of(Walk.int(&walk, &d))
+        1 -> one.id = Walk.maybe_int(&walk, &d)
+        2 -> one.components = Walk.value(&walk, &d, one.components)
+        _ -> one.accessory = Walk.value(&walk, &d, one.accessory)
+      end
+    end
+    :ok
+  end
+end

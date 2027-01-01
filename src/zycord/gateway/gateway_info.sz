@@ -1,0 +1,27 @@
+from zycord.model import { GatewayBot }
+
+# What Discord reports about the gateway for this bot.
+mod GatewayInfo do
+  pub struct
+    url: String,
+    shards: Int = 1,
+    # Sessions that may start per 5 seconds.
+    concurrency: Int = 1,
+    # Sessions left today, the daily total, and ms until the reset.
+    remaining: Int = 1000,
+    total: Int = 1000,
+    reset_ms: Int = 86400000
+
+  pub fn of(bot: GatewayBot) :: GatewayInfo do
+    let limit = bot.session_start_limit
+
+    %GatewayInfo{
+      url: bot.url,
+      shards: bot.shards,
+      concurrency: limit.max_concurrency,
+      remaining: limit.remaining,
+      total: limit.total,
+      reset_ms: limit.reset_after
+    }
+  end
+end

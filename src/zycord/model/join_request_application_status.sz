@@ -1,0 +1,39 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod JoinRequestApplicationStatus do
+  pub type JoinRequestApplicationStatus = :started | :submitted | :rejected | :approved | {:unknown, String}
+
+  pub fn code(value: JoinRequestApplicationStatus) :: String do
+    case value do
+      :started -> "STARTED"
+      :submitted -> "SUBMITTED"
+      :rejected -> "REJECTED"
+      :approved -> "APPROVED"
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: String) :: JoinRequestApplicationStatus do
+    case code do
+      "STARTED" -> :started
+      "SUBMITTED" -> :submitted
+      "REJECTED" -> :rejected
+      "APPROVED" -> :approved
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: JoinRequestApplicationStatus do
+  pub fn encode(value, inout e), do: Encoder.string(&e, JoinRequestApplicationStatus.code(value))
+end
+
+impl Decode, for: JoinRequestApplicationStatus do
+  pub fn decode(inout d) do
+    case Decoder.string(&d) do
+      {:ok, code} -> {:ok, JoinRequestApplicationStatus.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

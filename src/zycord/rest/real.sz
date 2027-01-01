@@ -1,0 +1,49 @@
+from std.os import { Process }
+
+# Keeps tests away from the real Discord: opening a `BotTest` forbids it for the whole program.
+mod Real do
+  fn name() :: String, do: "ZYCORD_TEST"
+
+  pub fn forbid() :: :ok do
+    if (forbidden?()) do
+      :ok
+    else
+      case Process.set_env(name(), "1") do
+        :ok -> :ok
+        {:error, _} -> raise(:no_lock, "this program cannot be kept away from the real Discord")
+      end
+    end
+  end
+
+  pub fn forbidden?() :: Bool do
+    let said = Process.env(name())
+
+    said != nil and said != ""
+  end
+
+  # discord.com, discordapp.com and their subdomains.
+  pub fn discord?(address: String) :: Bool do
+    let after_scheme = case String.split_once(address, "://") do
+      nil -> address
+      {_, rest} -> rest
+    end
+    let host = List.reduce(["/", "?", "#"], after_scheme, fn sign, left -> before(left, sign) end)
+    let own = case String.split_once(host, "@") do
+      nil -> host
+      {_, rest} -> rest
+    end
+    let name = String.lower(before(own, ":"))
+    let plain = if (String.ends_with?(name, ".")), do: String.slice(name, 0, String.byte_size(name) - 1), else: name
+
+    List.any?(["discord.com", "discordapp.com", "discord.gg"], fn one ->
+      plain == one or String.ends_with?(plain, "." <> one)
+    end)
+  end
+
+  fn before(text: String, sign: String) :: String do
+    case String.split_once(text, sign) do
+      nil -> text
+      {first, _} -> first
+    end
+  end
+end

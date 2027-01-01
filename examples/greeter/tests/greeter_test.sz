@@ -1,0 +1,15 @@
+from zycord import { App, Bot, BotTest }
+
+@Bot.app(events: [Greeter], message_content: true)
+mod GreeterTest do
+  test "it says which intent it needs" do
+    let bot = BotTest.open(GreeterTest)
+
+    assert List.map(App.privileged(bot.running.app), fn one ->
+      let {_, page} = one
+
+      page
+    end) == ["Message Content Intent"]
+    BotTest.close(bot)
+  end
+end

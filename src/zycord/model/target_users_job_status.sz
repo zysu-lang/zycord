@@ -1,0 +1,53 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.time import { Timestamptz }
+from std.codec import { Decode, Decoder }
+
+mod TargetUsersJobStatus do
+  pub struct
+    status: TargetUsersJobState,
+    total_users: Int,
+    processed_users: Int,
+    created_at: Timestamptz?,
+    # Only when it succeeded.
+    completed_at: Timestamptz?,
+    error_message: String?
+end
+
+impl Decode, for: TargetUsersJobStatus do
+  pub fn decode(inout d) do
+    var one = %TargetUsersJobStatus{
+      status: {:unknown, 0},
+      total_users: 0,
+      processed_users: 0,
+      created_at: nil,
+      completed_at: nil,
+      error_message: nil
+    }
+    var walk = Walk.start(
+      &d,
+      "TargetUsersJobStatus",
+      ["status", "total_users", "processed_users", "created_at", "completed_at", "error_message"],
+      7
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: TargetUsersJobStatus, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.status = TargetUsersJobState.of(Walk.int(&walk, &d))
+        1 -> one.total_users = Walk.int(&walk, &d)
+        2 -> one.processed_users = Walk.int(&walk, &d)
+        3 -> one.created_at = Walk.maybe(&walk, &d)
+        4 -> one.completed_at = Walk.maybe(&walk, &d)
+        _ -> one.error_message = Walk.maybe_text(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

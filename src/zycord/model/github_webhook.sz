@@ -1,0 +1,113 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod GithubWebhook do
+  pub struct @json(omit_nil: true)
+    action: String? = nil,
+    @json(omit_nil: true)
+    ref: String? = nil,
+    @json(omit_nil: true)
+    ref_type: String? = nil,
+    @json(omit_nil: true)
+    comment: GithubComment? = nil,
+    @json(omit_nil: true)
+    issue: GithubIssue? = nil,
+    @json(omit_nil: true)
+    pull_request: GithubIssue? = nil,
+    @json(omit_nil: true)
+    repository: GithubRepository? = nil,
+    @json(omit_nil: true)
+    forkee: GithubRepository? = nil,
+    sender: GithubUser,
+    @json(omit_nil: true)
+    member: GithubUser? = nil,
+    @json(omit_nil: true)
+    release: GithubRelease? = nil,
+    @json(omit_nil: true)
+    head_commit: GithubCommit? = nil,
+    @json(omit_nil: true)
+    commits: [GithubCommit]? = nil,
+    @json(omit_nil: true)
+    forced: Bool? = nil,
+    @json(omit_nil: true)
+    compare: String? = nil,
+    @json(omit_nil: true)
+    review: GithubReview? = nil,
+    @json(omit_nil: true)
+    check_run: GithubCheckRun? = nil,
+    @json(omit_nil: true)
+    check_suite: GithubCheckSuite? = nil,
+    @json(omit_nil: true)
+    discussion: GithubDiscussion? = nil,
+    @json(omit_nil: true)
+    answer: GithubComment? = nil
+  derive Encode
+end
+
+impl Decode, for: GithubWebhook do
+  pub fn decode(inout d) do
+    var one = %GithubWebhook{sender: %GithubUser{id: 0, login: "", html_url: "", avatar_url: ""}}
+    var walk = Walk.start(
+      &d,
+      "GithubWebhook",
+      [
+        "action",
+        "ref",
+        "ref_type",
+        "comment",
+        "issue",
+        "pull_request",
+        "repository",
+        "forkee",
+        "sender",
+        "member",
+        "release",
+        "head_commit",
+        "commits",
+        "forced",
+        "compare",
+        "review",
+        "check_run",
+        "check_suite",
+        "discussion",
+        "answer"
+      ],
+      256
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: GithubWebhook, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.action = Walk.maybe_text(&walk, &d)
+        1 -> one.ref = Walk.maybe_text(&walk, &d)
+        2 -> one.ref_type = Walk.maybe_text(&walk, &d)
+        3 -> one.comment = Walk.maybe(&walk, &d)
+        4 -> one.issue = Walk.maybe(&walk, &d)
+        5 -> one.pull_request = Walk.maybe(&walk, &d)
+        6 -> one.repository = Walk.maybe(&walk, &d)
+        7 -> one.forkee = Walk.maybe(&walk, &d)
+        8 -> one.sender = Walk.value(&walk, &d, one.sender)
+        9 -> one.member = Walk.maybe(&walk, &d)
+        10 -> one.release = Walk.maybe(&walk, &d)
+        11 -> one.head_commit = Walk.maybe(&walk, &d)
+        12 -> one.commits = Walk.maybe(&walk, &d)
+        13 -> one.forced = Walk.maybe_bool(&walk, &d)
+        14 -> one.compare = Walk.maybe_text(&walk, &d)
+        15 -> one.review = Walk.maybe(&walk, &d)
+        16 -> one.check_run = Walk.maybe(&walk, &d)
+        17 -> one.check_suite = Walk.maybe(&walk, &d)
+        18 -> one.discussion = Walk.maybe(&walk, &d)
+        _ -> one.answer = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

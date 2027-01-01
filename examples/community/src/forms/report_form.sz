@@ -1,0 +1,13 @@
+from zycord import { Bot }
+from std.codec import { Decode }
+
+# The fields of the form, and the record that comes back.
+mod ReportForm do
+  pub struct @Bot.field("What happened", lines: :many, min: 10, max: 1000)
+    text: String,
+    @Bot.field("How many times", hint: "1", min: 1, max: 100)
+    times: Int = 1,
+    @Bot.field("I want to hear how it ended")
+    tell_me: Bool = false
+  derive Decode
+end

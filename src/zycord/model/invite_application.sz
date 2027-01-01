@@ -1,0 +1,114 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod InviteApplication do
+  pub struct
+    id: Id(Application),
+    name: String,
+    icon: String?,
+    description: String,
+    kind: ApplicationType?,
+    cover_image: String? = nil,
+    primary_sku_id: Id(Sku)? = nil,
+    flags: Flags(ApplicationFlag),
+    flags_new: Flags(ApplicationFlag),
+    conjure_project_id: Id(Entity)? = nil,
+    bot: User? = nil,
+    slug: String? = nil,
+    guild_id: Id(Guild)? = nil,
+    rpc_origins: [String]? = nil,
+    bot_public: Bool? = nil,
+    bot_require_code_grant: Bool? = nil,
+    terms_of_service_url: String? = nil,
+    privacy_policy_url: String? = nil,
+    custom_install_url: String? = nil,
+    install_params: InstallParams? = nil,
+    integration_types_config: %{String => InstallConfiguration}? = nil,
+    verify_key: String,
+    max_participants: Int? = nil,
+    tags: [String]? = nil
+end
+
+impl Decode, for: InviteApplication do
+  pub fn decode(inout d) do
+    var one = %InviteApplication{
+      id: Id.of(0),
+      name: "",
+      icon: nil,
+      description: "",
+      kind: nil,
+      flags: Flags.none(),
+      flags_new: Flags.none(),
+      verify_key: ""
+    }
+    var walk = Walk.start(
+      &d,
+      "InviteApplication",
+      [
+        "id",
+        "name",
+        "icon",
+        "description",
+        "type",
+        "cover_image",
+        "primary_sku_id",
+        "flags",
+        "flags_new",
+        "conjure_project_id",
+        "bot",
+        "slug",
+        "guild_id",
+        "rpc_origins",
+        "bot_public",
+        "bot_require_code_grant",
+        "terms_of_service_url",
+        "privacy_policy_url",
+        "custom_install_url",
+        "install_params",
+        "integration_types_config",
+        "verify_key",
+        "max_participants",
+        "tags"
+      ],
+      2097547
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: InviteApplication, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.name = Walk.text(&walk, &d)
+        2 -> one.icon = Walk.maybe_text(&walk, &d)
+        3 -> one.description = Walk.text(&walk, &d)
+        4 -> one.kind = Walk.maybe(&walk, &d)
+        5 -> one.cover_image = Walk.maybe_text(&walk, &d)
+        6 -> one.primary_sku_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        7 -> one.flags = Walk.flags_of(Walk.flags(&walk, &d))
+        8 -> one.flags_new = Walk.flags_of(Walk.flags(&walk, &d))
+        9 -> one.conjure_project_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        10 -> one.bot = Walk.maybe(&walk, &d)
+        11 -> one.slug = Walk.maybe_text(&walk, &d)
+        12 -> one.guild_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        13 -> one.rpc_origins = Walk.maybe(&walk, &d)
+        14 -> one.bot_public = Walk.maybe_bool(&walk, &d)
+        15 -> one.bot_require_code_grant = Walk.maybe_bool(&walk, &d)
+        16 -> one.terms_of_service_url = Walk.maybe_text(&walk, &d)
+        17 -> one.privacy_policy_url = Walk.maybe_text(&walk, &d)
+        18 -> one.custom_install_url = Walk.maybe_text(&walk, &d)
+        19 -> one.install_params = Walk.maybe(&walk, &d)
+        20 -> one.integration_types_config = Walk.maybe(&walk, &d)
+        21 -> one.verify_key = Walk.text(&walk, &d)
+        22 -> one.max_participants = Walk.maybe_int(&walk, &d)
+        _ -> one.tags = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

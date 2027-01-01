@@ -1,0 +1,53 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod RecurrenceWeekday do
+  pub type RecurrenceWeekday =
+    | :monday
+    | :tuesday
+    | :wednesday
+    | :thursday
+    | :friday
+    | :saturday
+    | :sunday
+    | {:unknown, Int}
+
+  pub fn code(value: RecurrenceWeekday) :: Int do
+    case value do
+      :monday -> 0
+      :tuesday -> 1
+      :wednesday -> 2
+      :thursday -> 3
+      :friday -> 4
+      :saturday -> 5
+      :sunday -> 6
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: RecurrenceWeekday do
+    case code do
+      0 -> :monday
+      1 -> :tuesday
+      2 -> :wednesday
+      3 -> :thursday
+      4 -> :friday
+      5 -> :saturday
+      6 -> :sunday
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: RecurrenceWeekday do
+  pub fn encode(value, inout e), do: Encoder.int(&e, RecurrenceWeekday.code(value))
+end
+
+impl Decode, for: RecurrenceWeekday do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, RecurrenceWeekday.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

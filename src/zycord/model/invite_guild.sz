@@ -1,0 +1,82 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod InviteGuild do
+  pub struct
+    id: Id(Guild),
+    name: String,
+    splash: String?,
+    banner: String?,
+    description: String?,
+    icon: String?,
+    features: [GuildFeature],
+    verification_level: VerificationLevel?,
+    vanity_url_code: String?,
+    nsfw_level: GuildNSFWContentLevel?,
+    nsfw: Bool?,
+    premium_subscription_count: Int
+end
+
+impl Decode, for: InviteGuild do
+  pub fn decode(inout d) do
+    var one = %InviteGuild{
+      id: Id.of(0),
+      name: "",
+      splash: nil,
+      banner: nil,
+      description: nil,
+      icon: nil,
+      features: [],
+      verification_level: nil,
+      vanity_url_code: nil,
+      nsfw_level: nil,
+      nsfw: nil,
+      premium_subscription_count: 0
+    }
+    var walk = Walk.start(
+      &d,
+      "InviteGuild",
+      [
+        "id",
+        "name",
+        "splash",
+        "banner",
+        "description",
+        "icon",
+        "features",
+        "verification_level",
+        "vanity_url_code",
+        "nsfw_level",
+        "nsfw",
+        "premium_subscription_count"
+      ],
+      2115
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: InviteGuild, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.name = Walk.text(&walk, &d)
+        2 -> one.splash = Walk.maybe_text(&walk, &d)
+        3 -> one.banner = Walk.maybe_text(&walk, &d)
+        4 -> one.description = Walk.maybe_text(&walk, &d)
+        5 -> one.icon = Walk.maybe_text(&walk, &d)
+        6 -> one.features = Walk.value(&walk, &d, one.features)
+        7 -> one.verification_level = Walk.maybe(&walk, &d)
+        8 -> one.vanity_url_code = Walk.maybe_text(&walk, &d)
+        9 -> one.nsfw_level = Walk.maybe(&walk, &d)
+        10 -> one.nsfw = Walk.maybe_bool(&walk, &d)
+        _ -> one.premium_subscription_count = Walk.int(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

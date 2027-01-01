@@ -1,0 +1,21 @@
+# A function as the rules see it, made from a `Route` or, at compile time, from annotations.
+mod Sketch do
+  pub struct
+    owner: String,
+    what: Route.What,
+    seen: [Seen],
+    guard: Guard
+
+  pub fn of(route: Route) :: Sketch do
+    %Sketch{owner: route.owner, what: route.what, seen: route.seen, guard: route.guard}
+  end
+
+  pub fn commands(all: [Sketch]) :: [Declared] do
+    List.flat_map(all, fn one ->
+      case one.what do
+        {:command, declared} -> [declared]
+        _ -> []
+      end
+    end)
+  end
+end

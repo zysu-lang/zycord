@@ -1,0 +1,38 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod Section do
+  pub struct @json(name: "type")
+    kind: ComponentType = :section,
+    @json(omit_nil: true)
+    id: Int? = nil,
+    components: [TextDisplay],
+    accessory: Accessory
+  derive Encode
+end
+
+impl Decode, for: Section do
+  pub fn decode(inout d) do
+    var one = %Section{components: [], accessory: {:other, :null}}
+    var walk = Walk.start(&d, "Section", ["type", "id", "components", "accessory"], 12)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: Section, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = ComponentType.of(Walk.int(&walk, &d))
+        1 -> one.id = Walk.maybe_int(&walk, &d)
+        2 -> one.components = Walk.value(&walk, &d, one.components)
+        _ -> one.accessory = Walk.value(&walk, &d, one.accessory)
+      end
+    end
+    :ok
+  end
+end

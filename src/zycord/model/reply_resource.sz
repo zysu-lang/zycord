@@ -1,0 +1,25 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode }
+
+mod ReplyResource do
+  pub type ReplyResource =
+    | {:created_message, CreatedMessageResult}
+    | {:launched_activity, LaunchedActivityResult}
+    | {:updated_message, UpdatedMessageResult}
+    | {:other, Json.Value}
+end
+
+impl Decode, for: ReplyResource do
+  pub fn decode(inout d) do
+    var ahead = d
+
+    case Tagged.number(&ahead, "type") do
+      {:error, e} -> {:error, e}
+      {:ok, 4} -> Tagged.wrapped(&d, fn one: CreatedMessageResult -> {:created_message, one} end)
+      {:ok, 12} -> Tagged.wrapped(&d, fn one: LaunchedActivityResult -> {:launched_activity, one} end)
+      {:ok, 7} -> Tagged.wrapped(&d, fn one: UpdatedMessageResult -> {:updated_message, one} end)
+      {:ok, _} -> Tagged.wrapped(&d, fn one: Json.Value -> {:other, one} end)
+    end
+  end
+end

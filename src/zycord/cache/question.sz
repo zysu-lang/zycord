@@ -1,0 +1,29 @@
+from zycord.model import { OwnUser }
+
+# Questions for a store, and its answers. Keys are ids.
+mod Question do
+  pub type Question = {:view, Int}
+    # The same, by the id of something in it.
+    | {:view_with, Int} | {:member, Int, Int} | {:member_at, Int, Int} | {:members, Int}
+    # The servers of a person.
+    | {:homes, Int} | {:presence, Int, Int} | {:message, Int} | :me
+    # One part of all servers, counting from 0. :none after the last.
+    | {:part, Int}
+
+  # Servers come in a list of one: a pointer, so nothing is copied.
+  pub type Found =
+    | :none
+    | {:view, [View]}
+    | {:member, [View], Thing}
+    | {:members, [View], Pages}
+    | {:homes, [Int]}
+    | {:presence, [View], Thing}
+    | {:message, Thing, Bool}
+    | {:me, OwnUser}
+    | {:part, [Home], Part}
+
+  pub struct Part do
+    messages: Int
+    octets: Int
+  end
+end

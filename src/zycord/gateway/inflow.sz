@@ -1,0 +1,58 @@
+from std.compress import { CompressError, Decompressor, Zlib }
+
+# Decompresses the gateway stream: one zlib stream per connection, where each message ends with a 4-byte flush marker
+# and may arrive in pieces.
+mod Inflow do
+  pub struct
+    stream: Decompressor,
+    held: Binary,
+    most: Int,
+    plain: Int
+
+  pub type Got = Result(String?, String)
+
+  pub fn new(most: Int, plain: Int) :: Inflow do
+    %Inflow{stream: Zlib.decompressor(0), held: Binary.new(0), most: most, plain: plain}
+  end
+
+  # nil while the message is incomplete. After an error the stream is unusable.
+  pub fn added(sink flow: Inflow, piece: Binary) :: {Got, Inflow} do
+    let %Inflow{stream: stream, held: held, most: most, plain: plain} = flow
+    let all = if (Binary.size(held) == 0), do: piece, else: Binary.concat(held, piece)
+
+    cond do
+      Binary.size(all) > most ->
+        {{:error, "a message that is too large"}, new(most, plain)}
+
+      not flushed?(all) ->
+        {{:ok, nil}, %Inflow{stream: stream, held: all, most: most, plain: plain}}
+
+      true ->
+        var open = stream
+        let got = Decompressor.add(&open, all, plain)
+
+        {read(got), %Inflow{stream: open, held: Binary.new(0), most: most, plain: plain}}
+    end
+  end
+
+  fn read(got: Result(Binary, CompressError)) :: Got do
+    case got do
+      {:error, why} -> {:error, CompressError.show(why)}
+
+      {:ok, bytes} ->
+        case Binary.to_string(bytes) do
+          nil -> {:error, "a message that is not UTF-8"}
+          text -> {:ok, text}
+        end
+    end
+  end
+
+  fn flushed?(piece: Binary) :: Bool do
+    let size = Binary.size(piece)
+
+    size >= 4 and byte(piece, size - 4) == 0 and byte(piece, size - 3) == 0 and byte(piece, size - 2) == 255 and
+      byte(piece, size - 1) == 255
+  end
+
+  fn byte(piece: Binary, at: Int) :: Int, do: UInt8.to_int(Binary.at(piece, at))
+end

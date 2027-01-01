@@ -1,0 +1,78 @@
+from std.text import { Json }
+from zycord.gateway.events import { EventName }
+
+mod Searches do
+  pub type Searches = %{String => Search}
+
+  pub fn added(searches: Searches, nonce: String, search: Search) :: Searches, do: Map.put(copy searches, nonce, search)
+
+  pub fn without(searches: Searches, nonce: String) :: Searches, do: Map.delete(copy searches, nonce)
+
+  pub fn heard(searches: Searches, name: EventName, data: String) :: {Searches, String?} do
+    case name do
+      _ when Map.empty?(searches) -> {searches, nil}
+      :guild_members_chunk -> part(searches, data)
+      :rate_limited -> {limited(searches, data), nil}
+      _ -> {searches, nil}
+    end
+  end
+
+  fn part(searches: Searches, data: String) :: {Searches, String?} do
+    case Json.decode(Hello.Part, data) do
+      {:ok, %Hello.Part{nonce: nonce, chunk_count: count}} when nonce != nil ->
+        case Map.get(searches, nonce) do
+          nil -> {searches, nil}
+          search -> {added(searches, nonce, %Search{search | parts: count}), nonce}
+        end
+
+      _ -> {searches, nil}
+    end
+  end
+
+  fn limited(searches: Searches, data: String) :: Searches do
+    case Json.decode(Hello.Limited, data) do
+      {:ok, %Hello.Limited{retry_after: seconds, meta: %Hello.Part{nonce: nonce}}} when nonce != nil ->
+        ended(searches, nonce, {:error, {:limited, milliseconds(seconds)}})
+
+      _ -> searches
+    end
+  end
+
+  fn milliseconds(seconds: Float) :: Int do
+    case Float.to_int(Float.ceil(seconds * 1000.0)) do
+      nil -> 0
+      ms -> ms
+    end
+  end
+
+  fn ended(searches: Searches, nonce: String, result: Result(:ok, Search.Problem)) :: Searches do
+    case Map.get(searches, nonce) do
+      nil -> searches
+
+      search ->
+        Search.over(search, result)
+        without(searches, nonce)
+    end
+  end
+
+  pub fn done(searches: Searches, nonce: String, failed: Bool) :: Searches do
+    case Map.get(searches, nonce) do
+      nil -> searches
+      _ when failed -> ended(searches, nonce, {:error, :failed})
+      search when search.heard + 1 >= search.parts -> ended(searches, nonce, {:ok, :ok})
+      search -> added(searches, nonce, %Search{search | heard: search.heard + 1})
+    end
+  end
+
+  pub fn lost(searches: Searches) :: Searches do
+    List.each(Map.values(searches), fn search -> Search.over(search, {:error, :session_lost}) end)
+    %{}
+  end
+
+  pub fn hearer(searches: Searches, nonce: String) :: (Dispatch) -> :ok do
+    case Map.get(searches, nonce) do
+      nil -> fn _ -> :ok end
+      search -> search.each
+    end
+  end
+end

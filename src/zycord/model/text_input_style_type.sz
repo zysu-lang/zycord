@@ -1,0 +1,35 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod TextInputStyleType do
+  pub type TextInputStyleType = :short | :paragraph | {:unknown, Int}
+
+  pub fn code(value: TextInputStyleType) :: Int do
+    case value do
+      :short -> 1
+      :paragraph -> 2
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: TextInputStyleType do
+    case code do
+      1 -> :short
+      2 -> :paragraph
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: TextInputStyleType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, TextInputStyleType.code(value))
+end
+
+impl Decode, for: TextInputStyleType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, TextInputStyleType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

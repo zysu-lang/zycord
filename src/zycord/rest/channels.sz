@@ -1,0 +1,163 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from zycord.model import {
+  Channel,
+  ChannelEdit,
+  ChannelFollower,
+  Id,
+  NewFollower,
+  NewGroupUser,
+  Overwrite,
+  OverwriteEdit,
+  OwnChannel,
+  Permissions,
+  Role,
+  SoundToSend,
+  User,
+  VoiceStatusEdit
+}
+
+mod Channels do
+  pub fn get_channel(channel_id: Id(Channel)) :: Request(Channel) do
+    %Request{method: "GET", route: "/channels/{channel_id}", path: "/channels/#{Id.show(channel_id)}"}
+  end
+
+  pub fn update_channel(channel_id: Id(Channel), body: ChannelEdit, reason: String? = nil) :: Request(Channel) do
+    %Request{
+      method: "PATCH",
+      route: "/channels/{channel_id}",
+      path: "/channels/#{Id.show(channel_id)}",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn delete_channel(channel_id: Id(Channel), reason: String? = nil) :: Request(Channel) do
+    %Request{
+      method: "DELETE",
+      route: "/channels/{channel_id}",
+      path: "/channels/#{Id.show(channel_id)}",
+      reason: reason
+    }
+  end
+
+  pub fn follow_channel(
+    channel_id: Id(Channel),
+    body: NewFollower,
+    reason: String? = nil
+  ) :: Request(ChannelFollower) do
+    %Request{
+      method: "POST",
+      route: "/channels/{channel_id}/followers",
+      path: "/channels/#{Id.show(channel_id)}/followers",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  # With the roles and the overwrites of the channel applied.
+  pub fn get_channel_member_permissions(
+    channel_id: Id(Channel),
+    user_id: Id(User),
+    implicit: Bool? = nil
+  ) :: Request(Permissions) do
+    %Request{
+      method: "GET",
+      route: "/channels/{channel_id}/permissions/member/{user_id}",
+      path: "/channels/#{Id.show(channel_id)}/permissions/member/#{Id.show(user_id)}",
+      query: List.flatten([Query.flag("implicit", implicit)])
+    }
+  end
+
+  # With the overwrites of the channel applied.
+  pub fn get_channel_role_permissions(
+    channel_id: Id(Channel),
+    role_id: Id(Role),
+    implicit: Bool? = nil
+  ) :: Request(Permissions) do
+    %Request{
+      method: "GET",
+      route: "/channels/{channel_id}/permissions/role/{role_id}",
+      path: "/channels/#{Id.show(channel_id)}/permissions/role/#{Id.show(role_id)}",
+      query: List.flatten([Query.flag("implicit", implicit)])
+    }
+  end
+
+  pub fn set_channel_permission_overwrite(
+    channel_id: Id(Channel),
+    overwrite_id: Id(Overwrite),
+    body: OverwriteEdit,
+    reason: String? = nil
+  ) :: Request(Done) do
+    %Request{
+      method: "PUT",
+      route: "/channels/{channel_id}/permissions/{overwrite_id}",
+      path: "/channels/#{Id.show(channel_id)}/permissions/#{Id.show(overwrite_id)}",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn delete_channel_permission_overwrite(
+    channel_id: Id(Channel),
+    overwrite_id: Id(Overwrite),
+    reason: String? = nil
+  ) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/channels/{channel_id}/permissions/{overwrite_id}",
+      path: "/channels/#{Id.show(channel_id)}/permissions/#{Id.show(overwrite_id)}",
+      reason: reason
+    }
+  end
+
+  pub fn add_group_dm_user(channel_id: Id(Channel), user_id: Id(User), body: NewGroupUser) :: Request(OwnChannel?) do
+    %Request{
+      method: "PUT",
+      route: "/channels/{channel_id}/recipients/{user_id}",
+      path: "/channels/#{Id.show(channel_id)}/recipients/#{Id.show(user_id)}",
+      body: Payload.json(body),
+      empty: :maybe
+    }
+  end
+
+  pub fn delete_group_dm_user(channel_id: Id(Channel), user_id: Id(User)) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/channels/{channel_id}/recipients/{user_id}",
+      path: "/channels/#{Id.show(channel_id)}/recipients/#{Id.show(user_id)}"
+    }
+  end
+
+  pub fn send_soundboard_sound(channel_id: Id(Channel), body: SoundToSend) :: Request(Done) do
+    %Request{
+      method: "POST",
+      route: "/channels/{channel_id}/send-soundboard-sound",
+      path: "/channels/#{Id.show(channel_id)}/send-soundboard-sound",
+      body: Payload.json(body)
+    }
+  end
+
+  pub fn trigger_typing_indicator(channel_id: Id(Channel)) :: Request(%{String => Json.Value}?) do
+    %Request{
+      method: "POST",
+      route: "/channels/{channel_id}/typing",
+      path: "/channels/#{Id.show(channel_id)}/typing",
+      empty: :maybe
+    }
+  end
+
+  pub fn update_voice_channel_status(
+    channel_id: Id(Channel),
+    body: VoiceStatusEdit,
+    reason: String? = nil
+  ) :: Request(Done) do
+    %Request{
+      method: "PUT",
+      route: "/channels/{channel_id}/voice-status",
+      path: "/channels/#{Id.show(channel_id)}/voice-status",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+end

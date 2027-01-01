@@ -1,0 +1,106 @@
+import tasks
+import events
+import commands
+import components
+from zycord.help import { Help }
+from zycord import { App, Bot, BotTest }
+from zycord.rest import { Rest, RestConfig }
+from zycord.testing import { Filled, Person, Said }
+
+# The bot of `Main`, without Discord.
+@Bot.app(commands: [commands, Help], components: [components], events: [events], tasks: [tasks])
+mod CommunityTest do
+  @Bot.on_error
+  pub fn answer(why: Main.Reason) :: zycord.Answer, do: Main.answer(why)
+
+  fn texts(said: [Said]) :: [String], do: List.map(said, fn one -> one.text end)
+
+  fn first(said: [Said]) :: Said do
+    case said do
+      [one | _] -> one
+      [] -> raise(:silent, "the bot said nothing")
+    end
+  end
+
+  test "each server has a queue of its own" do
+    let bot = BotTest.open(CommunityTest)
+    let other = %Person{guild: 2}
+    let play = fn song: String, by: Person ->
+      texts(BotTest.command(bot, "music play", options: [{"song", {:text, song}}], by: by))
+    end
+
+    assert play("Aquarela", %Person{}) == ["Aquarela is number 1."]
+    assert play("Asa Branca", %Person{}) == ["Asa Branca is number 2."]
+    assert play("Trem das Onze", other) == ["Trem das Onze is number 1."]
+    assert texts(BotTest.command(bot, "music queue")) == ["Aquarela\nAsa Branca"]
+    assert texts(
+      BotTest.command(bot, "music queue", by: %Person{guild: 3})
+    ) == ["Nothing is in the queue. Try /music play."]
+    assert BotTest.suggestions(bot, "music play", "song", "as") == ["Asa Branca", "Trem das Onze"]
+    BotTest.close(bot)
+  end
+
+  test "only who asked closes a poll, and a vote is a point" do
+    let bot = BotTest.open(CommunityTest)
+    let bia = %Person{id: 7, name: "bia"}
+    let poll = first(BotTest.command(bot, "poll", options: [{"question", {:text, "Pizza?"}}]))
+
+    assert texts(BotTest.press(bot, poll, "Yes", by: bia)) == ["You said yes. You have 1 points."]
+    assert texts(BotTest.press(bot, poll, "Yes", by: bia)) == ["Not so fast: try again in 5 s."]
+    assert texts(BotTest.command(bot, "points", by: bia)) == ["You have 1 points."]
+    assert texts(BotTest.press(bot, poll, "Close", by: bia)) == ["Only who asked may close it."]
+    assert texts(BotTest.press(bot, poll, "Close")) == ["This poll is closed."]
+    BotTest.close(bot)
+  end
+
+  test "help shows what this person may use" do
+    let bot = BotTest.open(CommunityTest)
+    let boss = %Person{id: 9, may: [:kick_members]}
+    let menu = first(BotTest.command(bot, "help"))
+    let shown = fn by: Person ->
+      String.join(List.flat_map([0, 1, 2], fn at -> texts(BotTest.pick(bot, menu, [{:text, "#{at}"}], by: by)) end), "")
+    end
+
+    assert String.contains?(shown(%Person{}), "/music play")
+    assert not String.contains?(shown(%Person{}), "/kick")
+    assert String.contains?(shown(boss), "/kick")
+    BotTest.close(bot)
+  end
+
+  test "nobody leaves before the moderator is sure" do
+    # A client that reaches nobody: these answers never get to it.
+    let bot = BotTest.open(CommunityTest, rest: Rest.open(%RestConfig{address: "http://127.0.0.1:1"}))
+    let boss = %Person{id: 9, may: [:kick_members]}
+    let options: [{String, Filled}] = [{"who", {:user, %Person{id: 7, name: "bia"}}}, {"why", {:text, "spam"}}]
+    let asked = first(BotTest.command(bot, "kick", options: options, by: boss, until: 1))
+
+    assert asked.only_you and asked.text == "Send bia out?"
+    assert texts(BotTest.press(bot, asked, "No", by: boss)) == ["Send bia out?", "bia stays."]
+    assert texts(BotTest.command(bot, "kick", options: options)) == ["For this you need: kick members."]
+    BotTest.close(bot)
+  end
+
+  test "a reaction is a point, and the bot needs no privileged intent" do
+    let bot = BotTest.open(CommunityTest)
+    let reaction = fn emoji: String ->
+      "{\"user_id\":\"8\",\"channel_id\":\"1\",\"message_id\":\"2\",\"burst\":false,\"type\":0," <>
+        "\"emoji\":{\"id\":null,\"name\":\"#{emoji}\"}}"
+    end
+
+    BotTest.event(bot, :message_reaction_add, reaction("🎉"))
+    BotTest.event(bot, :message_reaction_add, reaction("👀"))
+    assert texts(BotTest.command(bot, "points", by: %Person{id: 8, name: "caio"})) == ["You have 1 points."]
+    assert App.privileged(bot.running.app) == []
+    BotTest.close(bot)
+  end
+
+  test "a report is a form" do
+    let bot = BotTest.open(CommunityTest)
+    let form = first(BotTest.command(bot, "report", options: [{"who", {:user, %Person{id: 7}}}]))
+
+    assert texts(BotTest.fill(bot, form, [{"text", {:text, "It was very loud."}}])) == ["Thank you."]
+    assert texts(BotTest.fill(bot, form, [{"text", {:text, "Loud"}}])) == ["What happened: at least 10 characters"]
+    BotTest.task(bot, "tasks.Daily.best")
+    BotTest.close(bot)
+  end
+end

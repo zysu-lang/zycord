@@ -1,0 +1,35 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod ConnectionVisibility do
+  pub type ConnectionVisibility = :none | :everyone | {:unknown, Int}
+
+  pub fn code(value: ConnectionVisibility) :: Int do
+    case value do
+      :none -> 0
+      :everyone -> 1
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: ConnectionVisibility do
+    case code do
+      0 -> :none
+      1 -> :everyone
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: ConnectionVisibility do
+  pub fn encode(value, inout e), do: Encoder.int(&e, ConnectionVisibility.code(value))
+end
+
+impl Decode, for: ConnectionVisibility do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, ConnectionVisibility.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

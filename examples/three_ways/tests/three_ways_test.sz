@@ -1,0 +1,41 @@
+import commands
+from zycord import { Bot, BotTest }
+from zycord.testing import { Said }
+
+@Bot.app(commands: [commands], made: Faq.commands)
+mod ThreeWaysTest do
+  fn texts(said: [Said]) :: [String], do: List.map(said, fn one -> one.text end)
+
+  test "a command has the name that its group gives, and not the one of its folder" do
+    let bot = BotTest.open(ThreeWaysTest)
+    let gone = ["This command is no longer here."]
+
+    assert texts(BotTest.command(bot, "music skip")) == ["Next!"]
+    assert texts(BotTest.command(bot, "tools ping")) == ["pong"]
+    assert texts(BotTest.command(bot, "coin")) == ["It is standing."]
+    assert texts(BotTest.command(bot, "faq hours")) == ["From nine to six."]
+    # What a group takes is not alone too.
+    assert texts(BotTest.command(bot, "skip")) == gone
+    assert texts(BotTest.command(bot, "dice")) == gone
+    assert List.length(BotTest.command(bot, "tools dice")) == 1
+    BotTest.close(bot)
+  end
+
+  test "our help" do
+    let bot = BotTest.open(ThreeWaysTest)
+    let said = String.join(texts(BotTest.command(bot, "help")), "")
+
+    for (
+      text in [
+        "**Fun**",
+        "`/music play` Plays a song.",
+        "**Tools**",
+        "`/tools dice` Throws a die.",
+        "`/faq where` Where we are."
+      ]
+    ) do
+      assert {text, String.contains?(said, text)} == {text, true}
+    end
+    BotTest.close(bot)
+  end
+end

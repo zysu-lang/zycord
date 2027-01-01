@@ -1,0 +1,8 @@
+# What @Bot.typed may be: only the text, for nobody knows what an option will be before it ends.
+protocol FromTyped do
+  fn typed(type self, text: String) :: self
+end
+
+impl FromTyped, for: String do
+  fn typed(type self, text), do: copy text
+end

@@ -1,0 +1,17 @@
+from std.codec import { Decode }
+from zycord.model import { Channel, Guild, Id, Member, User }
+
+mod TypingStart do
+  pub struct
+    channel_id: Id(Channel),
+    guild_id: Id(Guild)? = nil,
+    user_id: Id(User),
+    # Seconds since 1970.
+    timestamp: Int,
+    member: Member? = nil
+  derive Decode
+end
+
+impl GatewayEvent, for: TypingStart do
+  pub fn name(type self), do: :typing_start
+end

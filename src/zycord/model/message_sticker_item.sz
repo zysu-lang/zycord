@@ -1,0 +1,33 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod MessageStickerItem do
+  pub struct
+    id: Id(Sticker),
+    name: String,
+    format_type: StickerFormatType
+end
+
+impl Decode, for: MessageStickerItem do
+  pub fn decode(inout d) do
+    var one = %MessageStickerItem{id: Id.of(0), name: "", format_type: {:unknown, 0}}
+    var walk = Walk.start(&d, "MessageStickerItem", ["id", "name", "format_type"], 7)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: MessageStickerItem, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.name = Walk.text(&walk, &d)
+        _ -> one.format_type = StickerFormatType.of(Walk.int(&walk, &d))
+      end
+    end
+    :ok
+  end
+end

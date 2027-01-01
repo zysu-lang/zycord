@@ -1,0 +1,66 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod AuditLog do
+  pub struct
+    audit_log_entries: [AuditLogEntry],
+    users: [User],
+    integrations: [PartialIntegration],
+    webhooks: [Webhook],
+    guild_scheduled_events: [ScheduledEvent],
+    threads: [Thread],
+    application_commands: [Command],
+    auto_moderation_rules: [ModerationRule?]
+end
+
+impl Decode, for: AuditLog do
+  pub fn decode(inout d) do
+    var one = %AuditLog{
+      audit_log_entries: [],
+      users: [],
+      integrations: [],
+      webhooks: [],
+      guild_scheduled_events: [],
+      threads: [],
+      application_commands: [],
+      auto_moderation_rules: []
+    }
+    var walk = Walk.start(
+      &d,
+      "AuditLog",
+      [
+        "audit_log_entries",
+        "users",
+        "integrations",
+        "webhooks",
+        "guild_scheduled_events",
+        "threads",
+        "application_commands",
+        "auto_moderation_rules"
+      ],
+      255
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: AuditLog, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.audit_log_entries = Walk.value(&walk, &d, one.audit_log_entries)
+        1 -> one.users = Walk.value(&walk, &d, one.users)
+        2 -> one.integrations = Walk.value(&walk, &d, one.integrations)
+        3 -> one.webhooks = Walk.value(&walk, &d, one.webhooks)
+        4 -> one.guild_scheduled_events = Walk.value(&walk, &d, one.guild_scheduled_events)
+        5 -> one.threads = Walk.value(&walk, &d, one.threads)
+        6 -> one.application_commands = Walk.value(&walk, &d, one.application_commands)
+        _ -> one.auto_moderation_rules = Walk.value(&walk, &d, one.auto_moderation_rules)
+      end
+    end
+    :ok
+  end
+end

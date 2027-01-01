@@ -1,0 +1,271 @@
+from zycord import { Raw }
+from std.text import { Json }
+
+# Builds the JSON that Discord would send.
+mod Staged do
+  type Beside = [{String, String, Json.Value}]
+
+  pub fn id(n: Int) :: Json.Value, do: {:text, "#{n}"}
+
+  pub fn user(person: Person) :: Json.Value do
+    Raw.object(
+      [
+        {"id", id(person.id)},
+        {"username", {:text, person.name}},
+        {"avatar", :null},
+        {"discriminator", {:text, "0"}},
+        {"global_name", :null}
+      ]
+    )
+  end
+
+  fn member(person: Person) :: [{String, Json.Value}] do
+    [
+      {"flags", {:int, 0}},
+      {"joined_at", {:text, "2024-01-01T00:00:00+00:00"}},
+      {"roles", {:array, List.map(person.roles, fn one -> id(one) end)}}
+    ]
+  end
+
+  pub fn somebody(person: Person) :: Json.Value do
+    Raw.object(member(person) ++ [{"mute", {:bool, false}}, {"deaf", {:bool, false}}, {"user", user(person)}])
+  end
+
+  fn channel(at: Int, name: String) :: Json.Value do
+    Raw.object([{"id", id(at)}, {"type", {:int, 0}}, {"name", {:text, name}}])
+  end
+
+  pub fn interaction(at: Int, kind: Int, person: Person, data: Json.Value, message: Json.Value?) :: String do
+    let guild = person.guild
+    let own = [
+      {"mute", {:bool, false}},
+      {"deaf", {:bool, false}},
+      {"permissions", {:text, Person.bits(person)}},
+      {"user", user(person)}
+    ]
+    let who = if (guild == nil) do
+      [{"user", user(person)}, {"context", {:int, 1}}]
+    else
+      [{"member", Raw.object(member(person) ++ own)}, {"guild_id", id(guild)}, {"context", {:int, 0}}]
+    end
+    let from_message = if (message == nil), do: [], else: [{"message", message}]
+    let fields = [
+      {"id", id(at)},
+      {"application_id", id(900)},
+      {"type", {:int, kind}},
+      {"token", {:text, "a-token-of-a-test"}},
+      {"version", {:int, 1}},
+      {"locale", {:text, person.locale}},
+      {"channel", channel(person.channel, "general")},
+      {"data", data},
+      {"entitlements", {:array, List.map(person.owns, fn one -> entitlement(one, person) end)}},
+      {"authorizing_integration_owners", Raw.object([{"0", id(if (guild == nil), do: 0, else: guild)}])}
+    ]
+
+    text(Raw.object(fields ++ who ++ from_message))
+  end
+
+  fn entitlement(product: Int, person: Person) :: Json.Value do
+    Raw.object(
+      [
+        {"id", id(700 + product)},
+        {"sku_id", id(product)},
+        {"application_id", id(900)},
+        {"user_id", id(person.id)},
+        {"type", {:int, 8}},
+        {"deleted", {:bool, false}},
+        {"starts_at", :null},
+        {"ends_at", :null}
+      ]
+    )
+  end
+
+  pub fn text(value: Json.Value) :: String do
+    case Json.encode(value) do
+      {:ok, text} -> text
+      {:error, why} -> raise(:unwritable, why)
+    end
+  end
+
+  pub fn message(at: Int, content: String, person: Person) :: Json.Value do
+    Raw.object(
+      [
+        {"id", id(at)},
+        {"type", {:int, 0}},
+        {"content", {:text, content}},
+        {"channel_id", id(person.channel)},
+        {"author", user(%Person{id: 900, name: "bot"})},
+        {"mentions", {:array, []}},
+        {"mention_roles", {:array, []}},
+        {"attachments", {:array, []}},
+        {"embeds", {:array, []}},
+        {"timestamp", {:text, "2024-01-01T00:00:00+00:00"}},
+        {"edited_timestamp", :null},
+        {"pinned", {:bool, false}},
+        {"mention_everyone", {:bool, false}},
+        {"tts", {:bool, false}}
+      ]
+    )
+  end
+
+  fn value(filled: Filled) :: {Json.Value, Int} do
+    case filled do
+      {:text, text} -> {{:text, text}, 3}
+      {:int, n} -> {{:int, n}, 4}
+      {:number, n} -> {{:number, "#{n}"}, 10}
+      {:on, on} -> {{:bool, on}, 5}
+      {:user, person} -> {id(person.id), 6}
+      {:gone, person} -> {id(person.id), 6}
+      {:role, at, _} -> {id(at), 8}
+      {:channel, at, _} -> {id(at), 7}
+      {:file, at, _} -> {id(at), 11}
+      {:some, _} -> {:null, 3}
+    end
+  end
+
+  fn beside(filled: Filled) :: Beside do
+    case filled do
+      {:user, person} ->
+        [{"users", "#{person.id}", user(person)}, {"members", "#{person.id}", Raw.object(member(person))}]
+
+      {:gone, person} -> [{"users", "#{person.id}", user(person)}]
+
+      {:role, at, name} -> [{"roles", "#{at}", role(at, name)}]
+
+      {:channel, at, name} -> [{"channels", "#{at}", channel(at, name)}]
+
+      {:file, at, name} -> [{"attachments", "#{at}", file(at, name)}]
+
+      {:some, all} -> List.flat_map(all, fn one -> beside(one) end)
+
+      _ -> []
+    end
+  end
+
+  fn role(at: Int, name: String) :: Json.Value do
+    Raw.object(
+      [
+        {"id", id(at)},
+        {"name", {:text, name}},
+        {"description", :null},
+        {"permissions", {:text, "0"}},
+        {"position", {:int, 1}},
+        {"color", {:int, 0}},
+        {"colors", Raw.object([{"primary_color", {:int, 0}}, {"secondary_color", :null}, {"tertiary_color", :null}])},
+        {"hoist", {:bool, false}},
+        {"managed", {:bool, false}},
+        {"mentionable", {:bool, false}},
+        {"icon", :null},
+        {"unicode_emoji", :null},
+        {"flags", {:int, 0}}
+      ]
+    )
+  end
+
+  fn file(at: Int, name: String) :: Json.Value do
+    let url = {:text, "https://cdn.example/#{name}"}
+
+    Raw.object(
+      [
+        {"id", id(at)},
+        {"filename", {:text, name}},
+        {"size", {:int, 3}},
+        {"url", url},
+        {"proxy_url", url},
+        {"content_type", {:text, "text/plain"}}
+      ]
+    )
+  end
+
+  pub fn resolved(all: [Filled]) :: Json.Value do
+    let things = List.flat_map(all, fn one -> beside(one) end)
+    let places = List.uniq(List.map(things, fn one ->
+      let {place, _, _} = one
+
+      place
+    end))
+
+    Raw.object(List.map(places, fn place -> {place, inside(things, place)} end))
+  end
+
+  fn inside(things: Beside, wanted: String) :: Json.Value do
+    Raw.object(List.flat_map(things, fn one ->
+      let {place, key, thing} = one
+
+      if (place == wanted), do: [{key, thing}], else: []
+    end))
+  end
+
+  # As "music queue add".
+  pub fn command(path: [String], kind: Int, options: [Json.Value], all: [Filled], target: Int?) :: Json.Value do
+    let {name, inner} = case path do
+      [] -> {"", []}
+      [first | rest] -> {first, nested(rest, options)}
+    end
+    let more = if (target == nil), do: [], else: [{"target_id", id(target)}]
+
+    Raw.object(
+      [
+        {"id", id(500)},
+        {"name", {:text, name}},
+        {"type", {:int, kind}},
+        {"options", {:array, inner}},
+        {"resolved", resolved(all)}
+      ] ++ more
+    )
+  end
+
+  pub fn on_message(name: String, message: Json.Value) :: String do
+    let id = Said.text(message, "id")
+    let key = if (id == nil), do: "", else: id
+    let data = Raw.object(
+      [
+        {"id", {:text, "500"}},
+        {"name", {:text, name}},
+        {"type", {:int, 3}},
+        {"target_id", {:text, copy key}},
+        {"resolved", Raw.object([{"messages", Raw.object([{key, message}])}])}
+      ]
+    )
+
+    interaction(1, 2, %Person{}, data, nil)
+  end
+
+  fn nested(path: [String], options: [Json.Value]) :: [Json.Value] do
+    case path do
+      [] -> options
+
+      [name | rest] ->
+        let kind = if (rest == []), do: 1, else: 2
+
+        [Raw.object([{"name", {:text, name}}, {"type", {:int, kind}}, {"options", {:array, nested(rest, options)}}])]
+    end
+  end
+
+  pub fn option(name: String, filled: Filled, focused: Bool) :: Json.Value do
+    let {value, kind} = value(filled)
+
+    Raw.object([{"name", {:text, name}}, {"type", {:int, kind}}, {"value", value}, {"focused", {:bool, focused}}])
+  end
+
+  pub fn line(name: String, kind: Int, filled: Filled) :: Json.Value do
+    let {value, _} = value(filled)
+    let given = case filled do
+      {:some, all} -> {"values", {:array, List.map(all, fn one -> as_text(one) end)}}
+
+      # Text, radio and checkbox send `value`.
+      _ when kind == 4 or kind == 21 or kind == 23 -> {"value", value}
+
+      _ -> {"values", {:array, [as_text(filled)]}}
+    end
+    let part = Raw.object([{"type", {:int, kind}}, {"custom_id", {:text, name}}, given])
+
+    Raw.object([{"type", {:int, 18}}, {"component", part}])
+  end
+
+  pub fn as_text(filled: Filled) :: Json.Value do
+    let {value, _} = value(filled)
+
+    value
+  end
+end

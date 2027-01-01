@@ -1,0 +1,67 @@
+from zycord.model import { Button }
+from zycord.components import { Buttons }
+
+# Several answers in one message, with buttons to move between them.
+mod Pages do
+  # Each page is an Answer, a String or an Embed. Returns when nobody pressed for `within_ms`, and removes the buttons.
+  #
+  #   Pages.show(here, List.map(songs, fn one -> %Embed{title: one.name} end))
+  pub fn show(here: Context, pages: [p], within_ms: Int = 120000) :: :ok when p: Answers do
+    let all = List.flat_map(pages, fn one ->
+      let answer = Answers.answer(one)
+
+      if (answer == nil), do: [], else: [answer]
+    end)
+
+    case all do
+      [] -> exit(:no_pages)
+
+      [one] ->
+        let _ = Context.say(here, one)
+
+        :ok
+
+      _ -> turned(here, all, 0, within_ms, Context.fresh?(here), false)
+    end
+  end
+
+  # `own`: this message is the first answer, the only one that can still be changed at the end.
+  fn turned(here: Context, all: [Answer], at: Int, within_ms: Int, own: Bool, change: Bool) :: :ok do
+    let shown = fn to: String -> placed(Answer.with(page(all, at), arrows(to, at, List.length(all))), change) end
+
+    case Wait.press(here, within_ms, shown) do
+      :late ->
+        let _ = if (own), do: Context.edit(here, page(all, at)), else: {:ok, :ok}
+
+        :ok
+
+      {:ok, press} ->
+        let next = if (press.values == ["on"]), do: at + 1, else: at - 1
+
+        turned(press.here, all, Int.max(0, Int.min(next, List.length(all) - 1)), within_ms, true, true)
+    end
+  end
+
+  fn placed(answer: Answer, change: Bool) :: Answer do
+    if (change), do: %Answer{answer | place: :change}, else: answer
+  end
+
+  fn page(all: [Answer], at: Int) :: Answer do
+    case List.at(all, at) do
+      nil -> exit(:no_page)
+      found -> found
+    end
+  end
+
+  fn arrows(to: String, at: Int, count: Int) :: [Button] do
+    let back = Buttons.secondary("◀", {to, "back"})
+    let number = Buttons.disabled(Buttons.secondary("#{at + 1}/#{count}", {to, "number"}))
+    let on = Buttons.secondary("▶", {to, "on"})
+
+    [
+      if (at == 0), do: Buttons.disabled(back), else: back,
+      number,
+      if (at == count - 1), do: Buttons.disabled(on), else: on
+    ]
+  end
+end

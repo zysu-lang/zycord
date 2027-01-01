@@ -1,0 +1,12 @@
+from forms import { ReportForm }
+from zycord.model import { Id, User }
+from zycord import { Answer, Bot, Context }
+
+mod Reports do
+  # `who` is sealed, so nobody can change it.
+  @Bot.modal("report:{who}")
+  pub fn sent(who: Id(User), @Bot.form report: ReportForm, @Bot.context here: Context) :: Answer do
+    print("#{Id.show(here.user.id)} reported #{Id.show(who)}, #{report.times} times")
+    Answer.whisper(if (report.tell_me), do: "Thank you. You will hear from us.", else: "Thank you.")
+  end
+end

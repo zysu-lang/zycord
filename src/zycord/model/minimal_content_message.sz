@@ -1,0 +1,79 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.time import { Timestamptz }
+from std.codec import { Decode, Decoder }
+
+mod MinimalContentMessage do
+  pub struct
+    kind: MessageType,
+    content: String,
+    mentions: [User],
+    mention_roles: [Id(Role)],
+    attachments: [MessageAttachment],
+    embeds: [MessageEmbed],
+    timestamp: Timestamptz,
+    edited_timestamp: Timestamptz?,
+    flags: Flags(MessageFlag)? = nil,
+    components: [SentComponent]? = nil,
+    stickers: [Sticker]? = nil,
+    sticker_items: [MessageStickerItem]? = nil
+end
+
+impl Decode, for: MinimalContentMessage do
+  pub fn decode(inout d) do
+    var one = %MinimalContentMessage{
+      kind: {:unknown, 0},
+      content: "",
+      mentions: [],
+      mention_roles: [],
+      attachments: [],
+      embeds: [],
+      timestamp: Timestamptz.from_unix_ms(0),
+      edited_timestamp: nil
+    }
+    var walk = Walk.start(
+      &d,
+      "MinimalContentMessage",
+      [
+        "type",
+        "content",
+        "mentions",
+        "mention_roles",
+        "attachments",
+        "embeds",
+        "timestamp",
+        "edited_timestamp",
+        "flags",
+        "components",
+        "stickers",
+        "sticker_items"
+      ],
+      127
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: MinimalContentMessage, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = MessageType.of(Walk.int(&walk, &d))
+        1 -> one.content = Walk.text(&walk, &d)
+        2 -> one.mentions = Walk.value(&walk, &d, one.mentions)
+        3 -> one.mention_roles = Walk.value(&walk, &d, one.mention_roles)
+        4 -> one.attachments = Walk.value(&walk, &d, one.attachments)
+        5 -> one.embeds = Walk.value(&walk, &d, one.embeds)
+        6 -> one.timestamp = Walk.value(&walk, &d, one.timestamp)
+        7 -> one.edited_timestamp = Walk.maybe(&walk, &d)
+        8 -> one.flags = Walk.maybe(&walk, &d)
+        9 -> one.components = Walk.maybe(&walk, &d)
+        10 -> one.stickers = Walk.maybe(&walk, &d)
+        _ -> one.sticker_items = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

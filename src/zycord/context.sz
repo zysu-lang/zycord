@@ -1,0 +1,135 @@
+from std.os import { Clock }
+from std.time import { Timestamptz }
+from zycord.processes import { Talk }
+from zycord.gateway.events import { InteractionCreate }
+from zycord.model import {
+  Flags,
+  Guild,
+  GuildChannel,
+  Id,
+  Interaction,
+  InteractionContextType,
+  Locale,
+  Message,
+  OwnMember,
+  Permission,
+  User,
+  Entitlement,
+  Sku
+}
+
+# Who uses the bot and where, and how to talk to them: @Bot.context here: Context. Returning a value is enough to
+# answer. For several messages, or work longer than 3 seconds:
+#
+#   let _ = Context.defer(here)       # "thinking...", and 15 minutes from here
+#   let report = Reports.made(id)     # slow
+#   Answer.say(report)                # replaces "thinking..."
+mod Context do
+  pub struct
+    user: User,
+    # The person in this server, with their permissions here. nil outside of servers.
+    member: OwnMember? = nil,
+    guild: Id(Guild)? = nil,
+    channel: GuildChannel? = nil,
+    locale: Locale? = nil,
+    guild_locale: Locale? = nil,
+    place: InteractionContextType? = nil,
+    message: Message? = nil,
+    # Purchases, also expired ones: use `owns?`.
+    entitlements: [Entitlement] = [],
+    installed: Installed,
+    # Permissions of the bot here.
+    bot_permissions: Flags(Permission)? = nil,
+    interaction: Id(Interaction),
+    hidden talk: Talk,
+    hidden running: Running
+
+  # Who installed the bot: a server, a person, or both. `user` may differ from who uses it now. `server` is nil in a
+  # direct message with the bot, because Discord does not say which.
+  pub struct Installed do
+    server: Id(Guild)?
+    user: Id(User)?
+  end
+
+  fn installed(owners: %{String => String}) :: Installed do
+    let server = Map.get(owners, "0")
+    let user = Map.get(owners, "1")
+
+    %Installed{
+      server: if (server == nil or server == "0"), do: nil, else: Id.parse(server),
+      user: if (user == nil), do: nil, else: Id.parse(user)
+    }
+  end
+
+  # Whether the person or server owns this product now: started, not ended and not consumed.
+  pub fn owns?(here: Context, product: Id(Sku)) :: Bool do
+    let now = Timestamptz.from_unix_ms(Clock.now_ms())
+
+    List.any?(here.entitlements, fn one ->
+      let starts = one.starts_at
+      let ends = one.ends_at
+
+      one.sku_id == product and not one.deleted and one.consumed != true and
+        (starts == nil or not Timestamptz.before?(now, starts)) and (ends == nil or Timestamptz.before?(now, ends))
+    end)
+  end
+
+  pub fn of(interaction: InteractionCreate, user: User, talk: Talk, running: Running) :: Context do
+    %Context{
+      user: user,
+      member: interaction.member,
+      guild: interaction.guild_id,
+      channel: interaction.channel,
+      locale: interaction.locale,
+      guild_locale: interaction.guild_locale,
+      place: interaction.context,
+      message: interaction.message,
+      entitlements: interaction.entitlements,
+      installed: installed(interaction.authorizing_integration_owners),
+      bot_permissions: interaction.app_permissions,
+      interaction: interaction.id,
+      talk: talk,
+      running: running
+    }
+  end
+
+  pub fn help(here: Context, word: Trouble.Help) :: String do
+    let words = here.running.app.options.words
+
+    words({:help, word}, here.locale)
+  end
+
+  # Whether the person has all of these here. false outside of servers.
+  pub fn may?(here: Context, permissions: [Permission]) :: Bool do
+    case here.member do
+      nil -> false
+      member -> Flags.has?(member.permissions, :administrator) or Flags.has_all?(member.permissions, permissions)
+    end
+  end
+
+  # Shows "thinking...", and extends the limit from 3 seconds to 15 minutes. Must come first. `only_you` applies to the
+  # answer too.
+  pub fn defer(here: Context, only_you: Bool = false) :: Result(:ok, String), do: Talk.defer(here.talk, only_you)
+
+  # As `defer`, for a button whose message will change: shows nothing.
+  pub fn defer_change(here: Context) :: Result(:ok, String), do: Talk.defer_change(here.talk)
+
+  # The first call is the answer, or replaces "thinking..."; later ones are new messages.
+  pub fn say(here: Context, answer: t) :: Result(:ok, String) when t: Answers do
+    case Answers.answer(answer) do
+      nil -> {:ok, :ok}
+      found -> Talk.say(here.talk, found)
+    end
+  end
+
+  pub fn fresh?(here: Context) :: Bool, do: Talk.fresh?(here.talk)
+
+  pub fn edit(here: Context, answer: t) :: Result(:ok, String) when t: Answers do
+    case Answers.answer(answer) do
+      nil -> {:ok, :ok}
+      found -> Talk.edit(here.talk, found)
+    end
+  end
+
+  pub fn delete(here: Context) :: Result(:ok, String), do: Talk.delete(here.talk)
+end

@@ -1,0 +1,17 @@
+from std.codec import { Decode }
+from zycord.model import { Channel, Guild, Id, User }
+
+mod ThreadMembersUpdate do
+  pub struct
+    id: Id(Channel),
+    guild_id: Id(Guild),
+    # At most 50, even when there are more.
+    member_count: Int,
+    added_members: [ThreadJoin]? = nil,
+    removed_member_ids: [Id(User)]? = nil
+  derive Decode
+end
+
+impl GatewayEvent, for: ThreadMembersUpdate do
+  pub fn name(type self), do: :thread_members_update
+end

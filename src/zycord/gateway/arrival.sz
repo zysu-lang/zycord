@@ -1,0 +1,22 @@
+# The guilds announced by Ready that have not come yet.
+mod Arrival do
+  pub struct
+    waiting: %{String => Bool} = %{},
+    # Completion was already reported, or the time is over.
+    over: Bool = true
+
+  # `comes`: without the :guilds intent none would come.
+  pub fn of(guilds: [Hello.Known], comes: Bool) :: Arrival do
+    if (comes), do: %Arrival{waiting: Roster.of(guilds), over: false}, else: %Arrival{}
+  end
+
+  pub fn came(arrival: Arrival, guild: String?) :: Arrival do
+    if (arrival.over or guild == nil) do
+      arrival
+    else
+      %Arrival{arrival | waiting: Map.delete(copy arrival.waiting, guild)}
+    end
+  end
+
+  pub fn whole?(arrival: Arrival) :: Bool, do: not arrival.over and Map.empty?(arrival.waiting)
+end

@@ -1,0 +1,46 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod StickerPack do
+  pub struct
+    id: Id(StickerPack),
+    sku_id: Id(Sku),
+    name: String,
+    description: String?,
+    stickers: [StandardSticker],
+    cover_sticker_id: Id(Sticker)? = nil,
+    banner_asset_id: Id(Entity)? = nil
+end
+
+impl Decode, for: StickerPack do
+  pub fn decode(inout d) do
+    var one = %StickerPack{id: Id.of(0), sku_id: Id.of(0), name: "", description: nil, stickers: []}
+    var walk = Walk.start(
+      &d,
+      "StickerPack",
+      ["id", "sku_id", "name", "description", "stickers", "cover_sticker_id", "banner_asset_id"],
+      23
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: StickerPack, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.sku_id = %Id{number: Walk.id(&walk, &d)}
+        2 -> one.name = Walk.text(&walk, &d)
+        3 -> one.description = Walk.maybe_text(&walk, &d)
+        4 -> one.stickers = Walk.value(&walk, &d, one.stickers)
+        5 -> one.cover_sticker_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        _ -> one.banner_asset_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+      end
+    end
+    :ok
+  end
+end

@@ -1,0 +1,41 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+mod MemberFlag do
+  pub type MemberFlag =
+    | :did_rejoin | :completed_onboarding | :bypasses_verification | :started_onboarding | :is_guest
+    | :started_home_actions | :completed_home_actions | :automod_quarantined_username | :dm_settings_upsell_acknowledged
+    | :automod_quarantined_guild_tag
+end
+
+impl Flag, for: MemberFlag do
+  pub fn bit(flag) do
+    case flag do
+      :did_rejoin -> 0
+      :completed_onboarding -> 1
+      :bypasses_verification -> 2
+      :started_onboarding -> 3
+      :is_guest -> 4
+      :started_home_actions -> 5
+      :completed_home_actions -> 6
+      :automod_quarantined_username -> 7
+      :dm_settings_upsell_acknowledged -> 9
+      :automod_quarantined_guild_tag -> 10
+    end
+  end
+
+  pub fn all(type self) do
+    [
+      :did_rejoin,
+      :completed_onboarding,
+      :bypasses_verification,
+      :started_onboarding,
+      :is_guest,
+      :started_home_actions,
+      :completed_home_actions,
+      :automod_quarantined_username,
+      :dm_settings_upsell_acknowledged,
+      :automod_quarantined_guild_tag
+    ]
+  end
+
+  pub fn text?(type self), do: false
+end

@@ -1,0 +1,50 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod LobbyToJoin do
+  pub struct @json(omit_nil: true)
+    idle_timeout_seconds: Int? = nil,
+    @json(omit_nil: true)
+    lobby_metadata: %{String => String}? = nil,
+    @json(omit_nil: true)
+    member_metadata: %{String => String}? = nil,
+    hidden secret: String,
+    @json(omit_nil: true)
+    flags: Int? = nil,
+    @json(omit_nil: true)
+    name: String? = nil
+  derive Encode
+end
+
+impl Decode, for: LobbyToJoin do
+  pub fn decode(inout d) do
+    var one = %LobbyToJoin{secret: ""}
+    var walk = Walk.start(
+      &d,
+      "LobbyToJoin",
+      ["idle_timeout_seconds", "lobby_metadata", "member_metadata", "secret", "flags", "name"],
+      8
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: LobbyToJoin, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.idle_timeout_seconds = Walk.maybe_int(&walk, &d)
+        1 -> one.lobby_metadata = Walk.maybe(&walk, &d)
+        2 -> one.member_metadata = Walk.maybe(&walk, &d)
+        3 -> one.secret = Walk.text(&walk, &d)
+        4 -> one.flags = Walk.maybe_int(&walk, &d)
+        _ -> one.name = Walk.maybe_text(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

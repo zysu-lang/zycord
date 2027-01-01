@@ -1,0 +1,11 @@
+from std.codec import { Decode }
+from zycord.model import { Guild, Id }
+
+mod GuildIntegrationsUpdate do
+  pub struct guild_id: Id(Guild)
+  derive Decode
+end
+
+impl GatewayEvent, for: GuildIntegrationsUpdate do
+  pub fn name(type self), do: :guild_integrations_update
+end

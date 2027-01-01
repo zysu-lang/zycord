@@ -1,0 +1,130 @@
+# Queues of events for the program: one lane per guild, in order and one at a time. Lanes run in parallel.
+mod Lanes do
+  pub struct Item(t) do
+    season: Int
+    seq: Int
+    one: t
+  end
+
+  # A queue: `later` is in reverse.
+  pub struct Lane(t) do
+    ready: [Item(t)] = []
+    later: [Item(t)] = []
+  end
+
+  pub struct Lanes(t) do
+    lanes: %{String => Lane(t)}
+    # Lanes ready to start, in order, once a worker is free.
+    idle: [String]
+    idle_later: [String]
+    workers: Int
+    running: Int
+    # Unfinished events, and their bytes.
+    held: Int
+    bytes: Int
+    season: Int
+    marks: Marks
+  end
+
+  pub fn new(workers: Int, seq: Int) :: Lanes(t) do
+    %Lanes{
+      lanes: %{},
+      idle: [],
+      idle_later: [],
+      workers: Int.max(workers, 1),
+      running: 0,
+      held: 0,
+      bytes: 0,
+      season: 0,
+      marks: Marks.new(seq)
+    }
+  end
+
+  pub fn join(inout lanes: Lanes(t), key: String, seq: Int, bytes: Int, one: t) :: :ok do
+    let item: Item(t) = %Item{season: lanes.season, seq: seq, one: one}
+
+    lanes.held = lanes.held + 1
+    lanes.bytes = lanes.bytes + bytes
+    lanes.marks = Marks.came(lanes.marks, seq)
+    case Map.get(lanes.lanes, key) do
+      nil ->
+        lanes.lanes = Map.put(lanes.lanes, key, %Lane{ready: [item]})
+        lanes.idle_later = [key | lanes.idle_later]
+        :ok
+
+      lane ->
+        lanes.lanes = Map.put(lanes.lanes, key, %Lane{lane | later: [item | lane.later]})
+        :ok
+    end
+  end
+
+  pub fn take(inout lanes: Lanes(t)) :: {String, t}? do
+    if (lanes.running >= lanes.workers) do
+      nil
+    else
+      case {lanes.idle, lanes.idle_later} do
+        {[], []} -> nil
+
+        {[], later} ->
+          lanes.idle = List.reverse(later)
+          lanes.idle_later = []
+          take(&lanes)
+
+        {[key | rest], _} ->
+          lanes.idle = rest
+          start(&lanes, key)
+      end
+    end
+  end
+
+  fn start(inout lanes: Lanes(t), key: String) :: {String, t}? do
+    case turned(Map.get(lanes.lanes, key)) do
+      nil -> take(&lanes)
+
+      {item, left} ->
+        lanes.lanes = Map.put(lanes.lanes, key, left)
+        lanes.running = lanes.running + 1
+        if (item.season == lanes.season) do
+          lanes.marks = Marks.went(lanes.marks, item.seq)
+        end
+        {key, item.one}
+    end
+  end
+
+  fn turned(lane: Lane(t)?) :: {Item(t), Lane(t)}? do
+    case lane do
+      nil -> nil
+      %Lane{ready: [first | rest], later: later} -> {first, %Lane{ready: rest, later: later}}
+      %Lane{later: []} -> nil
+      %Lane{later: later} -> turned(%Lane{ready: List.reverse(later), later: []})
+    end
+  end
+
+  pub fn finish(inout lanes: Lanes(t), key: String, bytes: Int) :: :ok do
+    lanes.running = lanes.running - 1
+    lanes.held = lanes.held - 1
+    lanes.bytes = lanes.bytes - bytes
+    case Map.get(lanes.lanes, key) do
+      nil ->
+        :ok
+
+      %Lane{ready: [], later: []} ->
+        lanes.lanes = Map.delete(lanes.lanes, key)
+        :ok
+
+      _ ->
+        lanes.idle_later = [key | lanes.idle_later]
+        :ok
+    end
+  end
+
+  # A new session restarts the sequence. Older events are still delivered.
+  pub fn renew(inout lanes: Lanes(t)) :: :ok do
+    lanes.season = lanes.season + 1
+    lanes.marks = Marks.new(0)
+    :ok
+  end
+
+  # Everything up to this sequence was delivered.
+  pub fn delivered(lanes: Lanes(t)) :: Int, do: lanes.marks.whole
+end

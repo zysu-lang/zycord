@@ -1,0 +1,19 @@
+from std.io import { Log }
+from zycord import { Bot }
+from store import { Points }
+from zycord.gateway.events import { MessageReactionAdd }
+
+mod Thanks do
+  # A point for anybody who reacts with 🎉.
+  @Bot.on
+  pub fn thanked(@Bot.event event: MessageReactionAdd, @Bot.asks(Points.open) points: Points) :: :ok do
+    if (event.emoji.name == "🎉") do
+      case Points.add(points, event.user_id, 1) do
+        {:ok, _} -> :ok
+        {:error, _} -> Log.error("a point was lost: the store is away")
+      end
+    else
+      :ok
+    end
+  end
+end

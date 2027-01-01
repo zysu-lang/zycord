@@ -1,0 +1,12 @@
+# A shard in the fleet. `season` changes with the number of shards, and `key` has both.
+mod Place do
+  pub struct
+    season: Int,
+    shard: Int,
+    count: Int,
+    key: String
+
+  pub fn new(season: Int, shard: Int, count: Int) :: Place do
+    %Place{season: season, shard: shard, count: count, key: "#{season}/#{shard}"}
+  end
+end

@@ -1,0 +1,36 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewCommandPermission do
+  pub struct
+    id: Id(Entity),
+    @json(name: "type")
+    kind: CommandPermissionType,
+    permission: Bool
+  derive Encode
+end
+
+impl Decode, for: NewCommandPermission do
+  pub fn decode(inout d) do
+    var one = %NewCommandPermission{id: Id.of(0), kind: {:unknown, 0}, permission: false}
+    var walk = Walk.start(&d, "NewCommandPermission", ["id", "type", "permission"], 7)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewCommandPermission, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.kind = CommandPermissionType.of(Walk.int(&walk, &d))
+        _ -> one.permission = Walk.bool(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

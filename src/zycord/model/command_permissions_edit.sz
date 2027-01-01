@@ -1,0 +1,29 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod CommandPermissionsEdit do
+  pub struct @json(omit_nil: true)
+    permissions: [NewCommandPermission]? = nil
+  derive Encode
+end
+
+impl Decode, for: CommandPermissionsEdit do
+  pub fn decode(inout d) do
+    var one = %CommandPermissionsEdit{}
+    var walk = Walk.start(&d, "CommandPermissionsEdit", ["permissions"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: CommandPermissionsEdit, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.permissions = Walk.maybe(&walk, &d)
+    end
+    :ok
+  end
+end

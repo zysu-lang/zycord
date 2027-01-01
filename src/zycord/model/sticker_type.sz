@@ -1,0 +1,37 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod StickerType do
+  pub type StickerType =
+    # Of a sticker pack of Discord.
+    | :standard | :guild | {:unknown, Int}
+
+  pub fn code(value: StickerType) :: Int do
+    case value do
+      :standard -> 1
+      :guild -> 2
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: StickerType do
+    case code do
+      1 -> :standard
+      2 -> :guild
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: StickerType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, StickerType.code(value))
+end
+
+impl Decode, for: StickerType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, StickerType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

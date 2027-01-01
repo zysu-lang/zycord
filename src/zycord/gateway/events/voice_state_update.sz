@@ -1,0 +1,14 @@
+from std.codec import { Decode }
+from zycord.model import { Tagged, VoiceState, Tagged }
+
+mod VoiceStateUpdate do
+  pub struct state: VoiceState
+end
+
+impl Decode, for: VoiceStateUpdate do
+  pub fn decode(inout d), do: Tagged.wrapped(&d, fn state: VoiceState -> %VoiceStateUpdate{state: state} end)
+end
+
+impl GatewayEvent, for: VoiceStateUpdate do
+  pub fn name(type self), do: :voice_state_update
+end

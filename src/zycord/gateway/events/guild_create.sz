@@ -1,0 +1,33 @@
+from zycord.model import { Tagged }
+from std.codec import { Decode, DecodeError }
+
+# A guild that the bot already had, that is back, or that is new: see `Dispatch.guild_was`. In an outage it has only its
+# id.
+mod GuildCreate do
+  pub type GuildCreate = {:available, GuildNow} | {:unavailable, UnavailableGuild}
+
+  pub struct Mark do
+    unavailable: Bool = false
+    derive Decode
+  end
+end
+
+impl Decode, for: GuildCreate do
+  pub fn decode(inout d) do
+    var ahead = d
+    let mark: Result(GuildCreate.Mark, DecodeError) = Decode.decode(&ahead)
+
+    case mark do
+      {:error, why} -> {:error, why}
+
+      {:ok, %GuildCreate.Mark{unavailable: true}} ->
+        Tagged.wrapped(&d, fn one: UnavailableGuild -> {:unavailable, one} end)
+
+      {:ok, _} -> Tagged.wrapped(&d, fn one: GuildNow -> {:available, one} end)
+    end
+  end
+end
+
+impl GatewayEvent, for: GuildCreate do
+  pub fn name(type self), do: :guild_create
+end

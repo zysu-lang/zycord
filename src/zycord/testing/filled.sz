@@ -1,0 +1,13 @@
+# A value for an option or a form field.
+mod Filled do
+  pub type Filled =
+    # Also choices, by atom: {:text, "small"}.
+    | {:text, String} | {:int, Int} | {:number, Float} | {:on, Bool}
+    # :gone is somebody who left the server.
+    | {:user, Person}
+    | {:gone, Person}
+    | {:role, Int, String}
+    | {:channel, Int, String}
+    | {:file, Int, String}
+    | {:some, [Filled]}
+end

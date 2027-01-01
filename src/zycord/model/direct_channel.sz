@@ -1,0 +1,45 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.time import { Timestamptz }
+from std.codec import { Decode, Decoder }
+
+mod DirectChannel do
+  pub struct
+    id: Id(Channel),
+    kind: ChannelType = :dm,
+    last_message_id: Id(Message)? = nil,
+    flags: Flags(ChannelFlag)? = nil,
+    last_pin_timestamp: Timestamptz? = nil,
+    recipients: [User]
+end
+
+impl Decode, for: DirectChannel do
+  pub fn decode(inout d) do
+    var one = %DirectChannel{id: Id.of(0), recipients: []}
+    var walk = Walk.start(
+      &d,
+      "DirectChannel",
+      ["id", "type", "last_message_id", "flags", "last_pin_timestamp", "recipients"],
+      33
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: DirectChannel, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.kind = ChannelType.of(Walk.int(&walk, &d))
+        2 -> one.last_message_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        3 -> one.flags = Walk.maybe(&walk, &d)
+        4 -> one.last_pin_timestamp = Walk.maybe(&walk, &d)
+        _ -> one.recipients = Walk.value(&walk, &d, one.recipients)
+      end
+    end
+    :ok
+  end
+end

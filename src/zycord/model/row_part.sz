@@ -1,0 +1,48 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Encode }
+
+mod RowPart do
+  pub type RowPart =
+    | {:button, Button}
+    | {:channel_select, ChannelSelect}
+    | {:mentionable_select, MentionableSelect}
+    | {:overflow_menu, OverflowMenu}
+    | {:role_select, RoleSelect}
+    | {:string_select, StringSelect}
+    | {:user_select, UserSelect}
+    | {:other, Json.Value}
+end
+
+impl Encode, for: RowPart do
+  pub fn encode(value, inout e) do
+    case value do
+      {:button, one} -> Encode.encode(one, &e)
+      {:channel_select, one} -> Encode.encode(one, &e)
+      {:mentionable_select, one} -> Encode.encode(one, &e)
+      {:overflow_menu, one} -> Encode.encode(one, &e)
+      {:role_select, one} -> Encode.encode(one, &e)
+      {:string_select, one} -> Encode.encode(one, &e)
+      {:user_select, one} -> Encode.encode(one, &e)
+      {:other, one} -> Encode.encode(one, &e)
+    end
+  end
+end
+
+impl Decode, for: RowPart do
+  pub fn decode(inout d) do
+    var ahead = d
+
+    case Tagged.number(&ahead, "type") do
+      {:error, e} -> {:error, e}
+      {:ok, 2} -> Tagged.wrapped(&d, fn one: Button -> {:button, one} end)
+      {:ok, 8} -> Tagged.wrapped(&d, fn one: ChannelSelect -> {:channel_select, one} end)
+      {:ok, 7} -> Tagged.wrapped(&d, fn one: MentionableSelect -> {:mentionable_select, one} end)
+      {:ok, 25} -> Tagged.wrapped(&d, fn one: OverflowMenu -> {:overflow_menu, one} end)
+      {:ok, 6} -> Tagged.wrapped(&d, fn one: RoleSelect -> {:role_select, one} end)
+      {:ok, 3} -> Tagged.wrapped(&d, fn one: StringSelect -> {:string_select, one} end)
+      {:ok, 5} -> Tagged.wrapped(&d, fn one: UserSelect -> {:user_select, one} end)
+      {:ok, _} -> Tagged.wrapped(&d, fn one: Json.Value -> {:other, one} end)
+    end
+  end
+end

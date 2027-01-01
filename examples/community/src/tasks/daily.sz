@@ -1,0 +1,14 @@
+from std.io import { Log }
+from zycord import { Bot }
+from store import { Points }
+
+mod Daily do
+  # At nine in the morning in Sao Paulo.
+  @Bot.at("0 9 * * *", zone: "America/Sao_Paulo")
+  pub fn best(@Bot.asks(Points.open) points: Points) :: :ok do
+    case Points.count(points) do
+      {:ok, count} -> Log.info("#{count} people have points")
+      {:error, _} -> Log.error("the points cannot be read")
+    end
+  end
+end

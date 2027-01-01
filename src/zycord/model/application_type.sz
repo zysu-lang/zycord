@@ -1,0 +1,33 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod ApplicationType do
+  pub type ApplicationType = :guild_role_subscriptions | {:unknown, Int}
+
+  pub fn code(value: ApplicationType) :: Int do
+    case value do
+      :guild_role_subscriptions -> 4
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: ApplicationType do
+    case code do
+      4 -> :guild_role_subscriptions
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: ApplicationType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, ApplicationType.code(value))
+end
+
+impl Decode, for: ApplicationType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, ApplicationType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

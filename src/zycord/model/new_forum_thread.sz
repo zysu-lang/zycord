@@ -1,0 +1,47 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewForumThread do
+  pub struct
+    name: String,
+    @json(omit_nil: true)
+    auto_archive_duration: ThreadAutoArchiveDuration? = nil,
+    @json(omit_nil: true)
+    rate_limit_per_user: Int? = nil,
+    @json(omit_nil: true)
+    applied_tags: [Id(ForumTag)]? = nil,
+    message: NewThreadMessage
+  derive Encode
+end
+
+impl Decode, for: NewForumThread do
+  pub fn decode(inout d) do
+    var one = %NewForumThread{name: "", message: %NewThreadMessage{}}
+    var walk = Walk.start(
+      &d,
+      "NewForumThread",
+      ["name", "auto_archive_duration", "rate_limit_per_user", "applied_tags", "message"],
+      17
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewForumThread, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.name = Walk.text(&walk, &d)
+        1 -> one.auto_archive_duration = Walk.maybe(&walk, &d)
+        2 -> one.rate_limit_per_user = Walk.maybe_int(&walk, &d)
+        3 -> one.applied_tags = Walk.maybe(&walk, &d)
+        _ -> one.message = Walk.value(&walk, &d, one.message)
+      end
+    end
+    :ok
+  end
+end

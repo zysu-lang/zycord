@@ -1,0 +1,191 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from zycord.model import {
+  Application,
+  Command,
+  CommandEdit,
+  CommandInBulk,
+  CommandPermissions,
+  CommandPermissionsEdit,
+  Guild,
+  Id,
+  NewCommand
+}
+
+mod Commands do
+  pub fn list_application_commands(
+    application_id: Id(Application),
+    with_localizations: Bool? = nil
+  ) :: Request([Command]) do
+    %Request{
+      method: "GET",
+      route: "/applications/{application_id}/commands",
+      path: "/applications/#{Id.show(application_id)}/commands",
+      query: List.flatten([Query.flag("with_localizations", with_localizations)]),
+      empty: :list
+    }
+  end
+
+  pub fn create_application_command(application_id: Id(Application), body: NewCommand) :: Request(Command) do
+    %Request{
+      method: "POST",
+      route: "/applications/{application_id}/commands",
+      path: "/applications/#{Id.show(application_id)}/commands",
+      body: Payload.json(body)
+    }
+  end
+
+  pub fn bulk_set_application_commands(application_id: Id(Application), body: [CommandInBulk]) :: Request([Command]) do
+    %Request{
+      method: "PUT",
+      route: "/applications/{application_id}/commands",
+      path: "/applications/#{Id.show(application_id)}/commands",
+      body: Payload.json(body),
+      empty: :list
+    }
+  end
+
+  pub fn get_application_command(application_id: Id(Application), command_id: Id(Command)) :: Request(Command) do
+    %Request{
+      method: "GET",
+      route: "/applications/{application_id}/commands/{command_id}",
+      path: "/applications/#{Id.show(application_id)}/commands/#{Id.show(command_id)}"
+    }
+  end
+
+  pub fn update_application_command(
+    application_id: Id(Application),
+    command_id: Id(Command),
+    body: CommandEdit
+  ) :: Request(Command) do
+    %Request{
+      method: "PATCH",
+      route: "/applications/{application_id}/commands/{command_id}",
+      path: "/applications/#{Id.show(application_id)}/commands/#{Id.show(command_id)}",
+      body: Payload.json(body)
+    }
+  end
+
+  pub fn delete_application_command(application_id: Id(Application), command_id: Id(Command)) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/applications/{application_id}/commands/{command_id}",
+      path: "/applications/#{Id.show(application_id)}/commands/#{Id.show(command_id)}"
+    }
+  end
+
+  pub fn list_guild_application_commands(
+    application_id: Id(Application),
+    guild_id: Id(Guild),
+    with_localizations: Bool? = nil
+  ) :: Request([Command]) do
+    %Request{
+      method: "GET",
+      route: "/applications/{application_id}/guilds/{guild_id}/commands",
+      path: "/applications/#{Id.show(application_id)}/guilds/#{Id.show(guild_id)}/commands",
+      query: List.flatten([Query.flag("with_localizations", with_localizations)]),
+      empty: :list
+    }
+  end
+
+  pub fn create_guild_application_command(
+    application_id: Id(Application),
+    guild_id: Id(Guild),
+    body: NewCommand
+  ) :: Request(Command) do
+    %Request{
+      method: "POST",
+      route: "/applications/{application_id}/guilds/{guild_id}/commands",
+      path: "/applications/#{Id.show(application_id)}/guilds/#{Id.show(guild_id)}/commands",
+      body: Payload.json(body)
+    }
+  end
+
+  pub fn bulk_set_guild_application_commands(
+    application_id: Id(Application),
+    guild_id: Id(Guild),
+    body: [CommandInBulk]
+  ) :: Request([Command]) do
+    %Request{
+      method: "PUT",
+      route: "/applications/{application_id}/guilds/{guild_id}/commands",
+      path: "/applications/#{Id.show(application_id)}/guilds/#{Id.show(guild_id)}/commands",
+      body: Payload.json(body),
+      empty: :list
+    }
+  end
+
+  pub fn list_guild_application_command_permissions(
+    application_id: Id(Application),
+    guild_id: Id(Guild)
+  ) :: Request([CommandPermissions]) do
+    %Request{
+      method: "GET",
+      route: "/applications/{application_id}/guilds/{guild_id}/commands/permissions",
+      path: "/applications/#{Id.show(application_id)}/guilds/#{Id.show(guild_id)}/commands/permissions"
+    }
+  end
+
+  pub fn get_guild_application_command(
+    application_id: Id(Application),
+    guild_id: Id(Guild),
+    command_id: Id(Command)
+  ) :: Request(Command) do
+    %Request{
+      method: "GET",
+      route: "/applications/{application_id}/guilds/{guild_id}/commands/{command_id}",
+      path: "/applications/#{Id.show(application_id)}/guilds/#{Id.show(guild_id)}/commands/#{Id.show(command_id)}"
+    }
+  end
+
+  pub fn update_guild_application_command(
+    application_id: Id(Application),
+    guild_id: Id(Guild),
+    command_id: Id(Command),
+    body: CommandEdit
+  ) :: Request(Command) do
+    %Request{
+      method: "PATCH",
+      route: "/applications/{application_id}/guilds/{guild_id}/commands/{command_id}",
+      path: "/applications/#{Id.show(application_id)}/guilds/#{Id.show(guild_id)}/commands/#{Id.show(command_id)}",
+      body: Payload.json(body)
+    }
+  end
+
+  pub fn delete_guild_application_command(
+    application_id: Id(Application),
+    guild_id: Id(Guild),
+    command_id: Id(Command)
+  ) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/applications/{application_id}/guilds/{guild_id}/commands/{command_id}",
+      path: "/applications/#{Id.show(application_id)}/guilds/#{Id.show(guild_id)}/commands/#{Id.show(command_id)}"
+    }
+  end
+
+  pub fn get_guild_application_command_permissions(
+    application_id: Id(Application),
+    guild_id: Id(Guild),
+    command_id: Id(Command)
+  ) :: Request(CommandPermissions) do
+    %Request{
+      method: "GET",
+      route: "/applications/{application_id}/guilds/{guild_id}/commands/{command_id}/permissions",
+      path: "/applications/#{Id.show(application_id)}/guilds/#{Id.show(guild_id)}/commands/#{Id.show(command_id)}/permissions"
+    }
+  end
+
+  pub fn set_guild_application_command_permissions(
+    application_id: Id(Application),
+    guild_id: Id(Guild),
+    command_id: Id(Command),
+    body: CommandPermissionsEdit
+  ) :: Request(CommandPermissions) do
+    %Request{
+      method: "PUT",
+      route: "/applications/{application_id}/guilds/{guild_id}/commands/{command_id}/permissions",
+      path: "/applications/#{Id.show(application_id)}/guilds/#{Id.show(guild_id)}/commands/#{Id.show(command_id)}/permissions",
+      body: Payload.json(body)
+    }
+  end
+end

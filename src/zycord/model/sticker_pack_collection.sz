@@ -1,0 +1,26 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod StickerPackCollection do
+  pub struct sticker_packs: [StickerPack]
+end
+
+impl Decode, for: StickerPackCollection do
+  pub fn decode(inout d) do
+    var one = %StickerPackCollection{sticker_packs: []}
+    var walk = Walk.start(&d, "StickerPackCollection", ["sticker_packs"], 1)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: StickerPackCollection, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.sticker_packs = Walk.value(&walk, &d, one.sticker_packs)
+    end
+    :ok
+  end
+end

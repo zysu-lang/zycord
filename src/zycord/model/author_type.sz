@@ -1,0 +1,43 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod AuthorType do
+  pub type AuthorType = :user | :bot | :webhook | :no_user | :no_bot | :no_webhook | {:unknown, String}
+
+  pub fn code(value: AuthorType) :: String do
+    case value do
+      :user -> "user"
+      :bot -> "bot"
+      :webhook -> "webhook"
+      :no_user -> "-user"
+      :no_bot -> "-bot"
+      :no_webhook -> "-webhook"
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: String) :: AuthorType do
+    case code do
+      "user" -> :user
+      "bot" -> :bot
+      "webhook" -> :webhook
+      "-user" -> :no_user
+      "-bot" -> :no_bot
+      "-webhook" -> :no_webhook
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: AuthorType do
+  pub fn encode(value, inout e), do: Encoder.string(&e, AuthorType.code(value))
+end
+
+impl Decode, for: AuthorType do
+  pub fn decode(inout d) do
+    case Decoder.string(&d) do
+      {:ok, code} -> {:ok, AuthorType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

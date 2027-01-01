@@ -1,0 +1,40 @@
+from std.os.GenServer import { Message }
+from std.net.websocket import { WebSocket }
+
+mod ShardMessage do
+  pub type ShardMessage = {:born, Pid(Message(ShardMessage)), Pid(Bell.Message)}
+    # From the fleet: address, session to resume, and whether its events are delivered.
+    | {:begin, String, Session?, Bool}
+    # New address, or the answer to its request for a turn.
+    | {:address, String} | :turn | {:no_sessions, Int} | {:no_turn, String}
+    # Starts delivering events, once the old shards are done or this time passed.
+    | {:speak, Bool, Int} | :go_on
+    # Sessions keep failing: stop.
+    | {:give_up, GatewayError}
+    # With the number of the connection, to ignore old ones.
+    | {:socket, Int, WebSocket, WebSocket.Event}
+    | {:open, Int, WebSocket}
+    | {:not_open, Int, String}
+    | {:ring, Bell.Name, Int}
+    # A handler ended: lane, size and failure.
+    | {:done, String, Int, String?}
+    | {:send, String, Bool, Reply(Outbox.Answer)}
+    | {:search, String, Search}
+    | {:forget, String}
+    | {:seen, Reply(Seen)}
+    | {:leave, Bool, Int, Reply(Session?)}
+
+  pub struct Seen do
+    shard: Int
+    count: Int
+    state: FleetMessage.State
+    falls: Int
+    last_fall: String?
+    session: Int
+    # Of the last heartbeat. nil before the first.
+    latency_ms: Int?
+    held: Int
+    full: Bool
+    guilds: %{String => Bool}
+  end
+end

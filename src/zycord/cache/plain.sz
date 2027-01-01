@@ -1,0 +1,198 @@
+# A fast check, in one pass, that a thing has the types of its model. What fails may still be valid, and is then decoded
+# to know. Decoding everything would double the cost of a GUILD_CREATE.
+mod Plain do
+  const ids: String = "id guild_id parent_id owner_id user_id channel_id application_id bot_id integration_id " <>
+    "subscription_listing_id sku_id identity_guild_id emoji_id permissions allow deny"
+
+  const numbers: String = "type position bitrate user_limit rate_limit_per_user video_quality_mode color primary_color " <>
+    "secondary_color tertiary_color flags public_flags accent_color message_count member_count total_message_sent " <>
+    "auto_archive_duration default_auto_archive_duration default_thread_rate_limit_per_user default_sort_order " <>
+    "default_forum_layout format_type sort_value"
+
+  const truths: String = "nsfw hoist managed mentionable mute deaf pending bot system require_colons animated available " <>
+    "moderated archived locked invitable self_stream self_deaf self_mute self_video suppress identity_enabled"
+
+  const texts: String = "name topic nick username discriminator global_name avatar banner icon unicode_emoji description " <>
+    "asset session_id rtc_region emoji_name tag badge default_tag_setting"
+
+  const moments: String = "last_pin_timestamp joined_at premium_since communication_disabled_until archive_timestamp " <>
+    "create_timestamp join_timestamp request_to_speak_timestamp"
+
+  const objects: String = "user colors thread_metadata member avatar_decoration_data primary_guild default_reaction_emoji"
+
+  const lists: String = "permission_overwrites available_tags"
+
+  const id_lists: String = "roles applied_tags"
+
+  const nullable: String = "avatar global_name secondary_color tertiary_color emoji_id emoji_name description banner icon " <>
+    "request_to_speak_timestamp"
+
+  const kinds: String = kinds_of(String.split(Words.all(), " "), "")
+
+  compile fn kinds_of(all: [String], sink done: String) :: String do
+    case all do
+      [] -> done
+      [one | rest] -> kinds_of(rest, String.byte_appended(done, kind_of(one)))
+    end
+  end
+
+  compile fn kind_of(name: String) :: Int do
+    let kind = cond do
+      among?(ids, name) -> 1
+      among?(numbers, name) -> 2
+      among?(truths, name) -> 3
+      among?(texts, name) -> 4
+      among?(moments, name) -> 5
+      among?(objects, name) -> 6
+      among?(lists, name) -> 7
+      among?(id_lists, name) -> 8
+      true -> 0
+    end
+
+    if (among?(nullable, name)), do: kind + 16, else: kind
+  end
+
+  compile fn among?(names: String, name: String) :: Bool, do: List.member?(String.split(names, " "), name)
+
+  const user: [Int] = [
+    Fields.id,
+    Words.of("username"),
+    Words.of("avatar"),
+    Words.of("discriminator"),
+    Words.of("global_name")
+  ]
+
+  const colors: [Int] = [Words.of("primary_color"), Words.of("secondary_color"), Words.of("tertiary_color")]
+
+  const metadata: [Int] = [
+    Fields.archived,
+    Words.of("archive_timestamp"),
+    Words.of("auto_archive_duration"),
+    Words.of("locked")
+  ]
+
+  const overwrite: [Int] = [Fields.id, Fields.kind, Fields.allow, Fields.deny]
+
+  const joined: Int = Words.of("join_timestamp")
+
+  const decoration: [Int] = [Words.of("asset"), Words.of("sku_id")]
+
+  const channel: [Int] = [Fields.kind]
+
+  const thread: [Int] = [Fields.kind, Fields.name, Fields.owner_id, Fields.thread_metadata]
+
+  const role: [Int] = [
+    Fields.name,
+    Fields.permissions,
+    Words.of("position"),
+    Words.of("color"),
+    Words.of("colors"),
+    Words.of("hoist"),
+    Words.of("managed"),
+    Words.of("mentionable")
+  ]
+
+  const member: [Int] = [
+    Fields.user,
+    Fields.roles,
+    Fields.flags,
+    Words.of("joined_at"),
+    Words.of("mute"),
+    Words.of("deaf")
+  ]
+
+  const emoji: [Int] = [Fields.name]
+
+  pub fn thing?(list: String, text: String) :: Bool do
+    let part = {0, String.byte_size(text)}
+
+    case list do
+      "channels" -> has?(text, part, channel) and fields?(text, part)
+      "threads" -> has?(text, part, thread) and fields?(text, part)
+      "roles" -> has?(text, part, role) and fields?(text, part)
+      "members" -> has?(text, part, member) and fields?(text, part)
+      "emojis" -> has?(text, part, emoji) and fields?(text, part)
+      _ -> false
+    end
+  end
+
+  fn has?(text: String, part: {Int, Int}, keys: [Int]) :: Bool do
+    let {start, past} = part
+
+    List.all?(keys, fn key -> Packed.find(text, start, past, key) >= 0 end)
+  end
+
+  fn fields?(text: String, part: {Int, Int}) :: Bool do
+    let {start, past} = part
+    var at = start
+    var good = true
+
+    while (good and at < past) do
+      let key = String.byte_at(text, at)
+
+      if (key >= String.byte_size(kinds)) do
+        good = false
+        :ok
+      else
+        good = value?(text, at + 1, key, String.byte_at(kinds, key))
+        at = Packed.past(text, at + 1)
+        :ok
+      end
+    end
+    good
+  end
+
+  fn value?(text: String, at: Int, key: Int, kind: Int) :: Bool do
+    let tag = String.byte_at(text, at)
+
+    case kind &&& 15 do
+      _ when tag == Tag.null -> kind >= 16
+      1 -> id?(tag)
+      2 -> tag < Tag.text or (tag >= Tag.number and tag < Tag.digits)
+      3 -> tag == Tag.yes or tag == Tag.no
+      4 -> PackedDecoder.text?(tag)
+      5 -> tag >= Tag.instant and tag <= Tag.bare_second
+      6 -> Packed.object?(text, at) and object?(text, {Packed.inside(text, at), Packed.past(text, at)}, key)
+      7 -> Packed.list?(text, at) and listed?(text, at, false, key)
+      8 -> Packed.list?(text, at) and listed?(text, at, true, key)
+      _ -> false
+    end
+  end
+
+  fn id?(tag: Int) :: Bool do
+    (tag >= Tag.digits and tag < Tag.below_zero) or tag == Tag.itself or tag == Tag.server
+  end
+
+  fn object?(text: String, part: {Int, Int}, key: Int) :: Bool do
+    let whole = cond do
+      key == Fields.user -> has?(text, part, user)
+      key == Fields.colors -> has?(text, part, colors)
+      key == Fields.thread_metadata -> has?(text, part, metadata)
+      key == Fields.member -> has?(text, part, [Fields.flags, joined])
+      key == Fields.avatar_decoration_data -> has?(text, part, decoration)
+      true -> false
+    end
+
+    whole and fields?(text, part)
+  end
+
+  fn listed?(text: String, at: Int, of_ids: Bool, key: Int) :: Bool do
+    let past = Packed.past(text, at)
+    var one = Packed.inside(text, at)
+    var good = at + 1 == past or (one <= past and (of_ids or key == Fields.permission_overwrites))
+
+    while (good and one < past) do
+      let next = Packed.past(text, one)
+
+      good = if (of_ids) do
+        id?(String.byte_at(text, one))
+      else
+        let part = {Packed.inside(text, one), next}
+
+        Packed.object?(text, one) and has?(text, part, overwrite) and fields?(text, part)
+      end
+      one = next
+    end
+    good
+  end
+end

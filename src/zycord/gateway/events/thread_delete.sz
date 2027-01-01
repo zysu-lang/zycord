@@ -1,0 +1,17 @@
+from std.text import { Json }
+from std.codec import { Decode }
+from zycord.model import { Channel, ChannelType, Guild, Id }
+
+mod ThreadDelete do
+  pub struct
+    id: Id(Channel),
+    guild_id: Id(Guild),
+    parent_id: Id(Channel)? = nil,
+    @json(name: "type")
+    kind: ChannelType
+  derive Decode
+end
+
+impl GatewayEvent, for: ThreadDelete do
+  pub fn name(type self), do: :thread_delete
+end

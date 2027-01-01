@@ -1,0 +1,33 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod PollLayoutType do
+  pub type PollLayoutType = :default | {:unknown, Int}
+
+  pub fn code(value: PollLayoutType) :: Int do
+    case value do
+      :default -> 1
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: PollLayoutType do
+    case code do
+      1 -> :default
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: PollLayoutType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, PollLayoutType.code(value))
+end
+
+impl Decode, for: PollLayoutType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, PollLayoutType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

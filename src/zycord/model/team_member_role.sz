@@ -1,0 +1,43 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod TeamMemberRole do
+  pub type TeamMemberRole =
+    # As an owner, but without destructive actions.
+    | :admin
+    # Can read the secrets of the apps and reset the bot token, but not manage the team.
+    | :developer
+    # Can also invite private bots of the team.
+    | :read_only | {:unknown, String}
+
+  pub fn code(value: TeamMemberRole) :: String do
+    case value do
+      :admin -> "admin"
+      :developer -> "developer"
+      :read_only -> "read_only"
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: String) :: TeamMemberRole do
+    case code do
+      "admin" -> :admin
+      "developer" -> :developer
+      "read_only" -> :read_only
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: TeamMemberRole do
+  pub fn encode(value, inout e), do: Encoder.string(&e, TeamMemberRole.code(value))
+end
+
+impl Decode, for: TeamMemberRole do
+  pub fn decode(inout d) do
+    case Decoder.string(&d) do
+      {:ok, code} -> {:ok, TeamMemberRole.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

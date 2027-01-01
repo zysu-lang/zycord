@@ -1,0 +1,122 @@
+from std.os import { Clock, Processes }
+from std.os.Processes import { ExitReason }
+
+# The running interactions: limits them, and lets the bot wait for them when it stops.
+mod Runs do
+  pub type Message = {:begin, Watch.Plan, Reply(Told)} | {:DOWN, AnyPid, ExitReason}
+    # Waits this many ms, and kills the rest. Returns how many.
+    | {:stop, Int, Reply(Told)} | {:wait, Reply(Told)}
+
+  pub type Told = {:taken, Bool} | {:cut, Int}
+
+  type Running = %{String => Pid(Watch.Message)}
+
+  pub fn start(most: Int) :: Pid(Message) do
+    let runs: Pid(Message) = spawn fn -> keeping(most, 0, Map.new(), []) end
+
+    Processes.tie(runs, self())
+    runs
+  end
+
+  # Starts it in the background. false when there are too many or the bot is stopping. Waits without a limit: after a
+  # timeout the plan could still start later.
+  pub fn begin(runs: Pid(Message), plan: Watch.Plan) :: Bool do
+    case try_call(runs, fn asker -> {:begin, plan, asker} end, timeout: -1) do
+      {:ok, {:taken, taken}} -> taken
+      _ -> false
+    end
+  end
+
+  pub fn stop(runs: Pid(Message), ms: Int) :: Int do
+    case try_call(runs, fn asker -> {:stop, ms, asker} end, timeout: -1) do
+      {:ok, {:cut, cut}} -> cut
+      _ -> 0
+    end
+  end
+
+  pub fn wait(runs: Pid(Message)) :: :ok do
+    case try_call(runs, fn asker -> {:wait, asker} end, timeout: -1) do
+      _ -> :ok
+    end
+  end
+
+  fn key(who: Pid(m)) :: String, do: "#{Processes.pid_key(who)}"
+
+  fn keeping(most: Int, count: Int, sink running: Running, sink waiting: [Reply(Told)]) :: :ok receives Message do
+    receive do
+      {:begin, plan, asker} when count >= most and not plan.always ->
+        reply asker, {:taken, false}
+        keeping(most, count, running, waiting)
+
+      {:begin, plan, asker} ->
+        let run: Pid(Watch.Message) = spawn fn -> Watch.over(plan) end
+
+        Processes.monitor(run)
+        reply asker, {:taken, true}
+        keeping(most, count + 1, Map.put(running, key(run), run), waiting)
+
+      {:DOWN, who, _} ->
+        if (count == 1) do
+          freed(waiting)
+          keeping(most, 0, Map.delete(running, key(who)), [])
+        else
+          keeping(most, count - 1, Map.delete(running, key(who)), waiting)
+        end
+
+      {:wait, asker} when count == 0 ->
+        reply asker, {:cut, 0}
+        keeping(most, count, running, waiting)
+
+      {:wait, asker} ->
+        keeping(most, count, running, [asker | waiting])
+
+      {:stop, ms, asker} ->
+        let {left, runs} = draining(count, running, now() + ms)
+
+        for (run in Map.values(runs)) do
+          send run, :cut
+        end
+        # People are still told about these.
+        let _ = draining(left, runs, now() + 3000)
+
+        reply asker, {:cut, left}
+    end
+  end
+
+  fn freed(sink waiting: [Reply(Told)]) :: :ok do
+    case waiting do
+      [] ->
+        :ok
+
+      [asker | rest] ->
+        reply asker, {:cut, 0}
+        freed(rest)
+    end
+  end
+
+  fn draining(count: Int, sink running: Running, until: Int) :: {Int, Running} receives Message do
+    if (count == 0) do
+      {0, running}
+    else
+      receive do
+        {:begin, _, asker} ->
+          reply asker, {:taken, false}
+          draining(count, running, until)
+
+        {:DOWN, who, _} ->
+          draining(count - 1, Map.delete(running, key(who)), until)
+
+        {:wait, asker} ->
+          reply asker, {:cut, 0}
+          draining(count, running, until)
+
+        {:stop, _, asker} ->
+          reply asker, {:cut, 0}
+          draining(count, running, until)
+      after Int.max(0, until - now()) -> {count, running}
+      end
+    end
+  end
+
+  fn now() :: Int, do: Clock.monotonic_ns() / 1000000
+end

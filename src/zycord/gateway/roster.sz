@@ -1,0 +1,39 @@
+from std.text import { Json }
+from zycord.gateway.events import { EventName }
+
+# The guilds of a shard, by id, and whether each is available.
+mod Roster do
+  pub type Roster = %{String => Bool}
+
+  pub fn of(guilds: [Hello.Known]) :: Roster, do: Map.from_pairs(List.map(guilds, fn one -> {one.id, false} end))
+
+  pub fn away(roster: Roster) :: Int, do: Map.count(roster, fn _, there -> not there end)
+
+  # Also returns what was known of the guild before.
+  pub fn heard(roster: Roster, name: EventName, guild: String?, data: String) :: {Roster, Dispatch.GuildWas} do
+    case {name, guild} do
+      {:guild_create, id} when id != nil -> {Map.put(copy roster, id, not away?(data)), was(roster, id)}
+      {:guild_delete, id} when id != nil -> {gone(roster, id, away?(data)), :available}
+      _ -> {roster, :available}
+    end
+  end
+
+  fn was(roster: Roster, id: String) :: Dispatch.GuildWas do
+    case Map.get(roster, id) do
+      nil -> :unknown
+      true -> :available
+      false -> :unavailable
+    end
+  end
+
+  fn gone(roster: Roster, id: String, away: Bool) :: Roster do
+    if (away), do: Map.put(copy roster, id, false), else: Map.delete(copy roster, id)
+  end
+
+  fn away?(data: String) :: Bool do
+    case Json.decode(Hello.Away, data) do
+      {:ok, one} -> one.unavailable
+      {:error, _} -> false
+    end
+  end
+end

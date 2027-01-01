@@ -1,0 +1,27 @@
+from zycord import { Answer, Command, Group, Option, Options, Turn }
+
+# By value: one command per question. They could come from a file or database, with an {:error, why} when that fails.
+mod Faq do
+  fn questions() :: [{String, String, String}] do
+    [{"hours", "When we are open.", "From nine to six."}, {"where", "Where we are.", "At the corner."}]
+  end
+
+  pub fn commands() :: {:ok, [Command]} | {:error, String} do
+    let all = List.map(questions(), fn one ->
+      let {name, about, answer} = one
+
+      Command.new(
+        name,
+        about,
+        fn given -> told(given, answer) end,
+        options: [Option.bool("loud", "Whether everybody sees it.", required: false)]
+      )
+    end)
+
+    {:ok, [Group.new("faq", "What people ask.", all, category: "Help")]}
+  end
+
+  fn told(given: Turn, answer: String) :: Answer do
+    if (Options.maybe(given, "loud", Bool) == true), do: Answer.say(answer), else: Answer.whisper(answer)
+  end
+end

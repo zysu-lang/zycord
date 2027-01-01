@@ -1,0 +1,6 @@
+from zycord.model import { RowPart }
+
+# A menu takes a whole row.
+mod Menu do
+  pub struct part: RowPart
+end

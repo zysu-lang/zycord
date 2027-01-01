@@ -1,0 +1,31 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod WebhookSourceChannel do
+  pub struct
+    id: Id(Channel),
+    name: String
+end
+
+impl Decode, for: WebhookSourceChannel do
+  pub fn decode(inout d) do
+    var one = %WebhookSourceChannel{id: Id.of(0), name: ""}
+    var walk = Walk.start(&d, "WebhookSourceChannel", ["id", "name"], 3)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: WebhookSourceChannel, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        _ -> one.name = Walk.text(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

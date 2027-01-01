@@ -1,0 +1,26 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod ContentScanMetadata do
+  pub struct flags: Flags(ScanFlag)
+end
+
+impl Decode, for: ContentScanMetadata do
+  pub fn decode(inout d) do
+    var one = %ContentScanMetadata{flags: Flags.none()}
+    var walk = Walk.start(&d, "ContentScanMetadata", ["flags"], 1)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ContentScanMetadata, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.flags = Walk.flags_of(Walk.flags(&walk, &d))
+    end
+    :ok
+  end
+end

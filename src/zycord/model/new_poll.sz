@@ -1,0 +1,45 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewPoll do
+  pub struct
+    # Only `text` is supported.
+    question: NewPollMedia,
+    # Up to 10.
+    answers: [NewPollAnswer],
+    @json(omit_nil: true)
+    allow_multiselect: Bool? = nil,
+    @json(omit_nil: true)
+    layout_type: PollLayoutType? = nil,
+    # In hours, up to 32 days. 24 when nil.
+    @json(omit_nil: true)
+    duration: Int? = nil
+  derive Encode
+end
+
+impl Decode, for: NewPoll do
+  pub fn decode(inout d) do
+    var one = %NewPoll{question: %NewPollMedia{}, answers: []}
+    var walk = Walk.start(&d, "NewPoll", ["question", "answers", "allow_multiselect", "layout_type", "duration"], 3)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewPoll, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.question = Walk.value(&walk, &d, one.question)
+        1 -> one.answers = Walk.value(&walk, &d, one.answers)
+        2 -> one.allow_multiselect = Walk.maybe_bool(&walk, &d)
+        3 -> one.layout_type = Walk.maybe(&walk, &d)
+        _ -> one.duration = Walk.maybe_int(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

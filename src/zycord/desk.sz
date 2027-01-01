@@ -1,0 +1,501 @@
+from std.io import { Log }
+from std.text import { Json }
+from std.codec import { DecodeError }
+from std.os import { Counter, Process, Processes }
+from zycord.model import { ComponentType, Id, User }
+from zycord.processes import { Talk, Waiting, Watch }
+from zycord.components import { CustomId, Pattern, Resolved, Seal }
+from zycord.commands import { Declared, Guard, OptionDecl, Route, Seen }
+from zycord.gateway.events import { InteractionCreate, InteractionData }
+
+# Finds the function for an interaction and plans its run. Runs no user code.
+mod Desk do
+  struct Used do
+    route: Route
+    options: %{String => Json.Value} = %{}
+    values: [{String, String}] = []
+    picked: [String] = []
+    parts: [InteractionData.SentPart] = []
+    target: String = ""
+    typed: String = ""
+    suggests: Bool = false
+  end
+
+  # nil when it cannot even be answered; then it is logged.
+  pub fn interaction(running: Running, arrival: Arrival) :: Watch.Plan? do
+    case read_all(arrival.data) do
+      {:error, why} ->
+        Log.error("an interaction cannot be read: #{DecodeError.message(why)}")
+        nil
+
+      {:ok, interaction} -> read(running, arrival, interaction)
+    end
+  end
+
+  # On a large stack: decoding a message needs hundreds of KiB.
+  fn read_all(data: String) :: Result(InteractionCreate, DecodeError) do
+    Process.deep(1048576, 8388608, data, fn text -> Json.decode(InteractionCreate, text) end)
+  end
+
+  fn read(running: Running, arrival: Arrival, interaction: InteractionCreate) :: Watch.Plan? do
+    let user = InteractionCreate.who(interaction)
+
+    if (user == nil) do
+      Log.error("an interaction came without its user")
+      nil
+    else
+      case Dialog.plan(running, interaction, arrival.data, Id.show(user.id)) do
+        nil -> looked(running, arrival, interaction, user)
+        plan -> plan
+      end
+    end
+  end
+
+  fn looked(running: Running, arrival: Arrival, interaction: InteractionCreate, user: User) :: Watch.Plan? do
+    case used(running, interaction) do
+      {:ok, found} -> planned(running, interaction, user, found, Resolved.of(arrival.data))
+
+      {:error, trouble} ->
+        Log.warning("an interaction has no function here: #{trouble}")
+        lost(running, interaction, user, trouble)
+    end
+  end
+
+  fn used(running: Running, interaction: InteractionCreate) :: Result(Used, Trouble) do
+    let app = running.app
+
+    case {interaction.kind, interaction.data} do
+      {:application_command, {:command, command}} -> of_command(app, command)
+      {:application_command_autocomplete, {:command, command}} -> of_suggestion(app, command)
+      {:message_component, {:component, one}} -> of_component(running, one)
+      {:modal_submit, {:modal, modal}} -> of_form(running, modal)
+      _ -> {:error, :unknown}
+    end
+  end
+
+  # Each group is an option of the one before.
+  fn leaf(name: String, options: [InteractionData.UsedOption]) :: {String, [InteractionData.UsedOption]} do
+    case options do
+      [one] when one.kind == :sub_command or one.kind == :sub_command_group ->
+        leaf(name <> " " <> one.name, one.options)
+
+      _ -> {name, options}
+    end
+  end
+
+  fn command(app: App, command: InteractionData.UsedCommand, name: String) :: {Route, Declared}? do
+    let kind: Declared.Kind? = case command.kind do
+      :chat -> :chat
+      :user -> :user
+      :message -> :message
+      _ -> nil
+    end
+    let found = List.flat_map(app.routes, fn route ->
+      case route.what do
+        {:command, declared} when declared.kind == kind and Declared.whole(declared) == name -> [{route, declared}]
+        _ -> []
+      end
+    end)
+
+    List.first(found)
+  end
+
+  fn of_command(app: App, used: InteractionData.UsedCommand) :: Result(Used, Trouble) do
+    let {name, options} = leaf(used.name, used.options)
+    let target = used.target_id
+
+    case command(app, used, name) do
+      nil -> {:error, :unknown}
+
+      {route, _} ->
+        {:ok, %Used{route: route, options: values(options), target: if (target == nil), do: "", else: Id.show(target)}}
+    end
+  end
+
+  fn values(options: [InteractionData.UsedOption]) :: %{String => Json.Value} do
+    Map.from_pairs(List.flat_map(options, fn one ->
+      let value = one.value
+
+      if (value == nil), do: [], else: [{one.name, value}]
+    end))
+  end
+
+  fn of_suggestion(app: App, used: InteractionData.UsedCommand) :: Result(Used, Trouble) do
+    let {name, options} = leaf(used.name, used.options)
+    let focused = List.find(options, fn one -> one.focused end)
+
+    case command(app, used, name) do
+      {found, declared} when focused != nil ->
+        case suggester(app, found, List.find(declared.options, fn one -> one.name == focused.name end)) do
+          nil -> {:error, :unknown}
+
+          route ->
+            let guarded = %Route{route | guard: %Guard{found.guard | cooldown: nil, most_at_once: nil}}
+
+            {:ok, %Used{route: guarded, options: values(options), typed: typed(focused.value), suggests: true}}
+        end
+
+      _ -> {:error, :unknown}
+    end
+  end
+
+  fn suggester(app: App, route: Route, option: OptionDecl?) :: Route? do
+    let own = List.find(route.lines, fn one ->
+      let {name, _} = one
+
+      option != nil and name == option.name
+    end)
+
+    case own do
+      nil -> named(app, option)
+      {_, run} -> %Route{owner: route.owner, guard: route.guard, what: {:suggests, "", route.owner}, run: run}
+    end
+  end
+
+  fn named(app: App, option: OptionDecl?) :: Route? do
+    let asked = if (option == nil), do: nil, else: option.suggest
+
+    if (asked == nil) do
+      nil
+    else
+      List.find(app.routes, fn route -> route.what == {:suggests, asked.module, asked.name} end)
+    end
+  end
+
+  fn typed(value: Json.Value?) :: String do
+    case value do
+      {:text, text} -> text
+      {:int, n} -> "#{n}"
+      {:number, text} -> text
+      _ -> ""
+    end
+  end
+
+  fn of_component(running: Running, used: InteractionData.UsedComponent) :: Result(Used, Trouble) do
+    with {:ok, found} <- heard(
+      running,
+      used.custom_id,
+      {:component, ComponentType.code(used.component_type)},
+      fn route -> fits?(route, used.component_type) end
+    ) do
+      let {route, values} = found
+
+      {:ok, %Used{route: route, values: values, picked: used.values}}
+    end
+  end
+
+  fn fits?(route: Route, kind: ComponentType) :: Bool do
+    case route.what do
+      {:part, :button, _, _} -> kind == :button
+      {:part, :menu, _, _} -> List.any?(route.seen, fn one -> gives?(one, kind) end)
+      _ -> false
+    end
+  end
+
+  fn gives?(seen: Seen, kind: ComponentType) :: Bool do
+    case seen do
+      {:picked, menu} -> menu == kind
+      _ -> false
+    end
+  end
+
+  fn of_form(running: Running, used: InteractionData.SentModal) :: Result(Used, Trouble) do
+    let form = fn route: Route ->
+      case route.what do
+        {:part, :form, _, _} -> true
+        _ -> false
+      end
+    end
+
+    with {:ok, found} <- heard(running, used.custom_id, :form, form) do
+      let {route, values} = found
+
+      {:ok, %Used{route: route, values: values, parts: used.components}}
+    end
+  end
+
+  # A valid seal reaches only sealed functions, and no seal only `sealed: false`, so omitting a seal does not bypass it.
+  fn heard(
+    running: Running,
+    custom_id: String,
+    made: Seal.Made,
+    fits?: (Route) -> Bool
+  ) :: Result({Route, [{String, String}]}, Trouble) do
+    let inside = Seal.opened(running.key, custom_id, made: made)
+    let pieces = CustomId.pieces(if (inside == nil), do: custom_id, else: inside)
+
+    if (pieces == nil) do
+      {:error, :stale}
+    else
+      let found = List.flat_map(running.app.routes, fn route ->
+        case route.what do
+          {:part, _, {:ok, pattern}, sealed} when sealed == (inside != nil) ->
+            let values = Pattern.values(pattern, pieces)
+
+            if (values != nil and fits?(route)), do: [{route, values}], else: []
+
+          _ -> []
+        end
+      end)
+
+      case found do
+        [] -> {:error, :stale}
+        [first | _] -> {:ok, first}
+      end
+    end
+  end
+
+  pub fn talk(running: Running, interaction: InteractionCreate, watch: Pid(Watch.Message)) :: Talk do
+    let ticket = %Ticket{id: interaction.id, application_id: interaction.application_id, token: interaction.token}
+
+    %Talk{
+      ticket: ticket,
+      outlet: running.outlet,
+      watch: watch,
+      key: running.key,
+      of_message: interaction.message != nil,
+      of_form: interaction.kind == :modal_submit
+    }
+  end
+
+  fn planned(
+    running: Running,
+    interaction: InteractionCreate,
+    user: User,
+    used: Used,
+    resolved: Resolved
+  ) :: Watch.Plan do
+    let route = used.route
+    let options = running.app.options
+
+    %Watch.Plan{
+      owner: route.owner,
+      answer_ms: options.answer_ms,
+      run_ms: options.run_ms,
+      details: options.details,
+      work: fn watch ->
+        let talk = talk(running, interaction, watch)
+        let here = Context.of(interaction, user, talk, running)
+
+        worked(
+          running,
+          route,
+          talk,
+          %Turn{
+            owner: route.owner,
+            here: here,
+            rest: running.rest,
+            cache: running.cache,
+            commands: running.commands,
+            options: used.options,
+            resolved: resolved,
+            values: used.values,
+            picked: used.picked,
+            parts: used.parts,
+            target: used.target,
+            typed: used.typed
+          }
+        )
+      end,
+      failed: fn failure, stage ->
+        excused(running, interaction, reason(failure), stage, used.suggests)
+      end
+    }
+  end
+
+  pub fn reason(failure: Watch.Failure) :: Trouble do
+    case failure do
+      :broken -> :broken
+      :stopped -> :closing
+      _ -> :late
+    end
+  end
+
+  # Tells the person that it no longer exists.
+  fn lost(running: Running, interaction: InteractionCreate, _user: User, trouble: Trouble) :: Watch.Plan do
+    let suggests = interaction.kind == :application_command_autocomplete
+
+    %Watch.Plan{
+      owner: "an interaction without a function",
+      answer_ms: running.app.options.answer_ms,
+      run_ms: running.app.options.run_ms,
+      work: fn _ -> excused(running, interaction, trouble, :nothing, suggests) end,
+      failed: fn _, _ -> :ok end
+    }
+  end
+
+  # For those who cannot start: too many, or the bot is stopping.
+  pub fn refused(running: Running, arrival: Arrival, trouble: Trouble) :: :ok do
+    case read_all(arrival.data) do
+      {:error, _} -> :ok
+
+      {:ok, interaction} ->
+        # In the background, because the caller must handle the next one.
+        let unwaited = %Running{running | outlet: Outlet.unwaited(running.outlet, running.going)}
+
+        excused(unwaited, interaction, trouble, :nothing, interaction.kind == :application_command_autocomplete)
+    end
+  end
+
+  pub fn excused(
+    running: Running,
+    interaction: InteractionCreate,
+    trouble: Trouble,
+    stage: Watch.Stage,
+    suggests: Bool
+  ) :: :ok do
+    let ticket = %Ticket{id: interaction.id, application_id: interaction.application_id, token: interaction.token}
+    let words = running.app.options.words
+
+    if (suggests) do
+      if (stage == :nothing), do: Excuse.no_lines(running.outlet, ticket), else: :ok
+    else
+      Excuse.tell(running.outlet, ticket, stage, words(trouble, interaction.locale))
+    end
+  end
+
+  fn worked(running: Running, route: Route, talk: Talk, turn: Turn) :: :ok | :failed do
+    let refusal = refusal(running, route, turn)
+
+    if (refusal != nil) do
+      refused(running, route, talk, turn, refusal)
+    else
+      case deferred(route, talk) do
+        :failed -> :failed
+
+        :ok ->
+          let outcome = Route.through(running.app.options.around, route, turn)
+
+          Barrier.done(running, route)
+          ended(route, talk, outcome)
+      end
+    end
+  end
+
+  fn refused(running: Running, route: Route, talk: Talk, turn: Turn, trouble: Trouble) :: :ok | :failed do
+    let words = running.app.options.words
+    let here = turn.here
+    let locale = if (here == nil), do: nil, else: here.locale
+
+    case route.what do
+      {:suggests, _, _} -> ended(route, talk, {:suggest, []})
+      _ -> ended(route, talk, {:say, Answer.whisper(words(trouble, locale))})
+    end
+  end
+
+  fn refusal(running: Running, route: Route, turn: Turn) :: Trouble? do
+    let here = turn.here
+
+    if (here == nil), do: nil, else: Barrier.trouble(running, route, here)
+  end
+
+  fn deferred(route: Route, talk: Talk) :: :ok | :failed do
+    let sent = case route.defer do
+      :no -> {:ok, :ok}
+      :everybody -> Talk.defer(talk, false)
+      :only_you -> Talk.defer(talk, true)
+      :change -> Talk.defer_change(talk)
+    end
+
+    noted(route, sent)
+  end
+
+  # An answer that Discord refuses counts as a failure, and the person is told.
+  fn ended(route: Route, talk: Talk, outcome: Outcome) :: :ok | :failed do
+    Watch.last(talk.watch)
+    let sent = case outcome do
+      {:say, answer} -> Talk.say(talk, answer)
+      :quiet -> Talk.quiet(talk)
+      {:suggest, all} -> suggested(route, talk, all)
+    end
+
+    noted(route, sent)
+  end
+
+  fn suggested(route: Route, talk: Talk, all: [Suggestion]) :: Outlet.Sent do
+    let good = Talk.lines(all)
+    let left_out = List.length(all) - List.length(good)
+
+    if (left_out > 0) do
+      Log.warning(
+        "#{route.owner} gave #{List.length(all)} lines, and #{left_out} were left out: Discord takes 25, each with 1 to " <>
+          "100 characters"
+      )
+    end
+    Talk.suggest(talk, good)
+  end
+
+  fn noted(route: Route, sent: Outlet.Sent) :: :ok | :failed do
+    case sent do
+      {:ok, _} -> :ok
+
+      {:error, why} ->
+        Log.error("the answer of #{route.owner} did not go: #{why}")
+        :failed
+    end
+  end
+
+  # Runs before the handlers of the event.
+  pub fn tell_waiting(running: Running, arrival: Arrival) :: :ok do
+    if (Counter.value(running.waiting.events) > 0) do
+      let guild = arrival.guild
+      let key = Waiting.event_key("#{arrival.name}", if (guild == nil), do: "", else: Id.show(guild))
+
+      for (waiter in Waiting.find(running.waiting, key)) do
+        Processes.post(waiter.box, {:event, arrival.data})
+      end
+    end
+    :ok
+  end
+
+  pub fn events(running: Running, arrival: Arrival) :: [Watch.Plan] do
+    let routes = List.filter(running.app.routes, fn route -> route.what == {:event, arrival.name} end)
+
+    List.map(routes, fn route ->
+      alone(
+        running,
+        route,
+        %Turn{
+          owner: route.owner,
+          arrival: arrival,
+          rest: running.rest,
+          cache: running.cache,
+          commands: running.commands,
+          resolved: Resolved.none()
+        }
+      )
+    end)
+  end
+
+  pub fn task(running: Running, route: Route) :: Watch.Plan do
+    alone(
+      running,
+      route,
+      %Turn{
+        owner: route.owner,
+        rest: running.rest,
+        cache: running.cache,
+        commands: running.commands,
+        resolved: Resolved.none()
+      }
+    )
+  end
+
+  fn alone(running: Running, route: Route, turn: Turn) :: Watch.Plan do
+    %Watch.Plan{
+      owner: route.owner,
+      answer_ms: nil,
+      run_ms: running.app.options.event_ms,
+      details: running.app.options.details,
+      work: fn _ ->
+        case Route.through(running.app.options.around, route, turn) do
+          # Events have nobody to answer.
+          {:say, _} -> Log.error("#{route.owner} gave an error, and nobody is there to hear it")
+
+          _ -> :ok
+        end
+      end,
+      failed: fn _, _ -> :ok end
+    }
+  end
+end

@@ -1,0 +1,44 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod OnboardingOption do
+  pub struct
+    id: Id(Entity),
+    title: String,
+    description: String?,
+    emoji: SettingsEmoji? = nil,
+    role_ids: [Id(Role)],
+    channel_ids: [Id(Channel)]
+end
+
+impl Decode, for: OnboardingOption do
+  pub fn decode(inout d) do
+    var one = %OnboardingOption{id: Id.of(0), title: "", description: nil, role_ids: [], channel_ids: []}
+    var walk = Walk.start(
+      &d,
+      "OnboardingOption",
+      ["id", "title", "description", "emoji", "role_ids", "channel_ids"],
+      51
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: OnboardingOption, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.title = Walk.text(&walk, &d)
+        2 -> one.description = Walk.maybe_text(&walk, &d)
+        3 -> one.emoji = Walk.maybe(&walk, &d)
+        4 -> one.role_ids = Walk.value(&walk, &d, one.role_ids)
+        _ -> one.channel_ids = Walk.value(&walk, &d, one.channel_ids)
+      end
+    end
+    :ok
+  end
+end

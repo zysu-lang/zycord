@@ -1,0 +1,87 @@
+from zycord.commands import { Guard, Route }
+from zycord.processes import { Busy, Cooldowns }
+from zycord.model import { Flags, Id, InteractionContextType }
+
+# Checks the `Guard` of a function before it runs.
+mod Barrier do
+  # Why the person may not use it, or nil. Checks that use up something come last.
+  pub fn trouble(running: Running, route: Route, here: Context) :: Trouble? do
+    let guard = route.guard
+    let why = barred(guard, here)
+
+    if (why != nil), do: why, else: counted(running, route, here)
+  end
+
+  # The checks that use up nothing, also for lists of commands.
+  pub fn barred(guard: Guard, here: Context) :: Trouble? do
+    let allowed = here.bot_permissions
+    let bot_may = allowed == nil or Flags.has?(allowed, :administrator) or Flags.has_all?(allowed, guard.bot_needs)
+
+    cond do
+      guard.places != [] and not there?(guard.places, here) -> :not_here
+      guard.owner_only and not List.member?(here.running.owners, here.user.id) -> :not_owner
+      guard.roles != [] and not has_role?(guard.roles, here) -> :not_role
+      guard.needs != [] and not Context.may?(here, guard.needs) -> {:needs, guard.needs}
+      guard.bot_needs != [] and not bot_may -> {:bot_needs, guard.bot_needs}
+      true -> nil
+    end
+  end
+
+  fn there?(places: [InteractionContextType], here: Context) :: Bool do
+    let place = here.place
+
+    cond do
+      place != nil -> List.member?(places, place)
+      here.guild != nil -> List.member?(places, :guild)
+      true -> false
+    end
+  end
+
+  fn has_role?(roles: [Int], here: Context) :: Bool do
+    case here.member do
+      nil -> false
+      member -> List.any?(member.roles, fn one -> List.any?(roles, fn n -> one == Id.of(n) end) end)
+    end
+  end
+
+  # `most_at_once` first, because it can be given back; then the cooldown.
+  fn counted(running: Running, route: Route, here: Context) :: Trouble? do
+    let free = case route.guard.most_at_once do
+      {most, who} -> Busy.enter(running.busy, "#{route.owner} #{whose(here, who)}", most)
+      nil -> true
+    end
+
+    if (not free) do
+      :at_once
+    else
+      let left = case route.guard.cooldown do
+        nil -> 0
+        {times, ms, who} -> Cooldowns.take(running.cooldowns, "#{route.owner} #{whose(here, who)}", times, ms)
+      end
+
+      if (left == 0) do
+        nil
+      else
+        done(running, route)
+        {:wait, left}
+      end
+    end
+  end
+
+  pub fn done(running: Running, route: Route) :: :ok do
+    if (route.guard.most_at_once != nil), do: Busy.leave(running.busy), else: :ok
+  end
+
+  fn whose(here: Context, who: Guard.Who) :: String do
+    let guild = here.guild
+    let channel = here.channel
+
+    case who do
+      :user -> "user #{Id.show(here.user.id)}"
+      :server when guild != nil -> "server #{Id.show(guild)}"
+      :channel when channel != nil -> "channel #{Id.show(channel.id)}"
+      :everybody -> "everybody"
+      _ -> "user #{Id.show(here.user.id)}"
+    end
+  end
+end

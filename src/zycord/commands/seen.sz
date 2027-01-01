@@ -1,0 +1,16 @@
+from zycord.model import { ComponentType }
+from zycord.components import { FormShape }
+from zycord.gateway.events import { EventName }
+
+# What a function reads, as known when the bot opens.
+mod Seen do
+  pub type Seen =
+    | {:option, OptionDecl}
+    | {:piece, String}
+    | {:picked, ComponentType}
+    | {:form, FormShape}
+    | {:event, EventName}
+    | {:target, Declared.Kind}
+    # Where @Bot.context or @Bot.typed is not allowed.
+    | {:place, String}
+end

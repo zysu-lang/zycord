@@ -1,0 +1,92 @@
+from std.text import { Json }
+from zycord import { Outlet }
+from std.os import { Processes }
+from zycord.rest import { Upload }
+
+# Records what a bot says, instead of sending it.
+mod Recorder do
+  pub type Message = {:said, Said, Reply([Said])} | {:take, Reply([Said])} | {:look, Reply([Said])}
+
+  pub fn start() :: Pid(Message) do
+    let recorder: Pid(Message) = spawn fn -> keeping([]) end
+
+    Processes.tie(recorder, self())
+    recorder
+  end
+
+  fn keeping(all: [Said]) :: :ok receives Message do
+    receive do
+      {:said, one, asker} ->
+        reply asker, []
+        keeping([one | all])
+
+      {:look, asker} ->
+        reply asker, copy all
+        keeping(all)
+
+      {:take, asker} ->
+        reply asker, List.reverse(all)
+        keeping([])
+    end
+  end
+
+  pub fn count(recorder: Pid(Message)) :: Int do
+    case try_call(recorder, fn asker -> {:look, asker} end) do
+      {:ok, all} -> List.length(all)
+      {:error, _} -> 0
+    end
+  end
+
+  pub fn take(recorder: Pid(Message)) :: [Said] do
+    case try_call(recorder, fn asker -> {:take, asker} end) do
+      {:ok, all} -> all
+      {:error, _} -> []
+    end
+  end
+
+  pub fn outlet(recorder: Pid(Message)) :: Outlet do
+    %Outlet{tell: fn _, out ->
+      case try_call(recorder, fn asker -> {:said, said(out), asker} end) do
+        {:ok, _} -> {:ok, :ok}
+        {:error, _} -> {:error, "the test is over"}
+      end
+    end}
+  end
+
+  fn said(out: Outlet.Out) :: Said do
+    case out do
+      {:first, body, files} -> first(body, files)
+      {:edit, body, files} -> message(:edit, body, body, files)
+      {:follow, body, files} -> message(:follow, body, body, files)
+      :delete -> %Said{how: :delete}
+    end
+  end
+
+  fn first(body: Json.Value, files: [Upload]) :: Said do
+    let data = Said.get(body, "data")
+    let inside = if (data == nil), do: :null, else: data
+    let how: Said.How = case Said.number(body, "type") do
+      4 -> :answer
+      5 -> :defer
+      6 -> :defer_change
+      7 -> :change
+      8 -> :lines
+      9 -> :form
+      other -> {:other, other}
+    end
+
+    message(how, body, inside, files)
+  end
+
+  fn message(how: Said.How, body: Json.Value, data: Json.Value, files: [Upload]) :: Said do
+    let text = Said.text(data, "content")
+
+    %Said{
+      how: how,
+      text: if (text == nil), do: "", else: text,
+      only_you: (Said.number(data, "flags") &&& 64) != 0,
+      files: List.map(files, fn one -> copy one.name end),
+      body: body
+    }
+  end
+end

@@ -1,0 +1,42 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod PartialDiscordIntegration do
+  pub struct
+    id: Id(Integration),
+    kind: IntegrationType = :discord,
+    name: String?,
+    account: Account,
+    application_id: Id(Application)
+end
+
+impl Decode, for: PartialDiscordIntegration do
+  pub fn decode(inout d) do
+    var one = %PartialDiscordIntegration{
+      id: Id.of(0),
+      name: nil,
+      account: %Account{id: "", name: nil},
+      application_id: Id.of(0)
+    }
+    var walk = Walk.start(&d, "PartialDiscordIntegration", ["id", "type", "name", "account", "application_id"], 25)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: PartialDiscordIntegration, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.kind = IntegrationType.of(Walk.text(&walk, &d))
+        2 -> one.name = Walk.maybe_text(&walk, &d)
+        3 -> one.account = Walk.value(&walk, &d, one.account)
+        _ -> one.application_id = %Id{number: Walk.id(&walk, &d)}
+      end
+    end
+    :ok
+  end
+end

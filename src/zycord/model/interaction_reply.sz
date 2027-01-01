@@ -1,0 +1,30 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+
+mod InteractionReply do
+  pub type InteractionReply =
+    | {:autocomplete, AutocompleteReply}
+    | {:message, MessageReply}
+    | {:launch_activity, LaunchActivityReply}
+    | {:reply, ModalReply}
+    | {:pong, PongReply}
+    | {:purchase_eligibility, PurchaseEligibilityReply}
+    | {:message_update, MessageUpdateReply}
+    | {:other, Json.Value}
+end
+
+impl Encode, for: InteractionReply do
+  pub fn encode(value, inout e) do
+    case value do
+      {:autocomplete, one} -> Encode.encode(one, &e)
+      {:message, one} -> Encode.encode(one, &e)
+      {:launch_activity, one} -> Encode.encode(one, &e)
+      {:reply, one} -> Encode.encode(one, &e)
+      {:pong, one} -> Encode.encode(one, &e)
+      {:purchase_eligibility, one} -> Encode.encode(one, &e)
+      {:message_update, one} -> Encode.encode(one, &e)
+      {:other, one} -> Encode.encode(one, &e)
+    end
+  end
+end

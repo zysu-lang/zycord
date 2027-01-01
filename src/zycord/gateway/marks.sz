@@ -1,0 +1,58 @@
+# The delivered part of a session when events finish out of order: the last number with none missing before it.
+mod Marks do
+  pub struct
+    whole: Int,
+    top: Int = 0,
+    # Pending numbers as a queue, and those already done.
+    ready: [Int] = [],
+    later: [Int] = [],
+    gone: %{String => Bool} = %{}
+
+  pub fn new(seq: Int) :: Marks, do: %Marks{whole: seq, top: seq}
+
+  pub fn came(sink marks: Marks, seq: Int) :: Marks do
+    if (seq > marks.top) do
+      var next = marks
+
+      next.top = seq
+      next.later = [seq | next.later]
+      next
+    else
+      marks
+    end
+  end
+
+  pub fn went(sink marks: Marks, seq: Int) :: Marks do
+    if (seq > marks.whole) do
+      var next = marks
+
+      next.gone = Map.put(next.gone, "#{seq}", true)
+      moved(next)
+    else
+      marks
+    end
+  end
+
+  fn moved(sink marks: Marks) :: Marks do
+    var next = marks
+
+    case {next.ready, next.later} do
+      {[], []} -> next
+
+      {[], later} ->
+        next.ready = List.reverse(later)
+        next.later = []
+        moved(next)
+
+      {[seq | rest], _} ->
+        if (Map.has?(next.gone, "#{seq}")) do
+          next.whole = seq
+          next.ready = rest
+          next.gone = Map.delete(next.gone, "#{seq}")
+          moved(next)
+        else
+          next
+        end
+    end
+  end
+end

@@ -1,0 +1,16 @@
+from zycord.model import { AllowedMentions, Id, Role, User }
+
+# Who is notified by the mentions in a message.
+mod Mentions do
+  pub type Mentions = :nobody | {:only, [Id(User)], [Id(Role)]}
+    # Everybody mentioned, also @everyone. Never use it with user text.
+    | :all
+
+  pub fn allowed(mentions: Mentions) :: AllowedMentions do
+    case mentions do
+      :nobody -> %AllowedMentions{parse: []}
+      {:only, users, roles} -> %AllowedMentions{parse: [], users: users, roles: roles}
+      :all -> %AllowedMentions{parse: [:users, :roles, :everyone]}
+    end
+  end
+end

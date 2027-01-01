@@ -1,0 +1,33 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod ConnectionGuild do
+  pub struct
+    id: Id(Guild),
+    name: String,
+    icon: String?
+end
+
+impl Decode, for: ConnectionGuild do
+  pub fn decode(inout d) do
+    var one = %ConnectionGuild{id: Id.of(0), name: "", icon: nil}
+    var walk = Walk.start(&d, "ConnectionGuild", ["id", "name", "icon"], 3)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ConnectionGuild, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.name = Walk.text(&walk, &d)
+        _ -> one.icon = Walk.maybe_text(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

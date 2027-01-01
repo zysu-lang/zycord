@@ -1,0 +1,9 @@
+[project]
+name = "community"
+entry = "src/main.sz:Main.main"
+
+[dependencies]
+zypg = "0.4.1"
+
+[dependencies.zycord]
+path = "../.."

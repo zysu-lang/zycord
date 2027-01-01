@@ -1,0 +1,29 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode }
+
+mod ModerationRule do
+  pub type ModerationRule =
+    | {:preset_rule, PresetRule}
+    | {:keyword_rule, KeywordRule}
+    | {:spam_rule, SpamRule}
+    | {:mention_spam_rule, MentionSpamRule}
+    | {:profile_rule, ProfileRule}
+    | {:other, Json.Value}
+end
+
+impl Decode, for: ModerationRule do
+  pub fn decode(inout d) do
+    var ahead = d
+
+    case Tagged.number(&ahead, "trigger_type") do
+      {:error, e} -> {:error, e}
+      {:ok, 4} -> Tagged.wrapped(&d, fn one: PresetRule -> {:preset_rule, one} end)
+      {:ok, 1} -> Tagged.wrapped(&d, fn one: KeywordRule -> {:keyword_rule, one} end)
+      {:ok, 3} -> Tagged.wrapped(&d, fn one: SpamRule -> {:spam_rule, one} end)
+      {:ok, 5} -> Tagged.wrapped(&d, fn one: MentionSpamRule -> {:mention_spam_rule, one} end)
+      {:ok, 6} -> Tagged.wrapped(&d, fn one: ProfileRule -> {:profile_rule, one} end)
+      {:ok, _} -> Tagged.wrapped(&d, fn one: Json.Value -> {:other, one} end)
+    end
+  end
+end

@@ -1,0 +1,180 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from zycord.model import {
+  Guild,
+  Id,
+  NewScheduledEvent,
+  NewScheduledEventException,
+  ScheduledEvent,
+  ScheduledEventEdit,
+  ScheduledEventException,
+  ScheduledEventExceptionEdit,
+  ScheduledEventUser,
+  ScheduledEventUserCount,
+  User
+}
+
+mod ScheduledEvents do
+  pub fn list_guild_scheduled_events(guild_id: Id(Guild), with_user_count: Bool? = nil) :: Request([ScheduledEvent]) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/scheduled-events",
+      path: "/guilds/#{Id.show(guild_id)}/scheduled-events",
+      query: List.flatten([Query.flag("with_user_count", with_user_count)]),
+      empty: :list
+    }
+  end
+
+  pub fn create_guild_scheduled_event(
+    guild_id: Id(Guild),
+    body: NewScheduledEvent,
+    reason: String? = nil
+  ) :: Request(ScheduledEvent) do
+    %Request{
+      method: "POST",
+      route: "/guilds/{guild_id}/scheduled-events",
+      path: "/guilds/#{Id.show(guild_id)}/scheduled-events",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn get_guild_scheduled_event(
+    guild_id: Id(Guild),
+    guild_scheduled_event_id: Id(ScheduledEvent),
+    with_user_count: Bool? = nil
+  ) :: Request(ScheduledEvent) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/scheduled-events/{guild_scheduled_event_id}",
+      path: "/guilds/#{Id.show(guild_id)}/scheduled-events/#{Id.show(guild_scheduled_event_id)}",
+      query: List.flatten([Query.flag("with_user_count", with_user_count)])
+    }
+  end
+
+  pub fn update_guild_scheduled_event(
+    guild_id: Id(Guild),
+    guild_scheduled_event_id: Id(ScheduledEvent),
+    body: ScheduledEventEdit,
+    reason: String? = nil
+  ) :: Request(ScheduledEvent) do
+    %Request{
+      method: "PATCH",
+      route: "/guilds/{guild_id}/scheduled-events/{guild_scheduled_event_id}",
+      path: "/guilds/#{Id.show(guild_id)}/scheduled-events/#{Id.show(guild_scheduled_event_id)}",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn delete_guild_scheduled_event(
+    guild_id: Id(Guild),
+    guild_scheduled_event_id: Id(ScheduledEvent)
+  ) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/guilds/{guild_id}/scheduled-events/{guild_scheduled_event_id}",
+      path: "/guilds/#{Id.show(guild_id)}/scheduled-events/#{Id.show(guild_scheduled_event_id)}"
+    }
+  end
+
+  pub fn create_guild_scheduled_event_exception(
+    guild_id: Id(Guild),
+    guild_scheduled_event_id: Id(ScheduledEvent),
+    body: NewScheduledEventException
+  ) :: Request(ScheduledEventException) do
+    %Request{
+      method: "POST",
+      route: "/guilds/{guild_id}/scheduled-events/{guild_scheduled_event_id}/exceptions",
+      path: "/guilds/#{Id.show(guild_id)}/scheduled-events/#{Id.show(guild_scheduled_event_id)}/exceptions",
+      body: Payload.json(body)
+    }
+  end
+
+  pub fn update_guild_scheduled_event_exception(
+    guild_id: Id(Guild),
+    guild_scheduled_event_id: Id(ScheduledEvent),
+    exception_id: Id(ScheduledEventException),
+    body: ScheduledEventExceptionEdit
+  ) :: Request(ScheduledEventException) do
+    %Request{
+      method: "PATCH",
+      route: "/guilds/{guild_id}/scheduled-events/{guild_scheduled_event_id}/exceptions/{exception_id}",
+      path: "/guilds/#{Id.show(guild_id)}/scheduled-events/#{Id.show(guild_scheduled_event_id)}/exceptions/#{Id.show(exception_id)}",
+      body: Payload.json(body)
+    }
+  end
+
+  pub fn delete_guild_scheduled_event_exception(
+    guild_id: Id(Guild),
+    guild_scheduled_event_id: Id(ScheduledEvent),
+    exception_id: Id(ScheduledEventException)
+  ) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/guilds/{guild_id}/scheduled-events/{guild_scheduled_event_id}/exceptions/{exception_id}",
+      path: "/guilds/#{Id.show(guild_id)}/scheduled-events/#{Id.show(guild_scheduled_event_id)}/exceptions/#{Id.show(exception_id)}"
+    }
+  end
+
+  pub fn list_guild_scheduled_event_users(
+    guild_id: Id(Guild),
+    guild_scheduled_event_id: Id(ScheduledEvent),
+    with_member: Bool? = nil,
+    limit: Int? = nil,
+    before_id: Id(User)? = nil,
+    after_id: Id(User)? = nil
+  ) :: Request([ScheduledEventUser]) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/scheduled-events/{guild_scheduled_event_id}/users",
+      path: "/guilds/#{Id.show(guild_id)}/scheduled-events/#{Id.show(guild_scheduled_event_id)}/users",
+      query: List.flatten(
+        [
+          Query.flag("with_member", with_member),
+          Query.number("limit", limit),
+          Query.id("before", before_id),
+          Query.id("after", after_id)
+        ]
+      ),
+      empty: :list
+    }
+  end
+
+  pub fn count_guild_scheduled_event_users(
+    guild_id: Id(Guild),
+    guild_scheduled_event_id: Id(ScheduledEvent),
+    guild_scheduled_event_exception_ids: [Id(ScheduledEventException)] = []
+  ) :: Request(ScheduledEventUserCount) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/scheduled-events/{guild_scheduled_event_id}/users/counts",
+      path: "/guilds/#{Id.show(guild_id)}/scheduled-events/#{Id.show(guild_scheduled_event_id)}/users/counts",
+      query: List.flatten([Query.ids("guild_scheduled_event_exception_ids", guild_scheduled_event_exception_ids)])
+    }
+  end
+
+  pub fn list_guild_scheduled_event_exception_users(
+    guild_id: Id(Guild),
+    guild_scheduled_event_id: Id(ScheduledEvent),
+    guild_scheduled_event_exception_id: Id(ScheduledEventException),
+    with_member: Bool? = nil,
+    limit: Int? = nil,
+    before_id: Id(User)? = nil,
+    after_id: Id(User)? = nil
+  ) :: Request([ScheduledEventUser]) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/scheduled-events/{guild_scheduled_event_id}/{guild_scheduled_event_exception_id}/users",
+      path: "/guilds/#{Id.show(guild_id)}/scheduled-events/#{Id.show(guild_scheduled_event_id)}/#{Id.show(guild_scheduled_event_exception_id)}/users",
+      query: List.flatten(
+        [
+          Query.flag("with_member", with_member),
+          Query.number("limit", limit),
+          Query.id("before", before_id),
+          Query.id("after", after_id)
+        ]
+      ),
+      empty: :list
+    }
+  end
+end

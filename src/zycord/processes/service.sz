@@ -1,0 +1,126 @@
+from std.io import { Log }
+from std.os.Processes import { ExitReason }
+from std.os import { Clock, GenServer, Processes }
+
+# A single named GenServer, as a score. Its address survives failures: it restarts with `init`, up to `restarts` times
+# in `within_ms`.
+mod Service do
+  pub type Ask(m) =
+    | {:pid, Reply(Pid(GenServer.Message(m))?)}
+    | {:close, Reply(Pid(GenServer.Message(m))?)}
+    | {:DOWN, AnyPid, ExitReason}
+
+  pub struct Service(m) do
+    keeper: Pid(Ask(m))
+  end
+
+  struct Now(m) do
+    pid: Pid(GenServer.Message(m))?
+    broken: [Int] = []
+  end
+
+  pub fn start(server: GenServer.Server(a, m, s), args: a, restarts: Int = 3, within_ms: Int = 5000) :: Service(m) do
+    let keeper: Pid(Ask(m)) = spawn fn -> begun(server, args, restarts, within_ms) end
+
+    Processes.tie(keeper, self())
+    %Service{keeper: keeper}
+  end
+
+  pub fn cast(service: Service(m), msg: m) :: :ok do
+    case pid(service) do
+      nil -> Log.error("a message to a service that is down was lost")
+      found -> GenServer.cast(found, msg)
+    end
+  end
+
+  # The error is :noproc when it is down, or why it failed.
+  pub fn request(service: Service(m), build: (Reply(t)) -> m, timeout: Int = 5000) :: Result(t, ExitReason) do
+    case pid(service) do
+      nil -> {:error, :noproc}
+      found -> GenServer.try_request(found, build, timeout: timeout)
+    end
+  end
+
+  pub fn close(service: Service(m)) :: :ok do
+    case try_call(service.keeper, fn asker -> {:close, asker} end, timeout: -1) do
+      _ -> :ok
+    end
+  end
+
+  fn pid(service: Service(m)) :: Pid(GenServer.Message(m))? do
+    case try_call(service.keeper, fn asker -> {:pid, asker} end, timeout: -1) do
+      {:ok, found} -> found
+      {:error, _} -> nil
+    end
+  end
+
+  fn begun(server: GenServer.Server(a, m, s), args: a, restarts: Int, within_ms: Int) :: :ok receives Ask(m) do
+    keeping(server, args, restarts, within_ms, %Now{pid: made(server, args)})
+  end
+
+  fn made(server: GenServer.Server(a, m, s), args: a) :: Pid(GenServer.Message(m))? receives Ask(m) do
+    let pid = GenServer.start(server, args)
+
+    if (Processes.exit_reason(pid) != nil) do
+      Log.error("a service did not begin")
+      nil
+    else
+      Processes.monitor(pid)
+      Processes.tie(pid, self())
+      pid
+    end
+  end
+
+  fn keeping(
+    server: GenServer.Server(a, m, s),
+    args: a,
+    restarts: Int,
+    within_ms: Int,
+    now: Now(m)
+  ) :: :ok receives Ask(m) do
+    receive do
+      {:pid, asker} ->
+        reply asker, now.pid
+        keeping(server, args, restarts, within_ms, now)
+
+      {:DOWN, _, why} ->
+        let at = Clock.monotonic_ns() / 1000000
+        let recent = List.filter(now.broken, fn before -> before > at - within_ms end)
+
+        if (List.length(recent) >= restarts) do
+          Log.error("a service broke #{List.length(recent) + 1} times in #{within_ms} ms, and stays down: #{why}")
+          let down: Now(m) = %Now{pid: nil, broken: recent}
+
+          keeping(server, args, restarts, within_ms, down)
+        else
+          Log.error("a service broke, and was made again: #{why}")
+          keeping(server, args, restarts, within_ms, %Now{pid: made(server, args), broken: [at | recent]})
+        end
+
+      {:close, asker} ->
+        let pid = now.pid
+
+        if (pid != nil) do
+          GenServer.stop(pid)
+          gone()
+        end
+        reply asker, nil
+    end
+  end
+
+  fn gone() :: :ok receives Ask(m) do
+    receive do
+      {:DOWN, _, _} ->
+        :ok
+
+      {:pid, asker} ->
+        reply asker, nil
+        gone()
+
+      {:close, asker} ->
+        reply asker, nil
+        gone()
+    after 5000 -> :ok
+    end
+  end
+end

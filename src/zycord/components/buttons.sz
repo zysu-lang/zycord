@@ -1,0 +1,33 @@
+from zycord.model import { Button, ButtonEmoji }
+
+# `to` is where a press goes: {"vote", 7, "yes"} reaches @Bot.button("vote:{poll}:{choice}").
+#
+#   Answer.with(answer, [Buttons.primary("Yes", {"vote", poll, "yes"}), Buttons.link("Rules", "https://...")])
+mod Buttons do
+  pub fn primary(label: String, to: p) :: Button when p: Pieces do
+    %Button{style: :primary, label: label, custom_id: CustomId.of(to)}
+  end
+
+  pub fn secondary(label: String, to: p) :: Button when p: Pieces do
+    %Button{style: :secondary, label: label, custom_id: CustomId.of(to)}
+  end
+
+  pub fn success(label: String, to: p) :: Button when p: Pieces do
+    %Button{style: :success, label: label, custom_id: CustomId.of(to)}
+  end
+
+  pub fn danger(label: String, to: p) :: Button when p: Pieces do
+    %Button{style: :danger, label: label, custom_id: CustomId.of(to)}
+  end
+
+  pub fn link(label: String, url: String) :: Button, do: %Button{style: :link, label: label, url: url}
+
+  # For functions with `sealed: false`. Saves 23 characters, but anyone can forge the values.
+  pub fn unsealed(button: Button, to: p) :: Button when p: Pieces, do: %Button{button | custom_id: CustomId.open(to)}
+
+  pub fn with_emoji(button: Button, emoji: String) :: Button do
+    %Button{button | emoji: %ButtonEmoji{name: emoji}, label: if (button.label == ""), do: nil, else: button.label}
+  end
+
+  pub fn disabled(button: Button) :: Button, do: %Button{button | disabled: true}
+end

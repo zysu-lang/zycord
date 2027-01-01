@@ -1,0 +1,43 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod ButtonStyle do
+  pub type ButtonStyle = :primary | :secondary | :success | :danger | :link | :premium | {:unknown, Int}
+
+  pub fn code(value: ButtonStyle) :: Int do
+    case value do
+      :primary -> 1
+      :secondary -> 2
+      :success -> 3
+      :danger -> 4
+      :link -> 5
+      :premium -> 6
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: ButtonStyle do
+    case code do
+      1 -> :primary
+      2 -> :secondary
+      3 -> :success
+      4 -> :danger
+      5 -> :link
+      6 -> :premium
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: ButtonStyle do
+  pub fn encode(value, inout e), do: Encoder.int(&e, ButtonStyle.code(value))
+end
+
+impl Decode, for: ButtonStyle do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, ButtonStyle.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

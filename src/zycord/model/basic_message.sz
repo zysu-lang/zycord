@@ -1,0 +1,163 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.time import { Timestamptz }
+from std.codec import { Decode, Decoder }
+
+mod BasicMessage do
+  pub struct
+    kind: MessageType,
+    content: String,
+    mentions: [User],
+    mention_roles: [Id(Role)],
+    attachments: [MessageAttachment],
+    embeds: [MessageEmbed],
+    timestamp: Timestamptz,
+    edited_timestamp: Timestamptz?,
+    flags: Flags(MessageFlag)? = nil,
+    components: [SentComponent]? = nil,
+    stickers: [Sticker]? = nil,
+    sticker_items: [MessageStickerItem]? = nil,
+    id: Id(Message),
+    channel_id: Id(Channel),
+    author: User,
+    pinned: Bool,
+    mention_everyone: Bool,
+    tts: Bool,
+    voice_call: MessageCall? = nil,
+    activity: MessageActivity? = nil,
+    application: ApplicationWithBot? = nil,
+    application_id: Id(Application)? = nil,
+    interaction: MessageInteraction? = nil,
+    nonce: Nonce? = nil,
+    webhook_id: Id(Webhook)? = nil,
+    message_reference: MessageReference? = nil,
+    thread: Thread? = nil,
+    mention_channels: [MessageMentionChannel]? = nil,
+    role_subscription_data: MessageRoleSubscriptionData? = nil,
+    purchase_notification: PurchaseNotification? = nil,
+    position: Int? = nil,
+    resolved: ResolvedObjects? = nil,
+    poll: Poll? = nil,
+    shared_client_theme: CustomClientTheme? = nil,
+    interaction_metadata: InteractionMetadata? = nil,
+    message_snapshots: [MessageSnapshot]? = nil,
+    lobby_member: MessageLobbyMember? = nil,
+    actor: User? = nil
+end
+
+impl Decode, for: BasicMessage do
+  pub fn decode(inout d) do
+    var one = %BasicMessage{
+      kind: {:unknown, 0},
+      content: "",
+      mentions: [],
+      mention_roles: [],
+      attachments: [],
+      embeds: [],
+      timestamp: Timestamptz.from_unix_ms(0),
+      edited_timestamp: nil,
+      id: Id.of(0),
+      channel_id: Id.of(0),
+      author: %User{id: Id.of(0), username: "", avatar: nil, discriminator: "", global_name: nil},
+      pinned: false,
+      mention_everyone: false,
+      tts: false
+    }
+    var walk = Walk.start(
+      &d,
+      "BasicMessage",
+      [
+        "type",
+        "content",
+        "mentions",
+        "mention_roles",
+        "attachments",
+        "embeds",
+        "timestamp",
+        "edited_timestamp",
+        "flags",
+        "components",
+        "stickers",
+        "sticker_items",
+        "id",
+        "channel_id",
+        "author",
+        "pinned",
+        "mention_everyone",
+        "tts",
+        "call",
+        "activity",
+        "application",
+        "application_id",
+        "interaction",
+        "nonce",
+        "webhook_id",
+        "message_reference",
+        "thread",
+        "mention_channels",
+        "role_subscription_data",
+        "purchase_notification",
+        "position",
+        "resolved",
+        "poll",
+        "shared_client_theme",
+        "interaction_metadata",
+        "message_snapshots",
+        "lobby_member",
+        "actor"
+      ],
+      258175
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: BasicMessage, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = MessageType.of(Walk.int(&walk, &d))
+        1 -> one.content = Walk.text(&walk, &d)
+        2 -> one.mentions = Walk.value(&walk, &d, one.mentions)
+        3 -> one.mention_roles = Walk.value(&walk, &d, one.mention_roles)
+        4 -> one.attachments = Walk.value(&walk, &d, one.attachments)
+        5 -> one.embeds = Walk.value(&walk, &d, one.embeds)
+        6 -> one.timestamp = Walk.value(&walk, &d, one.timestamp)
+        7 -> one.edited_timestamp = Walk.maybe(&walk, &d)
+        8 -> one.flags = Walk.maybe(&walk, &d)
+        9 -> one.components = Walk.maybe(&walk, &d)
+        10 -> one.stickers = Walk.maybe(&walk, &d)
+        11 -> one.sticker_items = Walk.maybe(&walk, &d)
+        12 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        13 -> one.channel_id = %Id{number: Walk.id(&walk, &d)}
+        14 -> one.author = Walk.value(&walk, &d, one.author)
+        15 -> one.pinned = Walk.bool(&walk, &d)
+        16 -> one.mention_everyone = Walk.bool(&walk, &d)
+        17 -> one.tts = Walk.bool(&walk, &d)
+        18 -> one.voice_call = Walk.maybe(&walk, &d)
+        19 -> one.activity = Walk.maybe(&walk, &d)
+        20 -> one.application = Walk.maybe(&walk, &d)
+        21 -> one.application_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        22 -> one.interaction = Walk.maybe(&walk, &d)
+        23 -> one.nonce = Walk.maybe(&walk, &d)
+        24 -> one.webhook_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        25 -> one.message_reference = Walk.maybe(&walk, &d)
+        26 -> one.thread = Walk.maybe(&walk, &d)
+        27 -> one.mention_channels = Walk.maybe(&walk, &d)
+        28 -> one.role_subscription_data = Walk.maybe(&walk, &d)
+        29 -> one.purchase_notification = Walk.maybe(&walk, &d)
+        30 -> one.position = Walk.maybe_int(&walk, &d)
+        31 -> one.resolved = Walk.maybe(&walk, &d)
+        32 -> one.poll = Walk.maybe(&walk, &d)
+        33 -> one.shared_client_theme = Walk.maybe(&walk, &d)
+        34 -> one.interaction_metadata = Walk.maybe(&walk, &d)
+        35 -> one.message_snapshots = Walk.maybe(&walk, &d)
+        36 -> one.lobby_member = Walk.maybe(&walk, &d)
+        _ -> one.actor = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

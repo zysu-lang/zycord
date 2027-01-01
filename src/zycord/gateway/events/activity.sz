@@ -1,0 +1,105 @@
+from std.text import { Json }
+from zycord.model import { ActivityFlag, Application, Flags, Id }
+
+# What a person is doing. Unreadable fields are nil.
+mod Activity do
+  pub type Kind = :playing | :streaming | :listening | :watching | :custom | :competing | {:unknown, Int}
+
+  pub struct Emoji do
+    name: String?
+    # A custom emoji id. nil for Unicode.
+    id: String?
+    animated: Bool
+  end
+
+  pub struct
+    name: String? = nil,
+    kind: Kind = :playing,
+    url: String? = nil,
+    created_at: Int? = nil,
+    started_at: Int? = nil,
+    ends_at: Int? = nil,
+    application_id: Id(Application)? = nil,
+    # Shown in the member list: 0 name, 1 state, 2 details.
+    status_display_type: Int? = nil,
+    details: String? = nil,
+    details_url: String? = nil,
+    state: String? = nil,
+    state_url: String? = nil,
+    emoji: Emoji? = nil,
+    party_id: String? = nil,
+    party_size: {Int, Int}? = nil,
+    # By Discord's names, as "large_image" and "large_text".
+    assets: %{String => Json.Value} = %{},
+    hidden secrets: %{String => Json.Value} = %{},
+    instance: Bool = false,
+    flags: Flags(ActivityFlag)? = nil,
+    buttons: [String] = []
+
+  pub fn of(fields: %{String => Json.Value}) :: Activity do
+    let times = Loose.object(fields, "timestamps")
+    let party = Loose.object(fields, "party")
+
+    %Activity{
+      name: Loose.text(fields, "name"),
+      kind: kind(Loose.int(fields, "type")),
+      url: Loose.text(fields, "url"),
+      created_at: Loose.int(fields, "created_at"),
+      started_at: Loose.int(times, "start"),
+      ends_at: Loose.int(times, "end"),
+      application_id: Loose.id(fields, "application_id"),
+      status_display_type: Loose.int(fields, "status_display_type"),
+      details: Loose.text(fields, "details"),
+      details_url: Loose.text(fields, "details_url"),
+      state: Loose.text(fields, "state"),
+      state_url: Loose.text(fields, "state_url"),
+      emoji: emoji(Loose.object(fields, "emoji")),
+      party_id: Loose.text(party, "id"),
+      party_size: size(Loose.list(party, "size")),
+      assets: Loose.object(fields, "assets"),
+      secrets: Loose.object(fields, "secrets"),
+      instance: Loose.bool(fields, "instance") == true,
+      flags: flags(Loose.int(fields, "flags")),
+      buttons: Loose.texts(fields, "buttons")
+    }
+  end
+
+  fn kind(code: Int?) :: Kind do
+    case code do
+      nil -> {:unknown, -1}
+      0 -> :playing
+      1 -> :streaming
+      2 -> :listening
+      3 -> :watching
+      4 -> :custom
+      5 -> :competing
+      other -> {:unknown, other}
+    end
+  end
+
+  fn emoji(fields: %{String => Json.Value}) :: Emoji? do
+    if (Map.empty?(fields)) do
+      nil
+    else
+      %Emoji{
+        name: Loose.text(fields, "name"),
+        id: Loose.text(fields, "id"),
+        animated: Loose.bool(fields, "animated") == true
+      }
+    end
+  end
+
+  fn size(items: [Json.Value]) :: {Int, Int}? do
+    case items do
+      [{:int, now}, {:int, most}] -> {now, most}
+      _ -> nil
+    end
+  end
+
+  fn flags(bits: Int?) :: Flags(ActivityFlag)? do
+    case bits do
+      nil -> nil
+      found -> %Flags{bits: found}
+    end
+  end
+end

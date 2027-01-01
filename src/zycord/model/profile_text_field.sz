@@ -1,0 +1,35 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod ProfileTextField do
+  pub struct @json(name: "type")
+    kind: ProfileFieldType = :text,
+    name: String,
+    value: String
+  derive Encode
+end
+
+impl Decode, for: ProfileTextField do
+  pub fn decode(inout d) do
+    var one = %ProfileTextField{name: "", value: ""}
+    var walk = Walk.start(&d, "ProfileTextField", ["type", "name", "value"], 6)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ProfileTextField, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = ProfileFieldType.of(Walk.int(&walk, &d))
+        1 -> one.name = Walk.text(&walk, &d)
+        _ -> one.value = Walk.text(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

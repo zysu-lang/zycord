@@ -1,0 +1,181 @@
+from zycord.rest import { Upload }
+from zycord.components import { CustomId, Form, FormShape, Menu, Pieces }
+from zycord.model import {
+  ActionRow,
+  Button,
+  Component,
+  Embed,
+  Flags,
+  MessageFlag,
+  Modal,
+  NewPoll,
+  ReplyMessage,
+  RowPart
+}
+
+# What a person gets. Only a value: return it, or send it with `Context.say`.
+mod Answer do
+  pub type Place = :message | :change
+    # Opens a form. Only as the first answer.
+    | {:modal, Modal}
+
+  pub struct
+    place: Place = :message,
+    text: String? = nil,
+    embeds: [Embed] = [],
+    # Rows of buttons and menus, or the whole message when `page`.
+    parts: [Component] = [],
+    # Uses components v2, which exclude `text` and `embeds`.
+    page: Bool = false,
+    only_you: Bool = false,
+    files: [Upload] = [],
+    # Who is notified by mentions.
+    mentions: Mentions = :nobody,
+    poll: NewPoll? = nil
+
+  # From a text, an embed, or a page made of components.
+  pub fn say(text: String) :: Answer, do: %Answer{text: text}
+
+  pub fn say(embed: Embed) :: Answer, do: %Answer{embeds: [embed]}
+
+  pub fn say(parts: [Component]) :: Answer, do: %Answer{parts: parts, page: true}
+
+  pub fn whisper(text: String) :: Answer, do: only_you(say(text))
+
+  pub fn whisper(embed: Embed) :: Answer, do: only_you(say(embed))
+
+  pub fn whisper(parts: [Component]) :: Answer, do: only_you(say(parts))
+
+  # Replaces the message of the button, with its buttons too.
+  pub fn change(text: String) :: Answer, do: %Answer{say(text) | place: :change}
+
+  pub fn change(embed: Embed) :: Answer, do: %Answer{say(embed) | place: :change}
+
+  pub fn change(parts: [Component]) :: Answer, do: %Answer{say(parts) | place: :change}
+
+  # Opens the form of a record with @Bot.field: `Answer.modal(Report, "Report", "report")`.
+  pub fn modal(type t, title: String, to: p) :: Answer when p: Pieces do
+    let modal = %Modal{custom_id: CustomId.of(to), title: title, components: Form.parts(FormShape.of(t))}
+
+    %Answer{place: {:modal, modal}}
+  end
+
+  pub fn only_you(answer: Answer) :: Answer, do: %Answer{answer | only_you: true}
+
+  # Adds an embed, a row of up to five buttons, a menu, a file, a poll, or a part of a page.
+  pub fn with(answer: Answer, embed: Embed) :: Answer, do: %Answer{answer | embeds: answer.embeds ++ [embed]}
+
+  pub fn with(answer: Answer, buttons: [Button]) :: Answer do
+    in_row(answer, List.map(buttons, fn one -> {:button, one} end))
+  end
+
+  pub fn with(answer: Answer, menu: Menu) :: Answer, do: in_row(answer, [menu.part])
+
+  pub fn with(answer: Answer, file: Upload) :: Answer, do: %Answer{answer | files: answer.files ++ [file]}
+
+  pub fn with(answer: Answer, poll: NewPoll) :: Answer, do: %Answer{answer | poll: poll}
+
+  pub fn with(answer: Answer, part: Component) :: Answer do
+    %Answer{answer | parts: answer.parts ++ [part], page: true}
+  end
+
+  fn in_row(answer: Answer, parts: [RowPart]) :: Answer do
+    %Answer{answer | parts: answer.parts ++ [{:action_row, %ActionRow{components: parts}}]}
+  end
+
+  pub fn mentioning(answer: Answer, who: Mentions) :: Answer, do: %Answer{answer | mentions: who}
+
+  # What Discord would refuse, or nil. Checked here, because its own error comes too late to answer.
+  pub fn fault(answer: Answer) :: String? do
+    let text = answer.text
+    let size = if (text == nil), do: 0, else: String.length(text)
+
+    cond do
+      modal?(answer) -> modal_fault(answer.place)
+
+      size > 2000 -> "the text has #{size} characters, and Discord takes 2000"
+
+      List.length(answer.embeds) > 10 -> "it has #{List.length(answer.embeds)} embeds, and Discord takes 10"
+
+      List.length(answer.files) > 10 -> "it has #{List.length(answer.files)} files, and Discord takes 10"
+
+      answer.page and (text != nil or answer.embeds != []) ->
+        "a page of components has no text and no embeds; put them in its parts"
+
+      not answer.page and List.length(answer.parts) > 5 ->
+        "it has #{List.length(answer.parts)} rows, and Discord takes 5"
+
+      empty?(answer) -> "it has nothing in it"
+
+      true -> List.find(List.map(answer.parts, fn part -> row_fault(part) end), fn one -> one != nil end)
+    end
+  end
+
+  fn modal?(answer: Answer) :: Bool do
+    case answer.place do
+      {:modal, _} -> true
+      _ -> false
+    end
+  end
+
+  fn modal_fault(place: Place) :: String? do
+    case place do
+      {:modal, modal} ->
+        let size = String.length(modal.title)
+
+        if (size == 0 or size > 45) do
+          "the title of the form has #{size} characters, and Discord takes 1 to 45"
+        else
+          nil
+        end
+
+      _ -> nil
+    end
+  end
+
+  fn empty?(answer: Answer) :: Bool do
+    (answer.text == nil or answer.text == "") and answer.embeds == [] and answer.parts == [] and
+      answer.files == [] and answer.poll == nil
+  end
+
+  fn row_fault(part: Component) :: String? do
+    case part do
+      {:action_row, row} ->
+        let menus = List.filter(row.components, fn one -> not button?(one) end)
+        let count = List.length(row.components)
+
+        cond do
+          count == 0 -> "a row is empty"
+          count > 5 -> "a row has #{count} buttons, and Discord takes 5"
+          menus != [] and count > 1 -> "a menu has a row of its own"
+          true -> nil
+        end
+
+      _ -> nil
+    end
+  end
+
+  fn button?(part: RowPart) :: Bool do
+    case part do
+      {:button, _} -> true
+      {:overflow_menu, _} -> true
+      _ -> false
+    end
+  end
+
+  pub fn message(answer: Answer) :: ReplyMessage do
+    let page: [MessageFlag] = if (answer.page), do: [:is_components_v2], else: []
+    let alone: [MessageFlag] = if (answer.only_you), do: [:ephemeral], else: []
+    let flags = page ++ alone
+
+    %ReplyMessage{
+      content: answer.text,
+      embeds: if (answer.embeds == []), do: nil, else: answer.embeds,
+      allowed_mentions: Mentions.allowed(answer.mentions),
+      # [] removes the old buttons.
+      components: if (answer.parts == [] and answer.place != :change), do: nil, else: answer.parts,
+      poll: answer.poll,
+      flags: if (flags == []), do: nil, else: Flags.of(flags)
+    }
+  end
+end

@@ -1,0 +1,184 @@
+# A dictionary of frequent names, each stored as one byte. Other names are kept as text.
+mod Words do
+  # At most 250. The order does not matter, as it is never stored outside the process.
+  const keys: String = "id type name guild_id position topic parent_id permission_overwrites nsfw rate_limit_per_user " <>
+    "last_message_id bitrate user_limit rtc_region flags last_pin_timestamp video_quality_mode permissions " <>
+    "default_auto_archive_duration default_thread_rate_limit_per_user available_tags default_reaction_emoji " <>
+    "default_sort_order default_forum_layout default_tag_setting allow deny owner_id thread_metadata " <>
+    "message_count member_count total_message_sent applied_tags member archived archive_timestamp " <>
+    "auto_archive_duration locked create_timestamp invitable color colors hoist managed mentionable icon " <>
+    "unicode_emoji tags primary_color secondary_color tertiary_color premium_subscriber bot_id integration_id " <>
+    "subscription_listing_id available_for_purchase guild_connections user roles require_colons animated " <>
+    "available format_type description avatar avatar_decoration_data banner communication_disabled_until " <>
+    "joined_at nick pending premium_since collectibles mute deaf username discriminator public_flags bot system " <>
+    "accent_color global_name primary_guild nameplate asset sku_id identity_guild_id identity_enabled tag badge " <>
+    "home_header splash discovery_splash features application_id region afk_channel_id afk_timeout " <>
+    "system_channel_id system_channel_flags widget_enabled widget_channel_id verification_level " <>
+    "default_message_notifications mfa_level explicit_content_filter max_presences max_members " <>
+    "max_stage_video_channel_users max_video_channel_users vanity_url_code premium_tier " <>
+    "premium_subscription_count preferred_locale rules_channel_id safety_alerts_channel_id " <>
+    "public_updates_channel_id premium_progress_bar_enabled nsfw_level incidents_data content mentions " <>
+    "mention_roles attachments embeds timestamp edited_timestamp components sticker_items channel_id channel_type " <>
+    "author pinned mention_everyone tts call activity application interaction nonce webhook_id message_reference " <>
+    "message_id thread resolved poll interaction_metadata message_snapshots message referenced_message " <>
+    "request_to_speak_timestamp suppress self_stream self_deaf self_mute self_video session_id user_id emoji " <>
+    "emoji_id emoji_name moderated join_timestamp filename size url proxy_url width height content_type " <>
+    "content_scan_metadata version placeholder placeholder_version title fields provider image thumbnail video " <>
+    "footer text value inline icon_url proxy_icon_url custom_id style disabled label options default min_values " <>
+    "max_values spacing divider accessory items media spoiler file loading_state question answers answer_id " <>
+    "poll_media expiry allow_multiselect layout_type results duration_secs waveform status activities " <>
+    "client_status desktop mobile web vr created_at timestamps start end details details_url state state_url " <>
+    "party assets large_image large_text large_url small_image small_text small_url secrets instance buttons " <>
+    "sync_id status_display_type platform original_response_message_id authorizing_integration_owners target_user " <>
+    "ephemeral channel_ids reactions zycord:in zycord:out " <> "zycord:doubt zycord:until"
+
+  const values: String = "online idle dnd offline desktop web mobile Custom Status hang custom rich image video gifv " <>
+    "article link embed COMMUNITY NEWS ANIMATED_ICON ANIMATED_BANNER BANNER INVITE_SPLASH ROLE_ICONS SOUNDBOARD " <>
+    "VANITY_URL AUTO_MODERATION DISCOVERABLE WELCOME_SCREEN_ENABLED MEMBER_VERIFICATION_GATE_ENABLED PREVIEW_ENABLED " <>
+    "PRIVATE_THREADS THREE_DAY_THREAD_ARCHIVE SEVEN_DAY_THREAD_ARCHIVE CHANNEL_ICON_EMOJIS_GENERATED " <>
+    "ENABLED_DISCOVERABLE_BEFORE TIERLESS_BOOSTING AUDIO_BITRATE_128_KBPS AUDIO_BITRATE_256_KBPS " <>
+    "AUDIO_BITRATE_384_KBPS VIDEO_BITRATE_ENHANCED VIDEO_QUALITY_720_60FPS STAGE_CHANNEL_VIEWERS_50 " <>
+    "MAX_FILE_SIZE_50_MB PARTNERED VERIFIED ENHANCED_ROLE_COLORS GUILD_TAGS MORE_EMOJI MORE_STICKERS en-US en-GB pt-BR " <>
+    "es-ES fr de ja image/png image/jpeg image/gif image/webp video/mp4 text/plain Spotify"
+
+  # Keys whose null must be kept, because some model requires the field.
+  const nulls: String = "afk_channel_id application_id archive_timestamp avatar badge banner channel_id description " <>
+    "discovery_splash edited_timestamp emoji_id emoji_name expiry format_type global_name home_header icon id " <>
+    "identity_enabled identity_guild_id incidents_data joined_at label name nameplate public_updates_channel_id " <>
+    "request_to_speak_timestamp rules_channel_id safety_alerts_channel_id secondary_color sku_id splash " <>
+    "system_channel_id tag tertiary_color type vanity_url_code " <>
+    "premium_subscriber available_for_purchase guild_connections"
+
+  pub const none: Int = 255
+
+  const slots: Int = 1024
+
+  const key_starts: String = starts(keys)
+  const key_places: String = places(keys, starts(keys))
+  const value_starts: String = starts(values)
+  const value_places: String = places(values, starts(values))
+  const kept_nulls: String = marks(String.split(keys, " "), String.split(nulls, " "), "")
+
+  compile fn starts(names: String) :: String do
+    var all = "\0\0"
+
+    for (at in 0..String.byte_size(names) - 1) do
+      if (String.byte_at(names, at) == 32) do
+        all = String.byte_appended(String.byte_appended(all, at + 1 &&& 255), at + 1 >>> 8)
+      end
+    end
+    let past = String.byte_size(names) + 1
+
+    String.byte_appended(String.byte_appended(all, past &&& 255), past >>> 8)
+  end
+
+  # A hash table with linear probing, built at compile time.
+  compile fn places(names: String, starts: String) :: String do
+    var taken: %{String => Int} = Map.new()
+
+    for (number in 0..String.byte_size(starts) / 2 - 2) do
+      let base = start(starts, number)
+      var slot = mix(names, base, start(starts, number + 1) - 1 - base)
+
+      while (Map.get(taken, "#{slot}") != nil) do
+        slot = slot + 1 &&& slots - 1
+      end
+      taken = Map.put(taken, "#{slot}", number)
+    end
+    var all = ""
+
+    for (slot in 0..slots - 1) do
+      let number = Map.get(taken, "#{slot}")
+
+      all = String.byte_appended(all, if (number == nil), do: none, else: number)
+    end
+    all
+  end
+
+  compile fn marks(all: [String], some: [String], sink done: String) :: String do
+    case all do
+      [] -> done
+      [one | rest] -> marks(rest, some, String.byte_appended(done, if (List.member?(some, one)), do: 1, else: 0))
+    end
+  end
+
+  compile fn start(starts: String, number: Int) :: Int do
+    String.byte_at(starts, number * 2) ||| String.byte_at(starts, number * 2 + 1) <<< 8
+  end
+
+  compile fn mix(text: String, base: Int, size: Int) :: Int do
+    if (size == 0) do
+      0
+    else
+      String.byte_at(text, base) * 5 + String.byte_at(
+        text,
+        base + size - 1
+      ) * 67 + String.byte_at(text, base + size / 2) * 259 + size * 37 &&& slots - 1
+    end
+  end
+
+  pub compile fn all() :: String, do: keys
+
+  pub compile fn of(name: String) :: Int do
+    let before = List.take_while(String.split(keys, " "), fn one -> one != name end)
+
+    List.length(before)
+  end
+
+  pub fn key(text: String, base: Int, size: Int) :: Int, do: number(keys, key_starts, key_places, text, {base, size})
+
+  pub fn value(text: String, base: Int, size: Int) :: Int do
+    number(values, value_starts, value_places, text, {base, size})
+  end
+
+  pub fn key_name(number: Int) :: String do
+    let base = start(key_starts, number)
+
+    String.slice(keys, base, start(key_starts, number + 1) - 1 - base)
+  end
+
+  pub fn value_name(number: Int) :: String do
+    let base = start(value_starts, number)
+
+    String.slice(values, base, start(value_starts, number + 1) - 1 - base)
+  end
+
+  pub fn key_size(number: Int) :: Int, do: start(key_starts, number + 1) - 1 - start(key_starts, number)
+
+  pub fn key_is?(number: Int, name: String) :: Bool, do: String.matches_at?(keys, start(key_starts, number), name)
+
+  pub fn null_stays?(number: Int) :: Bool do
+    number >= String.byte_size(kept_nulls) or String.byte_at(kept_nulls, number) == 1
+  end
+
+  fn number(names: String, starts: String, places: String, text: String, part: {Int, Int}) :: Int do
+    let {base, size} = part
+    var slot = mix(text, base, size)
+    var found = -1
+
+    while (found < 0) do
+      let number = String.byte_at(places, slot)
+
+      if (number == none or same?(names, start(starts, number), start(starts, number + 1) - 1, text, part)) do
+        found = number
+      else
+        slot = slot + 1 &&& slots - 1
+      end
+    end
+    found
+  end
+
+  fn same?(names: String, start: Int, past: Int, text: String, part: {Int, Int}) :: Bool do
+    let {base, size} = part
+    var at = 0
+
+    if (past - start == size) do
+      while (at < size and String.byte_at(names, start + at) == String.byte_at(text, base + at)) do
+        at = at + 1
+      end
+      at == size
+    else
+      false
+    end
+  end
+end

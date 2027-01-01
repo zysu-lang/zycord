@@ -1,0 +1,33 @@
+mod Sharding do
+  pub type Sharding =
+    # As many as Discord recommends, all here. Adapts as the bot grows.
+    | :auto
+    # A fixed number, all here.
+    | {:all, Int}
+    # Only these, of this many; the rest are on other machines.
+    | {[Int], Int}
+
+  # The shards here, and the total.
+  pub fn chosen(sharding: Sharding, recommended: Int) :: Result({[Int], Int}, GatewayError) do
+    case sharding do
+      :auto -> all(Int.max(recommended, 1))
+      {:all, count} -> all(count)
+      {some, count} -> part(some, count)
+    end
+  end
+
+  fn all(count: Int) :: Result({[Int], Int}, GatewayError) do
+    if (count < 1), do: {:error, {:bad_shards, "#{count} shards"}}, else: {:ok, {List.range(0, count), count}}
+  end
+
+  fn part(some: [Int], count: Int) :: Result({[Int], Int}, GatewayError) do
+    let outside = List.filter(some, fn one -> one < 0 or one >= count end)
+
+    cond do
+      some == [] -> {:error, {:bad_shards, "none of #{count}"}}
+      outside != [] -> {:error, {:bad_shards, "#{outside} are not of #{count}, which go from 0"}}
+      List.uniq(some) != some -> {:error, {:bad_shards, "one of #{some} is there twice"}}
+      true -> {:ok, {List.sort(some, fn a, b -> a < b end), count}}
+    end
+  end
+end

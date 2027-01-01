@@ -1,0 +1,9 @@
+import commands
+from zycord import { Bot, BotConfig }
+
+# Three ways to make commands: a group from a folder (commands/music.sz), a group of named modules (commands/tools.sz),
+# and commands from data (faq.sz).
+@Bot.app(commands: [commands], made: Faq.commands)
+mod Main do
+  pub fn main(_args: [String]) :: :ok, do: Bot.run(Main, BotConfig.from_env())
+end

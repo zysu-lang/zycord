@@ -1,0 +1,348 @@
+from zycord.model import { Flags, Permission }
+
+# The compact form in which the cache keeps an object of Discord. Lossless, except for what `Packer` was told to drop:
+# unknown fields stay, and numbers keep all their bits. Single fields can be read without the rest.
+#
+# An object is a sequence of keys and values; the outermost one has no size. See `Tag` for the first byte of a value.
+mod Packed do
+  pub fn past(text: String, at: Int) :: Int do
+    let tag = String.byte_at(text, at)
+
+    cond do
+      tag < Tag.text -> at + 1
+      tag < Tag.null -> at + 1 + tag - Tag.text
+      tag < Tag.long_text or tag >= Tag.word -> at + 1
+      tag >= Tag.digits and tag < Tag.below_zero -> at + 1 + tag - Tag.digits
+      tag >= Tag.number and tag < Tag.digits -> at + 2 + tag - Tag.number
+      true -> inside(text, at) + size(text, at)
+    end
+  end
+
+  pub fn size(text: String, at: Int) :: Int do
+    let tag = String.byte_at(text, at)
+
+    cond do
+      tag < Tag.text -> 0
+      tag < Tag.null -> tag - Tag.text
+      tag >= Tag.number and tag < Tag.digits -> tag - Tag.number + 1
+      tag >= Tag.digits and tag < Tag.below_zero -> tag - Tag.digits
+      sized?(tag, 1) -> String.byte_at(text, at + 1)
+      sized?(tag, 2) -> Octets.read(text, at + 1, 3)
+      tag == Tag.below_zero -> 8
+      tag == Tag.hash or tag == Tag.moving_hash -> 16
+      tag == Tag.instant -> Tag.instant_size
+      tag == Tag.second or tag == Tag.bare_second -> Tag.second_size
+      true -> 0
+    end
+  end
+
+  pub fn inside(text: String, at: Int) :: Int do
+    let tag = String.byte_at(text, at)
+
+    cond do
+      sized?(tag, 1) -> at + 2
+      sized?(tag, 2) -> at + 4
+      true -> at + 1
+    end
+  end
+
+  fn sized?(tag: Int, form: Int) :: Bool do
+    tag == Tag.object + form or tag == Tag.list + form or tag == Tag.long_text + form - 1 or
+      tag == Tag.spelled + form - 1
+  end
+
+  pub fn after_key(text: String, at: Int) :: Int do
+    let key = String.byte_at(text, at)
+
+    cond do
+      key < Tag.long_key -> at + 1
+      key == Tag.other_key -> at + 2 + String.byte_at(text, at + 1)
+      true -> at + 4 + Octets.read(text, at + 1, 3)
+    end
+  end
+
+  pub fn key_text(text: String, at: Int) :: String do
+    let key = String.byte_at(text, at)
+
+    cond do
+      key < Tag.long_key -> Words.key_name(key)
+      key == Tag.other_key -> String.slice(text, at + 2, String.byte_at(text, at + 1))
+      true -> String.slice(text, at + 4, Octets.read(text, at + 1, 3))
+    end
+  end
+
+  # Position of the value of a `Words` key between `base` and `to`, or -1.
+  pub fn find(text: String, base: Int, to: Int, key: Int) :: Int do
+    var at = base
+    var found = -1
+
+    while (found < 0 and at < to) do
+      let value = after_key(text, at)
+
+      if (String.byte_at(text, at) == key) do
+        found = value
+      else
+        at = past(text, value)
+      end
+    end
+    found
+  end
+
+  pub fn find(text: String, key: Int) :: Int, do: find(text, 0, String.byte_size(text), key)
+
+  pub fn present?(text: String, at: Int) :: Bool, do: at >= 0 and String.byte_at(text, at) != Tag.null
+
+  pub fn id(text: String, at: Int, itself: Int, guild: Int) :: Int do
+    if (at < 0) do
+      0
+    else
+      let tag = String.byte_at(text, at)
+
+      cond do
+        tag > Tag.digits and tag < Tag.below_zero -> Octets.read(text, at + 1, tag - Tag.digits)
+        tag == Tag.itself -> itself
+        tag == Tag.server -> guild
+        true -> int(text, at, 0)
+      end
+    end
+  end
+
+  pub fn int(text: String, at: Int, other: Int) :: Int do
+    if (at < 0) do
+      other
+    else
+      let tag = String.byte_at(text, at)
+
+      cond do
+        tag < Tag.text -> tag
+        tag >= Tag.number and tag < Tag.digits -> Octets.read(text, at + 1, tag - Tag.number + 1)
+        tag == Tag.below_zero -> Octets.whole(text, at + 1)
+        true -> other
+      end
+    end
+  end
+
+  pub fn true?(text: String, at: Int) :: Bool, do: at >= 0 and String.byte_at(text, at) == Tag.yes
+
+  pub fn flags(text: String, at: Int, guild: Int) :: Flags(Permission)? do
+    if (at < 0) do
+      nil
+    else
+      let tag = String.byte_at(text, at)
+      let small = if (tag >= Tag.digits and tag < Tag.below_zero) do
+        Octets.read(text, at + 1, tag - Tag.digits)
+      else
+        int(text, at, -1)
+      end
+
+      if (small >= 0), do: %Flags{bits: small}, else: Flags.parse(written(text, at, 0, guild))
+    end
+  end
+
+  pub fn written(text: String, at: Int, itself: Int, guild: Int) :: String do
+    let tag = String.byte_at(text, at)
+
+    cond do
+      tag < Tag.text or tag == Tag.below_zero or (tag >= Tag.number and tag < Tag.digits) ->
+        "#{int(text, at, 0)}"
+
+      tag < Tag.null or (tag >= Tag.long_text and tag < Tag.number) ->
+        String.slice(text, inside(text, at), size(text, at))
+
+      tag == Tag.itself ->
+        unsigned(itself)
+
+      tag == Tag.server ->
+        unsigned(guild)
+
+      tag >= Tag.digits and tag < Tag.below_zero ->
+        unsigned(Octets.read(text, at + 1, tag - Tag.digits))
+
+      tag == Tag.hash ->
+        Octets.hex(text, at + 1, 16)
+
+      tag == Tag.moving_hash ->
+        "a_#{Octets.hex(text, at + 1, 16)}"
+
+      tag == Tag.instant ->
+        Instant.show(Octets.read(text, at + 1, Tag.instant_size), true)
+
+      tag == Tag.second or tag == Tag.bare_second ->
+        Instant.show(Octets.read(text, at + 1, Tag.second_size) * 1000000, tag == Tag.second)
+
+      tag >= Tag.word ->
+        Words.value_name(tag - Tag.word)
+
+      true -> ""
+    end
+  end
+
+  fn unsigned(number: Int) :: String, do: UInt64.show(UInt64.wrap(number))
+
+  pub fn instant(text: String, at: Int) :: Int do
+    let tag = String.byte_at(text, at)
+
+    cond do
+      tag == Tag.instant -> Octets.read(text, at + 1, Tag.instant_size)
+      tag == Tag.second or tag == Tag.bare_second -> Octets.read(text, at + 1, Tag.second_size) * 1000000
+      true -> -1
+    end
+  end
+
+  pub fn ids(text: String, at: Int, itself: Int, guild: Int) :: [Int] do
+    if (not list?(text, at)) do
+      []
+    else
+      var one = inside(text, at)
+      let end_at = past(text, at)
+      var all: [Int] = []
+
+      while (one < end_at) do
+        all = [id(text, one, itself, guild) | all]
+        one = past(text, one)
+      end
+      List.reverse(all)
+    end
+  end
+
+  pub fn list?(text: String, at: Int) :: Bool do
+    if (at < 0) do
+      false
+    else
+      let tag = String.byte_at(text, at)
+
+      tag >= Tag.list and tag < Tag.object
+    end
+  end
+
+  pub fn object?(text: String, at: Int) :: Bool do
+    if (at < 0) do
+      false
+    else
+      let tag = String.byte_at(text, at)
+
+      tag >= Tag.object and tag < Tag.word
+    end
+  end
+
+  # Applies a partial update: missing fields stay and nulls remove. `news` must keep its nulls.
+  pub fn merged(was: String, news: String) :: String do
+    joined(was, {0, String.byte_size(was)}, news, {0, String.byte_size(news)})
+  end
+
+  fn joined(was: String, old: {Int, Int}, news: String, new: {Int, Int}) :: String do
+    let {old_at, old_end} = old
+    let {new_at, new_end} = new
+    var all = ""
+    var at = new_at
+
+    while (at < new_end) do
+      let value = after_key(news, at)
+      let end_at = past(news, value)
+      let key = String.byte_at(news, at)
+
+      cond do
+        String.byte_at(news, value) == Tag.null and (key >= Tag.long_key or not Words.null_stays?(key)) ->
+          :ok
+
+        key == Fields.user and object?(news, value) ->
+          let before = find(was, old_at, old_end, key)
+
+          if (object?(was, before)) do
+            let person = joined(was, {inside(was, before), past(was, before)}, news, {inside(news, value), end_at})
+
+            all = with_object(String.byte_appended(all, key), person)
+            :ok
+          else
+            all = String.appended(all, String.slice(news, at, end_at - at))
+            :ok
+          end
+
+        true ->
+          all = String.appended(all, String.slice(news, at, end_at - at))
+          :ok
+      end
+      at = end_at
+    end
+    at = old_at
+    while (at < old_end) do
+      let end_at = past(was, after_key(was, at))
+
+      if (not has?(news, new, was, at)) do
+        all = String.appended(all, String.slice(was, at, end_at - at))
+      end
+      at = end_at
+    end
+    # Drops the spare capacity.
+    String.slice(all, 0, String.byte_size(all))
+  end
+
+  pub fn with_object(sink text: String, fields: String) :: String, do: with_inside(text, Tag.object, fields)
+
+  pub fn with_inside(sink text: String, tag: Int, inside: String) :: String do
+    let size = String.byte_size(inside)
+
+    cond do
+      size == 0 -> String.byte_appended(text, tag)
+      size < 256 -> String.appended(String.byte_appended(String.byte_appended(text, tag + 1), size), inside)
+      true -> String.appended(Octets.add(String.byte_appended(text, tag + 2), size, 3), inside)
+    end
+  end
+
+  fn has?(news: String, new: {Int, Int}, was: String, key_at: Int) :: Bool do
+    let {base, to} = new
+    let key = String.byte_at(was, key_at)
+
+    if (key < Tag.long_key) do
+      find(news, base, to, key) >= 0
+    else
+      let name = key_text(was, key_at)
+      var at = base
+      var found = false
+
+      while (not found and at < to) do
+        found = String.byte_at(news, at) >= Tag.long_key and key_text(news, at) == name
+        at = past(news, after_key(news, at))
+      end
+      found
+    end
+  end
+
+  # Sets a key, or removes it when `value` is "".
+  pub fn with_value(text: String, key: Int, value: String) :: String do
+    let at = find(text, key)
+    let rest = if (at < 0) do
+      text
+    else
+      let end_at = past(text, at)
+
+      String.concat([String.slice(text, 0, at - 1), String.slice(text, end_at, String.byte_size(text) - end_at)])
+    end
+
+    if (value == ""), do: rest, else: String.concat([rest, String.from_byte(key), value])
+  end
+
+  pub fn of_int(number: Int) :: String do
+    if (number >= 0 and number < Tag.text) do
+      String.from_byte(number)
+    else
+      if (number < 0) do
+        Octets.add(String.from_byte(Tag.below_zero), number, 8)
+      else
+        let size = Octets.needed(number)
+
+        Octets.add(String.from_byte(Tag.number + size - 1), number, size)
+      end
+    end
+  end
+
+  pub fn of_id(id: Int) :: String do
+    let size = Octets.needed(id)
+
+    Octets.add(String.from_byte(Tag.digits + size), id, size)
+  end
+
+  pub fn of_ids(ids: [Int]) :: String do
+    with_inside("", Tag.list, String.concat(List.map(ids, &of_id/1)))
+  end
+end

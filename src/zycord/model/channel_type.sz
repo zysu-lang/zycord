@@ -1,0 +1,65 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod ChannelType do
+  pub type Known = :dm | :group_dm | :guild_text | :guild_voice | :guild_category
+    # Other servers can follow it.
+    | :guild_announcement | :announcement_thread | :public_thread
+    # Only for those invited, and those with :manage_threads.
+    | :private_thread | :guild_stage_voice
+    # The list of servers in a hub.
+    | :guild_directory | :guild_forum | :guild_media
+
+  pub type ChannelType = Known | {:unknown, Int}
+
+  pub fn code(value: ChannelType) :: Int do
+    case value do
+      :dm -> 1
+      :group_dm -> 3
+      :guild_text -> 0
+      :guild_voice -> 2
+      :guild_category -> 4
+      :guild_announcement -> 5
+      :announcement_thread -> 10
+      :public_thread -> 11
+      :private_thread -> 12
+      :guild_stage_voice -> 13
+      :guild_directory -> 14
+      :guild_forum -> 15
+      :guild_media -> 16
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: ChannelType do
+    case code do
+      1 -> :dm
+      3 -> :group_dm
+      0 -> :guild_text
+      2 -> :guild_voice
+      4 -> :guild_category
+      5 -> :guild_announcement
+      10 -> :announcement_thread
+      11 -> :public_thread
+      12 -> :private_thread
+      13 -> :guild_stage_voice
+      14 -> :guild_directory
+      15 -> :guild_forum
+      16 -> :guild_media
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: ChannelType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, ChannelType.code(value))
+end
+
+impl Decode, for: ChannelType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, ChannelType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

@@ -1,0 +1,27 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode }
+
+mod MessagesToDelete do
+  pub struct messages: [Id(Message)]
+  derive Encode
+end
+
+impl Decode, for: MessagesToDelete do
+  pub fn decode(inout d) do
+    var one = %MessagesToDelete{messages: []}
+    var walk = Walk.start(&d, "MessagesToDelete", ["messages"], 1)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: MessagesToDelete, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.messages = Walk.value(&walk, &d, one.messages)
+    end
+    :ok
+  end
+end

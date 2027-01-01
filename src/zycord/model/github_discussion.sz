@@ -1,0 +1,53 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod GithubDiscussion do
+  pub struct
+    title: String,
+    number: Int,
+    html_url: String,
+    @json(omit_nil: true)
+    answer_html_url: String? = nil,
+    @json(omit_nil: true)
+    body: String? = nil,
+    user: GithubUser
+  derive Encode
+end
+
+impl Decode, for: GithubDiscussion do
+  pub fn decode(inout d) do
+    var one = %GithubDiscussion{
+      title: "",
+      number: 0,
+      html_url: "",
+      user: %GithubUser{id: 0, login: "", html_url: "", avatar_url: ""}
+    }
+    var walk = Walk.start(
+      &d,
+      "GithubDiscussion",
+      ["title", "number", "html_url", "answer_html_url", "body", "user"],
+      39
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: GithubDiscussion, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.title = Walk.text(&walk, &d)
+        1 -> one.number = Walk.int(&walk, &d)
+        2 -> one.html_url = Walk.text(&walk, &d)
+        3 -> one.answer_html_url = Walk.maybe_text(&walk, &d)
+        4 -> one.body = Walk.maybe_text(&walk, &d)
+        _ -> one.user = Walk.value(&walk, &d, one.user)
+      end
+    end
+    :ok
+  end
+end

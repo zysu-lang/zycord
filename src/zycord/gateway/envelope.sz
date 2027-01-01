@@ -1,0 +1,145 @@
+from std.text import { JsonDecoder }
+from std.codec import { DecodeError, Decoder }
+
+# A gateway message. `data` is a slice of the received text, not decoded.
+mod Envelope do
+  pub struct
+    op: Int,
+    data: String = "null",
+    seq: Int? = nil,
+    name: String? = nil,
+    guild: String? = nil,
+    channel: String? = nil,
+    id: String? = nil
+
+  pub fn read(text: String) :: Envelope? do
+    var d = JsonDecoder.new(text)
+
+    case Decoder.begin_map(&d) do
+      {:error, _} -> nil
+
+      {:ok, _} ->
+        case fields(&d, %Envelope{op: -1}) do
+          nil -> nil
+          found -> if (found.op < 0 or not JsonDecoder.ended?(&d)), do: nil, else: found
+        end
+    end
+  end
+
+  fn fields(inout d: JsonDecoder, sink found: Envelope) :: Envelope? do
+    case Decoder.next_key(&d) do
+      {:error, _} -> nil
+
+      {:ok, nil} -> found
+
+      {:ok, key} ->
+        case field(&d, key, found) do
+          nil -> nil
+          next -> fields(&d, next)
+        end
+    end
+  end
+
+  fn field(inout d: JsonDecoder, key: String, sink found: Envelope) :: Envelope? do
+    case key do
+      "op" ->
+        case Decoder.int(&d) do
+          {:ok, op} -> %Envelope{found | op: op}
+          {:error, _} -> nil
+        end
+
+      "s" ->
+        case number(&d) do
+          {:ok, seq} -> %Envelope{found | seq: seq}
+          {:error, _} -> nil
+        end
+
+      "t" ->
+        case text(&d) do
+          {:ok, name} -> %Envelope{found | name: name}
+          {:error, _} -> nil
+        end
+
+      "d" -> placed(&d, found)
+
+      _ ->
+        case Decoder.skip_value(&d) do
+          {:ok, _} -> found
+          {:error, _} -> nil
+        end
+    end
+  end
+
+  # Finds the data and its first-level ids in one pass.
+  fn placed(inout d: JsonDecoder, sink found: Envelope) :: Envelope? do
+    JsonDecoder.blank(&d)
+    let start = d.at
+    let read = if (Decoder.kind(d) == :map), do: ids(&d, found), else: skipped(&d, found)
+
+    case read do
+      nil -> nil
+      next -> %Envelope{next | data: String.slice(d.input, start, d.at - start)}
+    end
+  end
+
+  fn ids(inout d: JsonDecoder, sink found: Envelope) :: Envelope? do
+    case Decoder.begin_map(&d) do
+      {:error, _} -> nil
+      {:ok, _} -> id_fields(&d, found)
+    end
+  end
+
+  fn id_fields(inout d: JsonDecoder, sink found: Envelope) :: Envelope? do
+    case Decoder.next_key(&d) do
+      {:error, _} -> nil
+
+      {:ok, nil} -> found
+
+      {:ok, key} ->
+        case id_field(&d, key, found) do
+          nil -> nil
+          next -> id_fields(&d, next)
+        end
+    end
+  end
+
+  fn id_field(inout d: JsonDecoder, key: String, sink found: Envelope) :: Envelope? do
+    if ((key == "guild_id" or key == "channel_id" or key == "id") and Decoder.kind(d) == :string) do
+      case Decoder.string(&d) do
+        {:error, _} -> nil
+        {:ok, id} when key == "guild_id" -> %Envelope{found | guild: id}
+        {:ok, id} when key == "channel_id" -> %Envelope{found | channel: id}
+        {:ok, id} -> %Envelope{found | id: id}
+      end
+    else
+      skipped(&d, found)
+    end
+  end
+
+  fn skipped(inout d: JsonDecoder, sink found: Envelope) :: Envelope? do
+    case Decoder.skip_value(&d) do
+      {:ok, _} -> found
+      {:error, _} -> nil
+    end
+  end
+
+  fn number(inout d: JsonDecoder) :: Result(Int?, DecodeError) do
+    if (Decoder.null?(&d)) do
+      {:ok, nil}
+    else
+      with {:ok, found} <- Decoder.int(&d) do
+        {:ok, found}
+      end
+    end
+  end
+
+  fn text(inout d: JsonDecoder) :: Result(String?, DecodeError) do
+    if (Decoder.null?(&d)) do
+      {:ok, nil}
+    else
+      with {:ok, found} <- Decoder.string(&d) do
+        {:ok, found}
+      end
+    end
+  end
+end

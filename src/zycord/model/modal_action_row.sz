@@ -1,0 +1,36 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod ModalActionRow do
+  pub struct @json(name: "type")
+    kind: ComponentType = :action_row,
+    @json(omit_nil: true)
+    id: Int? = nil,
+    components: [TextInput]
+  derive Encode
+end
+
+impl Decode, for: ModalActionRow do
+  pub fn decode(inout d) do
+    var one = %ModalActionRow{components: []}
+    var walk = Walk.start(&d, "ModalActionRow", ["type", "id", "components"], 4)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ModalActionRow, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = ComponentType.of(Walk.int(&walk, &d))
+        1 -> one.id = Walk.maybe_int(&walk, &d)
+        _ -> one.components = Walk.value(&walk, &d, one.components)
+      end
+    end
+    :ok
+  end
+end

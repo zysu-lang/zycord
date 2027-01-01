@@ -1,0 +1,20 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode }
+
+mod OwnChannel do
+  pub type OwnChannel = {:direct_channel, DirectChannel} | {:group_channel, GroupChannel} | {:other, Json.Value}
+end
+
+impl Decode, for: OwnChannel do
+  pub fn decode(inout d) do
+    var ahead = d
+
+    case Tagged.number(&ahead, "type") do
+      {:error, e} -> {:error, e}
+      {:ok, 1} -> Tagged.wrapped(&d, fn one: DirectChannel -> {:direct_channel, one} end)
+      {:ok, 3} -> Tagged.wrapped(&d, fn one: GroupChannel -> {:group_channel, one} end)
+      {:ok, _} -> Tagged.wrapped(&d, fn one: Json.Value -> {:other, one} end)
+    end
+  end
+end

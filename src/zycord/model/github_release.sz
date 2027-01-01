@@ -1,0 +1,41 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode }
+
+mod GithubRelease do
+  pub struct
+    id: Int,
+    tag_name: String,
+    html_url: String,
+    author: GithubUser
+  derive Encode
+end
+
+impl Decode, for: GithubRelease do
+  pub fn decode(inout d) do
+    var one = %GithubRelease{
+      id: 0,
+      tag_name: "",
+      html_url: "",
+      author: %GithubUser{id: 0, login: "", html_url: "", avatar_url: ""}
+    }
+    var walk = Walk.start(&d, "GithubRelease", ["id", "tag_name", "html_url", "author"], 15)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: GithubRelease, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = Walk.int(&walk, &d)
+        1 -> one.tag_name = Walk.text(&walk, &d)
+        2 -> one.html_url = Walk.text(&walk, &d)
+        _ -> one.author = Walk.value(&walk, &d, one.author)
+      end
+    end
+    :ok
+  end
+end

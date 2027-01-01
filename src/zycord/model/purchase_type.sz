@@ -1,0 +1,33 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod PurchaseType do
+  pub type PurchaseType = :guild_product | {:unknown, Int}
+
+  pub fn code(value: PurchaseType) :: Int do
+    case value do
+      :guild_product -> 0
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: PurchaseType do
+    case code do
+      0 -> :guild_product
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: PurchaseType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, PurchaseType.code(value))
+end
+
+impl Decode, for: PurchaseType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, PurchaseType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

@@ -1,0 +1,46 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod OpenIdUser do
+  pub struct
+    sub: String,
+    email: String? = nil,
+    email_verified: Bool? = nil,
+    preferred_username: String? = nil,
+    nickname: String? = nil,
+    picture: String? = nil,
+    locale: String? = nil
+end
+
+impl Decode, for: OpenIdUser do
+  pub fn decode(inout d) do
+    var one = %OpenIdUser{sub: ""}
+    var walk = Walk.start(
+      &d,
+      "OpenIdUser",
+      ["sub", "email", "email_verified", "preferred_username", "nickname", "picture", "locale"],
+      1
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: OpenIdUser, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.sub = Walk.text(&walk, &d)
+        1 -> one.email = Walk.maybe_text(&walk, &d)
+        2 -> one.email_verified = Walk.maybe_bool(&walk, &d)
+        3 -> one.preferred_username = Walk.maybe_text(&walk, &d)
+        4 -> one.nickname = Walk.maybe_text(&walk, &d)
+        5 -> one.picture = Walk.maybe_text(&walk, &d)
+        _ -> one.locale = Walk.maybe_text(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

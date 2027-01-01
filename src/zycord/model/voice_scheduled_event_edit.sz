@@ -1,0 +1,30 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+from std.time import { Timestamptz }
+
+mod VoiceScheduledEventEdit do
+  pub struct @json(omit_nil: true)
+    status: Change(ScheduledEventStatus)? = nil,
+    @json(omit_nil: true)
+    name: String? = nil,
+    @json(omit_nil: true)
+    description: Change(String)? = nil,
+    @json(omit_nil: true)
+    image: Change(DataUri)? = nil,
+    @json(omit_nil: true)
+    scheduled_start_time: Timestamptz? = nil,
+    @json(omit_nil: true)
+    scheduled_end_time: Change(Timestamptz)? = nil,
+    @json(omit_nil: true)
+    entity_type: Change(ScheduledEventPlace)? = nil,
+    @json(omit_nil: true)
+    privacy_level: ScheduledEventPrivacy? = nil,
+    @json(omit_nil: true)
+    channel_id: Change(Id(Channel))? = nil,
+    @json(omit_nil: true)
+    recurrence_rule: Change(NewRecurrence)? = nil,
+    @json(omit_nil: true)
+    entity_metadata: Change(%{String => Json.Value})? = nil
+  derive Encode
+end

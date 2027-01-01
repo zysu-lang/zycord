@@ -1,0 +1,107 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod ConnectionService do
+  pub type ConnectionService =
+    | :battlenet
+    | :bluesky
+    | :bungie
+    | :ebay
+    | :epic_games
+    | :facebook
+    | :github
+    | :instagram
+    | :letterboxd
+    | :mastodon
+    | :league_of_legends
+    | :paypal
+    | :playstation
+    | :reddit
+    | :riot_games
+    | :roblox
+    | :skype
+    | :spotify
+    | :steam
+    | :tiktok
+    | :twitch
+    | :twitter
+    | :xbox
+    | :youtube
+    | :domain
+    | {:unknown, String}
+
+  pub fn code(value: ConnectionService) :: String do
+    case value do
+      :battlenet -> "battlenet"
+      :bluesky -> "bluesky"
+      :bungie -> "bungie"
+      :ebay -> "ebay"
+      :epic_games -> "epicgames"
+      :facebook -> "facebook"
+      :github -> "github"
+      :instagram -> "instagram"
+      :letterboxd -> "letterboxd"
+      :mastodon -> "mastodon"
+      :league_of_legends -> "leagueoflegends"
+      :paypal -> "paypal"
+      :playstation -> "playstation"
+      :reddit -> "reddit"
+      :riot_games -> "riotgames"
+      :roblox -> "roblox"
+      :skype -> "skype"
+      :spotify -> "spotify"
+      :steam -> "steam"
+      :tiktok -> "tiktok"
+      :twitch -> "twitch"
+      :twitter -> "twitter"
+      :xbox -> "xbox"
+      :youtube -> "youtube"
+      :domain -> "domain"
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: String) :: ConnectionService do
+    case code do
+      "battlenet" -> :battlenet
+      "bluesky" -> :bluesky
+      "bungie" -> :bungie
+      "ebay" -> :ebay
+      "epicgames" -> :epic_games
+      "facebook" -> :facebook
+      "github" -> :github
+      "instagram" -> :instagram
+      "letterboxd" -> :letterboxd
+      "mastodon" -> :mastodon
+      "leagueoflegends" -> :league_of_legends
+      "paypal" -> :paypal
+      "playstation" -> :playstation
+      "reddit" -> :reddit
+      "riotgames" -> :riot_games
+      "roblox" -> :roblox
+      "skype" -> :skype
+      "spotify" -> :spotify
+      "steam" -> :steam
+      "tiktok" -> :tiktok
+      "twitch" -> :twitch
+      "twitter" -> :twitter
+      "xbox" -> :xbox
+      "youtube" -> :youtube
+      "domain" -> :domain
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: ConnectionService do
+  pub fn encode(value, inout e), do: Encoder.string(&e, ConnectionService.code(value))
+end
+
+impl Decode, for: ConnectionService do
+  pub fn decode(inout d) do
+    case Decoder.string(&d) do
+      {:ok, code} -> {:ok, ConnectionService.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

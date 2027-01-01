@@ -1,0 +1,32 @@
+from std.text import { Json }
+from std.codec import { Encode }
+from zycord.gateway.events import { Activity }
+
+# The only fields that a bot may set.
+mod NewActivity do
+  pub struct
+    name: String,
+    @json(name: "type")
+    kind: Int = 0,
+    # The text of a custom status, or the line under the name.
+    @json(omit_nil: true)
+    state: String? = nil,
+    # Twitch or YouTube, for a stream.
+    @json(omit_nil: true)
+    url: String? = nil
+  derive Encode
+
+  pub fn of(kind: Activity.Kind, name: String) :: NewActivity, do: %NewActivity{name: name, kind: code(kind)}
+
+  fn code(kind: Activity.Kind) :: Int do
+    case kind do
+      :playing -> 0
+      :streaming -> 1
+      :listening -> 2
+      :watching -> 3
+      :custom -> 4
+      :competing -> 5
+      {:unknown, other} -> other
+    end
+  end
+end

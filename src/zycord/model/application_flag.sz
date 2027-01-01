@@ -1,0 +1,41 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+mod ApplicationFlag do
+  pub type ApplicationFlag =
+    | :application_auto_moderation_rule_create_badge | :gateway_presence | :gateway_presence_limited
+    | :gateway_guild_members | :gateway_guild_members_limited | :verification_pending_guild_limit | :embedded
+    | :gateway_message_content | :gateway_message_content_limited | :application_command_badge
+end
+
+impl Flag, for: ApplicationFlag do
+  pub fn bit(flag) do
+    case flag do
+      :application_auto_moderation_rule_create_badge -> 6
+      :gateway_presence -> 12
+      :gateway_presence_limited -> 13
+      :gateway_guild_members -> 14
+      :gateway_guild_members_limited -> 15
+      :verification_pending_guild_limit -> 16
+      :embedded -> 17
+      :gateway_message_content -> 18
+      :gateway_message_content_limited -> 19
+      :application_command_badge -> 23
+    end
+  end
+
+  pub fn all(type self) do
+    [
+      :application_auto_moderation_rule_create_badge,
+      :gateway_presence,
+      :gateway_presence_limited,
+      :gateway_guild_members,
+      :gateway_guild_members_limited,
+      :verification_pending_guild_limit,
+      :embedded,
+      :gateway_message_content,
+      :gateway_message_content_limited,
+      :application_command_badge
+    ]
+  end
+
+  pub fn text?(type self), do: false
+end

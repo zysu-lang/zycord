@@ -1,0 +1,44 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod TextInputFormField do
+  pub struct
+    field_type: GuildMemberVerificationFormFieldType = :text_input,
+    label: String? = nil,
+    description: String? = nil,
+    required: Bool? = nil,
+    placeholder: String? = nil,
+    response: String? = nil
+end
+
+impl Decode, for: TextInputFormField do
+  pub fn decode(inout d) do
+    var one = %TextInputFormField{}
+    var walk = Walk.start(
+      &d,
+      "TextInputFormField",
+      ["field_type", "label", "description", "required", "placeholder", "response"],
+      0
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: TextInputFormField, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.field_type = GuildMemberVerificationFormFieldType.of(Walk.text(&walk, &d))
+        1 -> one.label = Walk.maybe_text(&walk, &d)
+        2 -> one.description = Walk.maybe_text(&walk, &d)
+        3 -> one.required = Walk.maybe_bool(&walk, &d)
+        4 -> one.placeholder = Walk.maybe_text(&walk, &d)
+        _ -> one.response = Walk.maybe_text(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

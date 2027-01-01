@@ -1,0 +1,48 @@
+from zycord.model import { Locale }
+from zycord.commands import { Declared, Guard }
+
+# The commands of a bot, for a `/help`: `@Bot.context commands: CommandList`.
+mod CommandList do
+  pub struct
+    all: [Declared],
+    ids: %{String => String} = %{}
+
+  # nil: commands without a category, always last.
+  pub type Section = {String?, [Declared]}
+
+  pub fn of(app: App, ids: %{String => String}) :: CommandList do
+    %CommandList{all: App.commands(app), ids: ids}
+  end
+
+  # The slash commands that this person may use here. Does not know what admins changed in the server settings.
+  pub fn usable(commands: CommandList, here: Context) :: [Declared] do
+    List.filter(commands.all, fn one -> one.kind == :chat and may_use?(one, here) end)
+  end
+
+  fn may_use?(command: Declared, here: Context) :: Bool do
+    let channel = here.channel
+    let old_enough = not command.nsfw or (channel != nil and channel.nsfw == true)
+
+    # `permissions:` does not apply outside of servers.
+    let seen = command.permissions == [] or here.guild == nil or Context.may?(here, command.permissions)
+
+    # Shown even if the bot lacks a permission.
+    let guard = %Guard{command.guard | bot_needs: []}
+
+    old_enough and seen and Barrier.barred(guard, here) == nil
+  end
+
+  pub fn by_category(commands: [Declared]) :: [Section] do
+    let names = List.uniq(List.flat_map(commands, fn one -> if (one.category == nil), do: [], else: [one.category] end))
+    let sections = List.map(names, fn name -> {name, List.filter(commands, fn one -> one.category == name end)} end)
+    let rest = List.filter(commands, fn one -> one.category == nil end)
+
+    if (rest == []), do: sections, else: sections ++ [{nil, rest}]
+  end
+
+  pub fn find(commands: [Declared], name: String, locale: Locale?) :: Declared? do
+    let wanted = String.lower(String.trim(String.replace(name, "/", "")))
+
+    List.find(commands, fn one -> Declared.whole(one) == wanted or Declared.whole_in(one, locale) == wanted end)
+  end
+end

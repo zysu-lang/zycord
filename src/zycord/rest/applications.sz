@@ -1,0 +1,236 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from zycord.model import {
+  ActivitiesAttachment,
+  Application,
+  ApplicationEdit,
+  ApplicationEmojiEdit,
+  ApplicationIdentities,
+  DeleteIdentityRequest,
+  EmbeddedActivityInstance,
+  Emoji,
+  Id,
+  IdentityProfile,
+  IdentityProfileEdit,
+  ListApplicationEmojis,
+  NewApplicationEmoji,
+  NewRoleConnectionMetadata,
+  OwnApplication,
+  RoleConnectionMetadata,
+  User,
+  UserRoleConnection,
+  UserRoleConnectionEdit
+}
+
+mod Applications do
+  pub fn get_my_application() :: Request(OwnApplication) do
+    %Request{method: "GET", route: "/applications/@me", path: "/applications/@me"}
+  end
+
+  pub fn update_my_application(body: ApplicationEdit) :: Request(OwnApplication) do
+    %Request{method: "PATCH", route: "/applications/@me", path: "/applications/@me", body: Payload.json(body)}
+  end
+
+  pub fn get_application(application_id: Id(Application)) :: Request(OwnApplication) do
+    %Request{method: "GET", route: "/applications/{application_id}", path: "/applications/#{Id.show(application_id)}"}
+  end
+
+  pub fn update_application(application_id: Id(Application), body: ApplicationEdit) :: Request(OwnApplication) do
+    %Request{
+      method: "PATCH",
+      route: "/applications/{application_id}",
+      path: "/applications/#{Id.show(application_id)}",
+      body: Payload.json(body)
+    }
+  end
+
+  pub fn applications_get_activity_instance(
+    application_id: Id(Application),
+    instance_id: String
+  ) :: Request(EmbeddedActivityInstance) do
+    %Request{
+      method: "GET",
+      route: "/applications/{application_id}/activity-instances/{instance_id}",
+      path: "/applications/#{Id.show(application_id)}/activity-instances/#{Percent.encoded(instance_id)}"
+    }
+  end
+
+  pub fn upload_application_attachment(
+    application_id: Id(Application),
+    file: Upload
+  ) :: Request(ActivitiesAttachment) do
+    %Request{
+      method: "POST",
+      route: "/applications/{application_id}/attachment",
+      path: "/applications/#{Id.show(application_id)}/attachment",
+      body: Payload.file("file", file)
+    }
+  end
+
+  pub fn list_application_emojis(application_id: Id(Application)) :: Request(ListApplicationEmojis) do
+    %Request{
+      method: "GET",
+      route: "/applications/{application_id}/emojis",
+      path: "/applications/#{Id.show(application_id)}/emojis"
+    }
+  end
+
+  pub fn create_application_emoji(application_id: Id(Application), body: NewApplicationEmoji) :: Request(Emoji) do
+    %Request{
+      method: "POST",
+      route: "/applications/{application_id}/emojis",
+      path: "/applications/#{Id.show(application_id)}/emojis",
+      body: Payload.json(body)
+    }
+  end
+
+  pub fn get_application_emoji(application_id: Id(Application), emoji_id: Id(Emoji)) :: Request(Emoji) do
+    %Request{
+      method: "GET",
+      route: "/applications/{application_id}/emojis/{emoji_id}",
+      path: "/applications/#{Id.show(application_id)}/emojis/#{Id.show(emoji_id)}"
+    }
+  end
+
+  pub fn update_application_emoji(
+    application_id: Id(Application),
+    emoji_id: Id(Emoji),
+    body: ApplicationEmojiEdit
+  ) :: Request(Emoji) do
+    %Request{
+      method: "PATCH",
+      route: "/applications/{application_id}/emojis/{emoji_id}",
+      path: "/applications/#{Id.show(application_id)}/emojis/#{Id.show(emoji_id)}",
+      body: Payload.json(body)
+    }
+  end
+
+  pub fn delete_application_emoji(application_id: Id(Application), emoji_id: Id(Emoji)) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/applications/{application_id}/emojis/{emoji_id}",
+      path: "/applications/#{Id.show(application_id)}/emojis/#{Id.show(emoji_id)}"
+    }
+  end
+
+  pub fn get_application_role_connections_metadata(
+    application_id: Id(Application)
+  ) :: Request([RoleConnectionMetadata]) do
+    %Request{
+      method: "GET",
+      route: "/applications/{application_id}/role-connections/metadata",
+      path: "/applications/#{Id.show(application_id)}/role-connections/metadata",
+      empty: :list
+    }
+  end
+
+  pub fn update_application_role_connections_metadata(
+    application_id: Id(Application),
+    body: [NewRoleConnectionMetadata]
+  ) :: Request([RoleConnectionMetadata]) do
+    %Request{
+      method: "PUT",
+      route: "/applications/{application_id}/role-connections/metadata",
+      path: "/applications/#{Id.show(application_id)}/role-connections/metadata",
+      body: Payload.json(body),
+      empty: :list
+    }
+  end
+
+  pub fn get_application_user_role_connection(application_id: Id(Application)) :: Request(UserRoleConnection) do
+    %Request{
+      method: "GET",
+      route: "/users/@me/applications/{application_id}/role-connection",
+      path: "/users/@me/applications/#{Id.show(application_id)}/role-connection",
+      of_user: true
+    }
+  end
+
+  pub fn update_application_user_role_connection(
+    application_id: Id(Application),
+    body: UserRoleConnectionEdit
+  ) :: Request(UserRoleConnection) do
+    %Request{
+      method: "PUT",
+      route: "/users/@me/applications/{application_id}/role-connection",
+      path: "/users/@me/applications/#{Id.show(application_id)}/role-connection",
+      body: Payload.json(body),
+      of_user: true
+    }
+  end
+
+  pub fn delete_application_user_role_connection(application_id: Id(Application)) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/users/@me/applications/{application_id}/role-connection",
+      path: "/users/@me/applications/#{Id.show(application_id)}/role-connection",
+      of_user: true
+    }
+  end
+
+  pub fn get_identity_profile(
+    application_id: Id(Application),
+    user_id: Id(User),
+    provider_issued_user_id: String
+  ) :: Request(IdentityProfile) do
+    %Request{
+      method: "GET",
+      route: "/applications/{application_id}/users/{user_id}/identities/{provider_issued_user_id}/profile",
+      path: "/applications/#{Id.show(application_id)}/users/#{Id.show(user_id)}/identities/#{Percent.encoded(provider_issued_user_id)}/profile"
+    }
+  end
+
+  pub fn update_identity_profile(
+    application_id: Id(Application),
+    user_id: Id(User),
+    provider_issued_user_id: String,
+    body: IdentityProfileEdit
+  ) :: Request(IdentityProfile?) do
+    %Request{
+      method: "PATCH",
+      route: "/applications/{application_id}/users/{user_id}/identities/{provider_issued_user_id}/profile",
+      path: "/applications/#{Id.show(application_id)}/users/#{Id.show(user_id)}/identities/#{Percent.encoded(provider_issued_user_id)}/profile",
+      body: Payload.json(body),
+      empty: :maybe
+    }
+  end
+
+  pub fn list_application_identities(
+    user_id: Id(User),
+    application_id: Id(Application)
+  ) :: Request(ApplicationIdentities) do
+    %Request{
+      method: "GET",
+      route: "/users/{user_id}/application-identities/{application_id}",
+      path: "/users/#{Id.show(user_id)}/application-identities/#{Id.show(application_id)}"
+    }
+  end
+
+  pub fn find_application_identities(
+    application_id: Id(Application),
+    provider_type: String,
+    provider_issued_user_id: String,
+    provider_id: String? = nil
+  ) :: Request(ApplicationIdentities) do
+    %Request{
+      method: "GET",
+      route: "/applications/{application_id}/application-identities/{provider_type}/{provider_issued_user_id}",
+      path: "/applications/#{Id.show(application_id)}/application-identities/#{Percent.encoded(provider_type)}/#{Percent.encoded(provider_issued_user_id)}",
+      query: List.flatten([Query.text("provider_id", provider_id)])
+    }
+  end
+
+  pub fn delete_application_identity(
+    user_id: Id(User),
+    application_id: Id(Application),
+    provider_type: String,
+    provider_issued_user_id: String,
+    body: DeleteIdentityRequest
+  ) :: Request(Done) do
+    %Request{
+      method: "POST",
+      route: "/users/{user_id}/application-identities/{application_id}/{provider_type}/{provider_issued_user_id}/delete",
+      path: "/users/#{Id.show(user_id)}/application-identities/#{Id.show(application_id)}/#{Percent.encoded(provider_type)}/#{Percent.encoded(provider_issued_user_id)}/delete",
+      body: Payload.json(body)
+    }
+  end
+end

@@ -1,0 +1,330 @@
+from std.io import { Log }
+from std.text import { Json }
+from zycord.model import { Application, Guild, Id }
+from zycord.rest import { Applications, Payload, Request, Rest, RestError }
+
+# Registers commands, and only if they changed: Discord allows 200 creations per day.
+mod Registry do
+  pub struct Done do
+    application: Id(Application)
+    lines: [String]
+    ids: %{String => String}
+  end
+
+  pub type Change = {:added, String} | {:changed, String} | {:gone, String}
+
+  pub fn sync(
+    rest: Rest,
+    application: Id(Application)?,
+    guild: Id(Guild)?,
+    commands: [Declared]
+  ) :: Result(Done, String) do
+    with {:ok, id} <- known(rest, application),
+         {:ok, there} <- asked(rest, listing(id, guild)),
+         {:ok, wanted} <- written(CommandJson.all(commands), guild != nil) do
+      let changes = plan(there, wanted, guild != nil)
+
+      warned(changes)
+      if (changes == []) do
+        {:ok, %Done{application: id, lines: [], ids: ids(there)}}
+      else
+        with {:ok, now} <- asked(rest, setting(id, guild, wanted ++ others(there))) do
+          {:ok, %Done{application: id, lines: List.map(changes, fn one -> shown(one) end), ids: ids(now)}}
+        end
+      end
+    end
+  end
+
+  # Logged before removing, as another program may own it.
+  fn warned(changes: [Change]) :: :ok do
+    for (change in changes) do
+      case change do
+        {:gone, name} ->
+          Log.warning("commands: Discord has #{name}, which this program does not, and it is taken away now")
+
+        _ -> :ok
+      end
+    end
+    :ok
+  end
+
+  # Commands of other kinds, as the "Launch" of an Activity. Sent back unchanged, because the full list replaces the old
+  # one.
+  fn others(there: [Json.Value]) :: [Json.Value] do
+    List.flat_map(there, fn one ->
+      case one do
+        {:object, fields} when not ours?(one) ->
+          let kept = List.filter(Map.pairs(fields), fn pair ->
+            let {name, value} = pair
+
+            value != :null and List.member?(["id", "handler"] ++ own(), name)
+          end)
+
+          [{:object, Map.from_pairs(kept)}]
+
+        _ -> []
+      end
+    end)
+  end
+
+  # Slash and menu commands. No type means slash.
+  fn ours?(command: Json.Value) :: Bool do
+    case command do
+      {:object, fields} ->
+        case Map.get(fields, "type") do
+          {:int, kind} -> kind >= 1 and kind <= 3
+          _ -> true
+        end
+
+      _ -> false
+    end
+  end
+
+  pub fn look(rest: Rest, application: Id(Application)?, guild: Id(Guild)?) :: Result(Done, String) do
+    with {:ok, id} <- known(rest, application), {:ok, there} <- asked(rest, listing(id, guild)) do
+      {:ok, %Done{application: id, lines: [], ids: ids(there)}}
+    end
+  end
+
+  fn ids(there: [Json.Value]) :: %{String => String} do
+    Map.from_pairs(List.flat_map(Map.pairs(named(there)), fn pair ->
+      let {name, value} = pair
+
+      case value do
+        {:object, fields} ->
+          case Map.get(fields, "id") do
+            {:text, id} -> [{copy name, copy id}]
+            _ -> []
+          end
+
+        _ -> []
+      end
+    end))
+  end
+
+  fn known(rest: Rest, application: Id(Application)?) :: Result(Id(Application), String) do
+    if (application != nil) do
+      {:ok, application}
+    else
+      case Rest.ask(rest, Applications.get_my_application()) do
+        {:ok, own} -> {:ok, own.id}
+        {:error, why} -> {:error, "Discord did not say which app this is: #{RestError.show(why)}"}
+      end
+    end
+  end
+
+  fn asked(rest: Rest, request: Request(Json.Value)) :: Result([Json.Value], String) do
+    case Rest.ask(rest, request) do
+      {:ok, {:array, all}} -> {:ok, all}
+      {:ok, _} -> {:error, "the commands of Discord are not a list"}
+      {:error, why} -> {:error, "the commands were not registered: #{RestError.show(why)}"}
+    end
+  end
+
+  fn path(id: Id(Application), guild: Id(Guild)?) :: String do
+    let own = "/applications/#{Id.show(id)}"
+
+    if (guild == nil), do: own <> "/commands", else: own <> "/guilds/#{Id.show(guild)}/commands"
+  end
+
+  fn route(guild: Id(Guild)?) :: String do
+    if (guild == nil) do
+      "/applications/{application_id}/commands"
+    else
+      "/applications/{application_id}/guilds/{guild_id}/commands"
+    end
+  end
+
+  # As raw JSON, to compare everything.
+  fn listing(id: Id(Application), guild: Id(Guild)?) :: Request(Json.Value) do
+    %Request{method: "GET", route: route(guild), path: path(id, guild), query: [{"with_localizations", "true"}]}
+  end
+
+  fn setting(id: Id(Application), guild: Id(Guild)?, wanted: [Json.Value]) :: Request(Json.Value) do
+    %Request{method: "PUT", route: route(guild), path: path(id, guild), body: Payload.json(wanted)}
+  end
+
+  pub fn written(commands: [CommandJson], of_guild: Bool) :: Result([Json.Value], String) do
+    let whole = List.map(commands, fn one ->
+      if (of_guild), do: %CommandJson{one | contexts: nil, integration_types: nil}, else: one
+    end)
+
+    with {:ok, text} <- Json.encode(whole) do
+      case Json.decode(Json.Value, text) do
+        {:ok, {:array, all}} -> {:ok, all}
+        _ -> {:error, "the commands cannot be written"}
+      end
+    end
+  end
+
+  pub fn plan(there: [Json.Value], wanted: [Json.Value], of_guild: Bool) :: [Change] do
+    let before = named(List.filter(there, fn one -> ours?(one) end))
+    let after_that = named(wanted)
+    let gone = List.filter(Map.keys(before), fn name -> not Map.has?(after_that, name) end)
+    let rest = List.flat_map(Map.pairs(after_that), fn pair ->
+      let {name, value} = pair
+
+      compared(Map.get(before, name), copy name, value, of_guild)
+    end)
+
+    rest ++ List.map(gone, fn name -> {:gone, copy name} end)
+  end
+
+  fn compared(old: Json.Value?, name: String, wanted: Json.Value, of_guild: Bool) :: [Change] do
+    cond do
+      old == nil -> [{:added, name}]
+      same?(old, wanted, of_guild) -> []
+      true -> [{:changed, name}]
+    end
+  end
+
+  # With the kind, as two kinds may share a name.
+  fn named(commands: [Json.Value]) :: %{String => Json.Value} do
+    Map.from_pairs(List.flat_map(commands, fn one ->
+      case one do
+        {:object, fields} ->
+          let name = case Map.get(fields, "name") do
+            {:text, text} -> text
+            _ -> ""
+          end
+
+          case Map.get(fields, "type") do
+            {:int, 2} -> [{name <> " (menu of a user)", one}]
+            {:int, 3} -> [{name <> " (menu of a message)", one}]
+            _ -> [{"/" <> name, one}]
+          end
+
+        _ -> []
+      end
+    end))
+  end
+
+  fn shown(change: Change) :: String do
+    case change do
+      {:added, name} -> "added #{name}"
+      {:changed, name} -> "changed #{name}"
+      {:gone, name} -> "gone #{name}"
+    end
+  end
+
+  # Discord adds fields and omits defaults. Unset `contexts` come as null, but unset `integration_types` come as the
+  # default of the app, which is unknown here.
+  fn same?(there: Json.Value, wanted: Json.Value, of_guild: Bool) :: Bool do
+    let places = if (of_guild), do: ["contexts"], else: []
+    let installs = if (of_guild or not has?(wanted, "integration_types")), do: ["integration_types"], else: []
+
+    plain(there, places ++ installs) == plain(wanted, places ++ installs)
+  end
+
+  fn has?(value: Json.Value, name: String) :: Bool do
+    case value do
+      {:object, fields} -> Map.has?(fields, name)
+      _ -> false
+    end
+  end
+
+  # The fields that we control.
+  fn own() :: [String] do
+    [
+      "name",
+      "name_localizations",
+      "description",
+      "description_localizations",
+      "options",
+      "default_member_permissions",
+      "contexts",
+      "integration_types",
+      "nsfw",
+      "type",
+      "required",
+      "choices",
+      "channel_types",
+      "min_value",
+      "max_value",
+      "min_length",
+      "max_length",
+      "autocomplete",
+      "file_types",
+      "value"
+    ]
+  end
+
+  # A canonical text: sorted fields without defaults, and one form for each number.
+  fn plain(value: Json.Value, without: [String]) :: String do
+    case value do
+      {:object, fields} ->
+        let kept = List.filter(Map.pairs(fields), fn pair ->
+          let {name, inside} = pair
+
+          List.member?(own(), name) and not List.member?(without, name) and not usual?(name, inside)
+        end)
+        let sorted = List.sort(kept, fn a, b ->
+          let {one, _} = a
+          let {other, _} = b
+
+          String.before?(one, other)
+        end)
+
+        "{" <> String.join(List.map(sorted, fn pair ->
+          let {name, inside} = pair
+
+          if (String.ends_with?(name, "_localizations")) do
+            name <> spoken(inside)
+          else
+            name <> ":" <> plain(inside, without)
+          end
+        end), ",") <> "}"
+
+      # Their order does not matter.
+      {:array, all} when List.all?(all, fn one -> number?(one) end) ->
+        String.join(ordered(List.map(all, fn one -> plain(one, without) end)), ",")
+
+      {:array, all} -> "[" <> String.join(List.map(all, fn one -> plain(one, without) end), ",") <> "]"
+
+      {:int, n} -> "#{Float.from_int(n)}"
+
+      {:number, text} ->
+        let n = String.to_float(text)
+
+        if (n == nil), do: copy text, else: "#{n}"
+
+      {:text, text} -> Json.quoted_key(text)
+
+      other -> "#{other}"
+    end
+  end
+
+  fn ordered(texts: [String]) :: [String], do: List.sort(texts, fn a, b -> String.before?(a, b) end)
+
+  fn number?(value: Json.Value) :: Bool do
+    case value do
+      {:int, _} -> true
+      _ -> false
+    end
+  end
+
+  fn spoken(value: Json.Value) :: String do
+    case value do
+      {:object, all} ->
+        String.join(ordered(List.map(Map.pairs(all), fn pair ->
+          let {name, text} = pair
+
+          "#{name}=#{text}"
+        end)), ",")
+
+      _ -> ""
+    end
+  end
+
+  fn usual?(name: String, value: Json.Value) :: Bool do
+    case value do
+      :null -> true
+      {:bool, on} -> not on
+      {:array, []} -> name != "contexts" and name != "integration_types"
+      {:object, fields} -> Map.size(fields) == 0
+      {:int, 1} -> name == "type"
+      {:text, ""} -> name == "description"
+      _ -> false
+    end
+  end
+end

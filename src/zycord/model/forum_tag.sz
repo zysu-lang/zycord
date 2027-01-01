@@ -1,0 +1,37 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod ForumTag do
+  pub struct
+    id: Id(ForumTag),
+    name: String,
+    moderated: Bool,
+    emoji_id: Id(Emoji)?,
+    emoji_name: String?
+end
+
+impl Decode, for: ForumTag do
+  pub fn decode(inout d) do
+    var one = %ForumTag{id: Id.of(0), name: "", moderated: false, emoji_id: nil, emoji_name: nil}
+    var walk = Walk.start(&d, "ForumTag", ["id", "name", "moderated", "emoji_id", "emoji_name"], 7)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ForumTag, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.name = Walk.text(&walk, &d)
+        2 -> one.moderated = Walk.bool(&walk, &d)
+        3 -> one.emoji_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        _ -> one.emoji_name = Walk.maybe_text(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

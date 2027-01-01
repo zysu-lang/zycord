@@ -1,0 +1,29 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewTimeoutDetail do
+  pub struct @json(omit_nil: true)
+    duration_seconds: Int? = nil
+  derive Encode
+end
+
+impl Decode, for: NewTimeoutDetail do
+  pub fn decode(inout d) do
+    var one = %NewTimeoutDetail{}
+    var walk = Walk.start(&d, "NewTimeoutDetail", ["duration_seconds"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewTimeoutDetail, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.duration_seconds = Walk.maybe_int(&walk, &d)
+    end
+    :ok
+  end
+end

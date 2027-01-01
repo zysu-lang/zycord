@@ -1,0 +1,34 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode }
+
+mod Modal do
+  pub struct
+    custom_id: String,
+    title: String,
+    components: [ModalPart]
+  derive Encode
+end
+
+impl Decode, for: Modal do
+  pub fn decode(inout d) do
+    var one = %Modal{custom_id: "", title: "", components: []}
+    var walk = Walk.start(&d, "Modal", ["custom_id", "title", "components"], 7)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: Modal, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.custom_id = Walk.text(&walk, &d)
+        1 -> one.title = Walk.text(&walk, &d)
+        _ -> one.components = Walk.value(&walk, &d, one.components)
+      end
+    end
+    :ok
+  end
+end

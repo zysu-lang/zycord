@@ -1,0 +1,31 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod BulkBan do
+  pub struct
+    banned_users: [Id(User)],
+    failed_users: [Id(User)]
+end
+
+impl Decode, for: BulkBan do
+  pub fn decode(inout d) do
+    var one = %BulkBan{banned_users: [], failed_users: []}
+    var walk = Walk.start(&d, "BulkBan", ["banned_users", "failed_users"], 3)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: BulkBan, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.banned_users = Walk.value(&walk, &d, one.banned_users)
+        _ -> one.failed_users = Walk.value(&walk, &d, one.failed_users)
+      end
+    end
+    :ok
+  end
+end

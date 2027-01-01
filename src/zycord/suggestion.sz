@@ -1,0 +1,14 @@
+from std.text import { Json }
+
+# `name` is shown, and `value` is what the option gets.
+mod Suggestion do
+  pub struct
+    name: String,
+    value: Json.Value
+
+  pub fn text(name: String, value: String) :: Suggestion, do: %Suggestion{name: name, value: {:text, value}}
+
+  pub fn int(name: String, value: Int) :: Suggestion, do: %Suggestion{name: name, value: {:int, value}}
+
+  pub fn float(name: String, value: Float) :: Suggestion, do: %Suggestion{name: name, value: {:number, "#{value}"}}
+end

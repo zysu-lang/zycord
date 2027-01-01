@@ -1,0 +1,33 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod MessageReferenceType do
+  pub type MessageReferenceType = :default | {:unknown, Int}
+
+  pub fn code(value: MessageReferenceType) :: Int do
+    case value do
+      :default -> 0
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: MessageReferenceType do
+    case code do
+      0 -> :default
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: MessageReferenceType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, MessageReferenceType.code(value))
+end
+
+impl Decode, for: MessageReferenceType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, MessageReferenceType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

@@ -1,0 +1,31 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod WidgetSettings do
+  pub struct
+    enabled: Bool,
+    channel_id: Id(Channel)?
+end
+
+impl Decode, for: WidgetSettings do
+  pub fn decode(inout d) do
+    var one = %WidgetSettings{enabled: false, channel_id: nil}
+    var walk = Walk.start(&d, "WidgetSettings", ["enabled", "channel_id"], 1)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: WidgetSettings, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.enabled = Walk.bool(&walk, &d)
+        _ -> one.channel_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+      end
+    end
+    :ok
+  end
+end

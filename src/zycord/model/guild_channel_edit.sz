@@ -1,0 +1,47 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+
+mod GuildChannelEdit do
+  pub struct @json(name: "type", omit_nil: true)
+    kind: Change(ChannelType)? = nil,
+    @json(omit_nil: true)
+    name: String? = nil,
+    @json(omit_nil: true)
+    position: Change(Int)? = nil,
+    @json(omit_nil: true)
+    topic: Change(String)? = nil,
+    @json(omit_nil: true)
+    bitrate: Change(Int)? = nil,
+    @json(omit_nil: true)
+    user_limit: Change(Int)? = nil,
+    @json(omit_nil: true)
+    nsfw: Change(Bool)? = nil,
+    @json(omit_nil: true)
+    rate_limit_per_user: Change(Int)? = nil,
+    @json(omit_nil: true)
+    parent_id: Change(Id(Channel))? = nil,
+    @json(omit_nil: true)
+    permission_overwrites: Change([NewOverwrite])? = nil,
+    @json(omit_nil: true)
+    rtc_region: Change(String)? = nil,
+    @json(omit_nil: true)
+    video_quality_mode: Change(VideoQualityModes)? = nil,
+    @json(omit_nil: true)
+    default_auto_archive_duration: Change(ThreadAutoArchiveDuration)? = nil,
+    @json(omit_nil: true)
+    default_reaction_emoji: Change(NewDefaultReaction)? = nil,
+    @json(omit_nil: true)
+    default_thread_rate_limit_per_user: Change(Int)? = nil,
+    @json(omit_nil: true)
+    default_sort_order: Change(ThreadSortOrder)? = nil,
+    @json(omit_nil: true)
+    default_forum_layout: Change(ForumLayout)? = nil,
+    @json(omit_nil: true)
+    default_tag_setting: Change(ThreadSearchTagSetting)? = nil,
+    @json(omit_nil: true)
+    flags: Change(Flags(ChannelFlag))? = nil,
+    @json(omit_nil: true)
+    available_tags: Change([ForumTagEdit])? = nil
+  derive Encode
+end

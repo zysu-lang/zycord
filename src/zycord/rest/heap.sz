@@ -1,0 +1,46 @@
+# A pairing heap by number.
+mod Heap do
+  pub type Heap(t) = :empty | {:node, Int, t, [Heap(t)]}
+
+  pub fn first(heap: Heap(t)) :: {Int, t}? do
+    case heap do
+      :empty -> nil
+      {:node, number, value, _} -> {number, value}
+    end
+  end
+
+  pub fn put(sink heap: Heap(t), number: Int, value: t) :: Heap(t), do: joined({:node, number, value, []}, heap)
+
+  pub fn without_first(sink heap: Heap(t)) :: Heap(t) do
+    case heap do
+      :empty -> :empty
+      {:node, _, _, below} -> paired(below, [])
+    end
+  end
+
+  fn joined(sink one: Heap(t), sink other: Heap(t)) :: Heap(t) do
+    case {one, other} do
+      {:empty, _} -> other
+
+      {_, :empty} -> one
+
+      {{:node, a, x, below}, {:node, b, y, under}} ->
+        if (a <= b), do: {:node, a, x, [other | below]}, else: {:node, b, y, [one | under]}
+    end
+  end
+
+  fn paired(all: [Heap(t)], sink done: [Heap(t)]) :: Heap(t) do
+    case all do
+      [] -> gathered(done, :empty)
+      [one] -> gathered(done, one)
+      [one, two | rest] -> paired(rest, [joined(one, two) | done])
+    end
+  end
+
+  fn gathered(all: [Heap(t)], sink whole: Heap(t)) :: Heap(t) do
+    case all do
+      [] -> whole
+      [one | rest] -> gathered(rest, joined(one, whole))
+    end
+  end
+end

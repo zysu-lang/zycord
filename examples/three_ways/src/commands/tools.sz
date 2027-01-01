@@ -1,0 +1,10 @@
+from zycord import { Bot }
+from commands.games import { Dice }
+
+# By name: these modules, and the functions of this one.
+@Bot.group("tools", about: "Small things", commands: [Dice], category: "Tools")
+mod Tools do
+  # Says pong.
+  @Bot.command
+  pub fn ping() :: String, do: "pong"
+end

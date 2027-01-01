@@ -1,0 +1,288 @@
+from std.os.Processes import { ExitReason }
+from std.os import { Clock, Loan, Processes }
+
+# The process that applies the rate limits. Requests wait here, go to a worker, and their answers update the limits. One
+# that waits for its own limit does not hold up the rest.
+mod Gate do
+  pub type Message =
+    | {:ask, Request.Sent, Pid(Ask.Told), Loan}
+    | {:done, Int, Worker.Outcome}
+    | {:seen, Reply(Gate.Seen)}
+    | :close
+    | {:DOWN, AnyPid, ExitReason}
+
+  pub struct Seen do
+    waiting: Int
+    flying: Int
+    connections: Int
+    buckets: Int
+    # 401, 403 and 429 answers of the last ten minutes, which Discord limits.
+    invalid: Int
+    token_refused: Bool
+  end
+
+  pub struct Flight do
+    ask: Ask
+    worker: Pid(Worker.Message)
+    until: Int
+  end
+
+  # `limits` are passed beside it, to avoid copies.
+  pub struct
+    config: RestConfig,
+    me: Pid(Message),
+    flights: %{String => Flight} = %{},
+    idle: [Pid(Worker.Message)] = [],
+    workers: Int = 0,
+    asked: Int = 0
+
+  const ms: Int = 1000000
+
+  pub fn run(config: RestConfig) :: :ok receives Message do
+    open(%Gate{config: config, me: self()}, Limits.new(config.per_second, invalid: config.invalid))
+  end
+
+  fn open(gate: Gate, sink limits: Limits) :: :ok receives Message do
+    let wait = nap(gate, limits, Clock.monotonic_ns())
+
+    receive do
+      {:ask, request, asker, loan} ->
+        let now = Clock.monotonic_ns()
+        let until = now + gate.config.wait_ms * ms
+        let sent = whole(gate.config, request)
+        let ask = %Ask{request: sent, asker: asker, loan: loan, number: gate.asked + 1, until: until}
+
+        case refused(gate, limits, sent, now) do
+          nil -> moved(%Gate{gate | asked: ask.number}, Limits.joined(limits, ask, now))
+
+          why ->
+            answered(ask, {:error, why})
+            open(gate, limits)
+        end
+
+      {:done, number, outcome} ->
+        case Map.get(gate.flights, "#{number}") do
+          # Timed out before, and the caller was told.
+          nil -> open(gate, limits)
+
+          flight ->
+            let rested = %Gate{without(gate, flight) | idle: [flight.worker | gate.idle]}
+
+            moved(rested, judged(gate, limits, flight.ask, outcome, Clock.monotonic_ns()))
+        end
+
+      {:seen, asker} ->
+        reply asker, seen(gate, limits, Clock.monotonic_ns())
+        open(gate, limits)
+
+      {:DOWN, who, _} -> fallen(gate, limits, Processes.pid_key(who))
+
+      :close -> closing(gate, limits)
+    after
+      wait -> moved(gate, limits)
+    end
+  end
+
+  # ms until something can happen by itself. -1: no limit.
+  fn nap(gate: Gate, limits: Limits, now: Int) :: Int do
+    let first = List.min(List.map(Map.values(gate.flights), fn flight -> flight.until end))
+    let next = sooner(first, Limits.next_at(limits, now, free?(gate)))
+
+    case next do
+      nil -> -1
+      at -> Int.max((at - now + ms - 1) / ms, 0)
+    end
+  end
+
+  fn sooner(one: Int?, other: Int?) :: Int? do
+    cond do
+      one == nil -> other
+      other == nil -> one
+      true -> Int.min(one, other)
+    end
+  end
+
+  fn free?(gate: Gate) :: Bool, do: gate.idle != [] or gate.workers < gate.config.connections
+
+  # Without a token, the limit per address applies.
+  fn whole(config: RestConfig, request: Request.Sent) :: Request.Sent do
+    if (config.auth == :none), do: %Request{request | open: true}, else: request
+  end
+
+  fn refused(gate: Gate, limits: Limits, request: Request.Sent, now: Int) :: RestError? do
+    if (limits.waiting >= gate.config.waiting), do: :too_many_waiting, else: Limits.barred(limits, request, now)
+  end
+
+  fn moved(gate: Gate, sink limits: Limits) :: :ok receives Message do
+    let now = Clock.monotonic_ns()
+
+    case List.find(Map.values(gate.flights), fn flight -> now >= flight.until end) do
+      nil ->
+        let {next, left} = sent(gate, Limits.passed(limits, now), now)
+        let {rest, over} = Limits.without_told(left)
+
+        List.each(over, fn one ->
+          let {ask, why} = one
+
+          answered(ask, {:error, why})
+        end)
+        open(next, rest)
+
+      # Timed out. Kills the worker, as its connection is in an unknown state.
+      flight ->
+        Processes.kill(flight.worker)
+        moved(without(gate, flight), judged(gate, limits, flight.ask, {:unsure, {:io, :timeout}}, now))
+    end
+  end
+
+  fn without(gate: Gate, flight: Flight) :: Gate do
+    %Gate{gate | flights: Map.delete(copy gate.flights, "#{flight.ask.number}")}
+  end
+
+  fn sent(gate: Gate, sink limits: Limits, now: Int) :: {Gate, Limits} do
+    if (not free?(gate)) do
+      {gate, limits}
+    else
+      let {left, ask} = Limits.taken(limits, now)
+
+      case ask do
+        nil -> {gate, left}
+
+        # The caller ended, so it is not sent.
+        found when Processes.exit_reason(found.asker) != nil -> sent(gate, Limits.unsent(left, found, now), now)
+
+        found ->
+          let {ready, worker} = hired(gate)
+          let flight = %Flight{ask: found, worker: worker, until: now + time_of_try(gate.config)}
+
+          send worker, {:go, found.number, found.request}
+          sent(%Gate{ready | flights: Map.put(copy ready.flights, "#{found.number}", flight)}, left, now)
+      end
+    end
+  end
+
+  # Against a server that sends bytes forever.
+  fn time_of_try(config: RestConfig) :: Int, do: (config.connect_ms + config.request_ms) * ms
+
+  fn hired(gate: Gate) :: {Gate, Pid(Worker.Message)} do
+    case gate.idle do
+      [worker | rest] -> {%Gate{gate | idle: rest}, worker}
+
+      [] ->
+        let config = gate.config
+        let me = gate.me
+        let worker: Pid(Worker.Message) = spawn fn ->
+          Worker.run(config, fn number, outcome -> Processes.post(me, {:done, number, outcome}) end)
+        end
+
+        Processes.monitor(worker, me, fn who, why -> {:DOWN, who, why} end)
+        Processes.tie(worker, me)
+        {%Gate{gate | workers: gate.workers + 1}, worker}
+    end
+  end
+
+  # Ends a try: an answer, or another try.
+  fn judged(gate: Gate, sink limits: Limits, ask: Ask, outcome: Worker.Outcome, now: Int) :: Limits do
+    let get = ask.request.method == "GET"
+
+    case outcome do
+      {:answer, response} ->
+        let status = response.status
+        let known = Limits.heard(limits, ask, response, by_bot?(gate.config, ask.request), now)
+
+        cond do
+          # A 429 did not run, so it is retried, before later requests.
+          status == 429 and ask.refusals + 1 >= gate.config.refusals ->
+            let left = Limits.opens_in(known, ask, now)
+
+            failed(known, ask, {:limited, left})
+
+          status == 429 -> Limits.returned(known, %Ask{ask | refusals: ask.refusals + 1}, now)
+
+          status >= 500 and get -> again(gate.config, known, ask, {:server, status}, now)
+
+          status >= 500 -> failed(known, ask, {:server, status})
+
+          # Redirects are not followed, so that the token stays here.
+          status < 200 or (status >= 300 and status < 400) ->
+            failed(known, ask, {:refused, Refusal.elsewhere(status)})
+
+          status >= 400 -> failed(known, ask, {:refused, Refusal.read(status, response.body)})
+
+          true ->
+            answered(ask, {:ok, response})
+            known
+        end
+
+      {:unsent, why} -> again(gate.config, Limits.unsent(limits, ask, now), ask, {:unreachable, why}, now)
+
+      {:unsure, why} ->
+        let known = Limits.unheard(limits, ask, now)
+
+        if (get), do: again(gate.config, known, ask, {:unsure, why}, now), else: failed(known, ask, {:unsure, why})
+    end
+  end
+
+  fn by_bot?(config: RestConfig, request: Request.Sent) :: Bool do
+    case config.auth do
+      {:bot, _} -> not request.open and not request.of_user
+      _ -> false
+    end
+  end
+
+  fn failed(sink limits: Limits, ask: Ask, why: RestError) :: Limits do
+    answered(ask, {:error, why})
+    limits
+  end
+
+  # Retries after 250 ms, then 500 and so on.
+  fn again(config: RestConfig, sink limits: Limits, ask: Ask, why: RestError, now: Int) :: Limits do
+    let pause = 250 * ms * (1 <<< Int.min(ask.tries, 6))
+
+    if (ask.tries >= config.retries or now + pause > ask.until) do
+      failed(limits, ask, why)
+    else
+      Limits.returned(limits, %Ask{ask | tries: ask.tries + 1, not_before: now + pause}, now)
+    end
+  end
+
+  fn answered(ask: Ask, answer: Ask.Answer) :: :ok, do: Processes.post(ask.asker, {:answer, answer})
+
+  # If the worker crashed, its request may have run.
+  fn fallen(gate: Gate, sink limits: Limits, key: Int) :: :ok receives Message do
+    let left = %Gate{
+      gate | workers: gate.workers - 1,
+      idle: List.filter(gate.idle, fn worker -> Processes.pid_key(worker) != key end)
+    }
+
+    case List.find(Map.values(left.flights), fn flight -> Processes.pid_key(flight.worker) == key end) do
+      nil -> moved(left, limits)
+
+      flight ->
+        let now = Clock.monotonic_ns()
+
+        moved(without(left, flight), judged(left, limits, flight.ask, {:unsure, {:io, :closed}}, now))
+    end
+  end
+
+  fn seen(gate: Gate, limits: Limits, now: Int) :: Seen do
+    %Seen{
+      waiting: limits.waiting,
+      flying: Map.size(gate.flights),
+      connections: gate.workers,
+      buckets: Map.size(limits.buckets),
+      invalid: Limits.invalid(limits, now),
+      token_refused: limits.token_refused
+    }
+  end
+
+  # Waiting ones did not run; those on their way may have.
+  fn closing(gate: Gate, limits: Limits) :: :ok do
+    List.each(Limits.all(limits), fn ask -> answered(ask, {:error, :closed}) end)
+    List.each(Map.values(gate.flights), fn flight ->
+      answered(flight.ask, {:error, {:unsure, {:io, :closed}}})
+      Processes.kill(flight.worker)
+    end)
+    List.each(gate.idle, fn worker -> send worker, :leave end)
+  end
+end

@@ -1,0 +1,8 @@
+mod ShardsSeen do
+  pub struct
+    shards: Int,
+    # With a session, and with all guilds.
+    ready: Int,
+    complete: Int,
+    remaining: Int
+end

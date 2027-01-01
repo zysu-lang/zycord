@@ -1,0 +1,187 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.time import { Timestamptz }
+from zycord.model import {
+  Channel,
+  CreatedThread,
+  Entity,
+  ForumTag,
+  Id,
+  Message,
+  NewThreadFromMessage,
+  SortingOrder,
+  Thread,
+  ThreadList,
+  ThreadMember,
+  ThreadSearch,
+  ThreadSearchTagSetting,
+  ThreadSortingMode,
+  ThreadToCreate,
+  User
+}
+
+mod Threads do
+  pub fn create_thread_from_message(
+    channel_id: Id(Channel),
+    message_id: Id(Message),
+    body: NewThreadFromMessage,
+    reason: String? = nil
+  ) :: Request(Thread) do
+    %Request{
+      method: "POST",
+      route: "/channels/{channel_id}/messages/{message_id}/threads",
+      path: "/channels/#{Id.show(channel_id)}/messages/#{Id.show(message_id)}/threads",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn list_thread_members(
+    channel_id: Id(Channel),
+    with_member: Bool? = nil,
+    limit: Int? = nil,
+    after_id: Id(User)? = nil
+  ) :: Request([ThreadMember]) do
+    %Request{
+      method: "GET",
+      route: "/channels/{channel_id}/thread-members",
+      path: "/channels/#{Id.show(channel_id)}/thread-members",
+      query: List.flatten(
+        [Query.flag("with_member", with_member), Query.number("limit", limit), Query.id("after", after_id)]
+      )
+    }
+  end
+
+  pub fn join_thread(channel_id: Id(Channel)) :: Request(Done) do
+    %Request{
+      method: "PUT",
+      route: "/channels/{channel_id}/thread-members/@me",
+      path: "/channels/#{Id.show(channel_id)}/thread-members/@me"
+    }
+  end
+
+  pub fn leave_thread(channel_id: Id(Channel)) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/channels/{channel_id}/thread-members/@me",
+      path: "/channels/#{Id.show(channel_id)}/thread-members/@me"
+    }
+  end
+
+  pub fn get_thread_member(
+    channel_id: Id(Channel),
+    user_id: Id(User),
+    with_member: Bool? = nil
+  ) :: Request(ThreadMember) do
+    %Request{
+      method: "GET",
+      route: "/channels/{channel_id}/thread-members/{user_id}",
+      path: "/channels/#{Id.show(channel_id)}/thread-members/#{Id.show(user_id)}",
+      query: List.flatten([Query.flag("with_member", with_member)])
+    }
+  end
+
+  pub fn add_thread_member(channel_id: Id(Channel), user_id: Id(User)) :: Request(Done) do
+    %Request{
+      method: "PUT",
+      route: "/channels/{channel_id}/thread-members/{user_id}",
+      path: "/channels/#{Id.show(channel_id)}/thread-members/#{Id.show(user_id)}"
+    }
+  end
+
+  pub fn delete_thread_member(channel_id: Id(Channel), user_id: Id(User)) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/channels/{channel_id}/thread-members/{user_id}",
+      path: "/channels/#{Id.show(channel_id)}/thread-members/#{Id.show(user_id)}"
+    }
+  end
+
+  pub fn create_thread(
+    channel_id: Id(Channel),
+    body: ThreadToCreate,
+    reason: String? = nil
+  ) :: Request(CreatedThread) do
+    %Request{
+      method: "POST",
+      route: "/channels/{channel_id}/threads",
+      path: "/channels/#{Id.show(channel_id)}/threads",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn list_private_archived_threads(
+    channel_id: Id(Channel),
+    before: Timestamptz? = nil,
+    limit: Int? = nil
+  ) :: Request(ThreadList) do
+    %Request{
+      method: "GET",
+      route: "/channels/{channel_id}/threads/archived/private",
+      path: "/channels/#{Id.show(channel_id)}/threads/archived/private",
+      query: List.flatten([Query.time("before", before), Query.number("limit", limit)])
+    }
+  end
+
+  pub fn list_public_archived_threads(
+    channel_id: Id(Channel),
+    before: Timestamptz? = nil,
+    limit: Int? = nil
+  ) :: Request(ThreadList) do
+    %Request{
+      method: "GET",
+      route: "/channels/{channel_id}/threads/archived/public",
+      path: "/channels/#{Id.show(channel_id)}/threads/archived/public",
+      query: List.flatten([Query.time("before", before), Query.number("limit", limit)])
+    }
+  end
+
+  pub fn thread_search(
+    channel_id: Id(Channel),
+    name: String? = nil,
+    slop: Int? = nil,
+    min_id: Id(Entity)? = nil,
+    max_id: Id(Entity)? = nil,
+    tag: [Id(ForumTag)] = [],
+    tag_setting: ThreadSearchTagSetting? = nil,
+    archived: Bool? = nil,
+    sort_by: ThreadSortingMode? = nil,
+    sort_order: SortingOrder? = nil,
+    limit: Int? = nil,
+    offset: Int? = nil
+  ) :: Request(ThreadSearch) do
+    %Request{
+      method: "GET",
+      route: "/channels/{channel_id}/threads/search",
+      path: "/channels/#{Id.show(channel_id)}/threads/search",
+      query: List.flatten(
+        [
+          Query.text("name", name),
+          Query.number("slop", slop),
+          Query.id("min_id", min_id),
+          Query.id("max_id", max_id),
+          Query.ids("tag", tag),
+          Query.shown("tag_setting", tag_setting, fn one -> "#{ThreadSearchTagSetting.code(one)}" end),
+          Query.flag("archived", archived),
+          Query.shown("sort_by", sort_by, fn one -> "#{ThreadSortingMode.code(one)}" end),
+          Query.shown("sort_order", sort_order, fn one -> "#{SortingOrder.code(one)}" end),
+          Query.number("limit", limit),
+          Query.number("offset", offset)
+        ]
+      )
+    }
+  end
+
+  pub fn list_my_private_archived_threads(
+    channel_id: Id(Channel),
+    before_id: Id(Channel)? = nil,
+    limit: Int? = nil
+  ) :: Request(ThreadList) do
+    %Request{
+      method: "GET",
+      route: "/channels/{channel_id}/users/@me/threads/archived/private",
+      path: "/channels/#{Id.show(channel_id)}/users/@me/threads/archived/private",
+      query: List.flatten([Query.id("before", before_id), Query.number("limit", limit)])
+    }
+  end
+end

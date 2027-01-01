@@ -1,0 +1,37 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod EmbeddedActivityLocationKind do
+  pub type EmbeddedActivityLocationKind = :guild_channel | :private_channel | :party | {:unknown, String}
+
+  pub fn code(value: EmbeddedActivityLocationKind) :: String do
+    case value do
+      :guild_channel -> "gc"
+      :private_channel -> "pc"
+      :party -> "party"
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: String) :: EmbeddedActivityLocationKind do
+    case code do
+      "gc" -> :guild_channel
+      "pc" -> :private_channel
+      "party" -> :party
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: EmbeddedActivityLocationKind do
+  pub fn encode(value, inout e), do: Encoder.string(&e, EmbeddedActivityLocationKind.code(value))
+end
+
+impl Decode, for: EmbeddedActivityLocationKind do
+  pub fn decode(inout d) do
+    case Decoder.string(&d) do
+      {:ok, code} -> {:ok, EmbeddedActivityLocationKind.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

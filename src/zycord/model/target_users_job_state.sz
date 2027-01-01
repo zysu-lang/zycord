@@ -1,0 +1,39 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod TargetUsersJobState do
+  pub type TargetUsersJobState = :unspecified | :processing | :completed | :failed | {:unknown, Int}
+
+  pub fn code(value: TargetUsersJobState) :: Int do
+    case value do
+      :unspecified -> 0
+      :processing -> 1
+      :completed -> 2
+      :failed -> 3
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: TargetUsersJobState do
+    case code do
+      0 -> :unspecified
+      1 -> :processing
+      2 -> :completed
+      3 -> :failed
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: TargetUsersJobState do
+  pub fn encode(value, inout e), do: Encoder.int(&e, TargetUsersJobState.code(value))
+end
+
+impl Decode, for: TargetUsersJobState do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, TargetUsersJobState.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

@@ -1,0 +1,196 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from zycord.model import {
+  Emoji,
+  EmojiEdit,
+  Guild,
+  GuildSticker,
+  Id,
+  ListGuildSoundboardSounds,
+  NewEmoji,
+  NewSoundboardSound,
+  NewSticker,
+  SoundboardSound,
+  SoundboardSoundEdit,
+  Sticker,
+  StickerEdit,
+  StickerPack,
+  StickerPackCollection
+}
+
+mod Expressions do
+  pub fn list_guild_emojis(guild_id: Id(Guild)) :: Request([Emoji]) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/emojis",
+      path: "/guilds/#{Id.show(guild_id)}/emojis",
+      empty: :list
+    }
+  end
+
+  pub fn create_guild_emoji(guild_id: Id(Guild), body: NewEmoji, reason: String? = nil) :: Request(Emoji) do
+    %Request{
+      method: "POST",
+      route: "/guilds/{guild_id}/emojis",
+      path: "/guilds/#{Id.show(guild_id)}/emojis",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn get_guild_emoji(guild_id: Id(Guild), emoji_id: Id(Emoji)) :: Request(Emoji) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/emojis/{emoji_id}",
+      path: "/guilds/#{Id.show(guild_id)}/emojis/#{Id.show(emoji_id)}"
+    }
+  end
+
+  pub fn update_guild_emoji(
+    guild_id: Id(Guild),
+    emoji_id: Id(Emoji),
+    body: EmojiEdit,
+    reason: String? = nil
+  ) :: Request(Emoji) do
+    %Request{
+      method: "PATCH",
+      route: "/guilds/{guild_id}/emojis/{emoji_id}",
+      path: "/guilds/#{Id.show(guild_id)}/emojis/#{Id.show(emoji_id)}",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn delete_guild_emoji(guild_id: Id(Guild), emoji_id: Id(Emoji), reason: String? = nil) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/guilds/{guild_id}/emojis/{emoji_id}",
+      path: "/guilds/#{Id.show(guild_id)}/emojis/#{Id.show(emoji_id)}",
+      reason: reason
+    }
+  end
+
+  pub fn list_guild_soundboard_sounds(guild_id: Id(Guild)) :: Request(ListGuildSoundboardSounds) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/soundboard-sounds",
+      path: "/guilds/#{Id.show(guild_id)}/soundboard-sounds"
+    }
+  end
+
+  pub fn create_guild_soundboard_sound(
+    guild_id: Id(Guild),
+    body: NewSoundboardSound,
+    reason: String? = nil
+  ) :: Request(SoundboardSound) do
+    %Request{
+      method: "POST",
+      route: "/guilds/{guild_id}/soundboard-sounds",
+      path: "/guilds/#{Id.show(guild_id)}/soundboard-sounds",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn get_guild_soundboard_sound(guild_id: Id(Guild), sound_id: Id(SoundboardSound)) :: Request(SoundboardSound) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/soundboard-sounds/{sound_id}",
+      path: "/guilds/#{Id.show(guild_id)}/soundboard-sounds/#{Id.show(sound_id)}"
+    }
+  end
+
+  pub fn update_guild_soundboard_sound(
+    guild_id: Id(Guild),
+    sound_id: Id(SoundboardSound),
+    body: SoundboardSoundEdit,
+    reason: String? = nil
+  ) :: Request(SoundboardSound) do
+    %Request{
+      method: "PATCH",
+      route: "/guilds/{guild_id}/soundboard-sounds/{sound_id}",
+      path: "/guilds/#{Id.show(guild_id)}/soundboard-sounds/#{Id.show(sound_id)}",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn delete_guild_soundboard_sound(
+    guild_id: Id(Guild),
+    sound_id: Id(SoundboardSound),
+    reason: String? = nil
+  ) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/guilds/{guild_id}/soundboard-sounds/{sound_id}",
+      path: "/guilds/#{Id.show(guild_id)}/soundboard-sounds/#{Id.show(sound_id)}",
+      reason: reason
+    }
+  end
+
+  pub fn list_guild_stickers(guild_id: Id(Guild)) :: Request([GuildSticker]) do
+    %Request{method: "GET", route: "/guilds/{guild_id}/stickers", path: "/guilds/#{Id.show(guild_id)}/stickers"}
+  end
+
+  pub fn create_guild_sticker(
+    guild_id: Id(Guild),
+    body: NewSticker,
+    file: Upload,
+    reason: String? = nil
+  ) :: Request(GuildSticker) do
+    %Request{
+      method: "POST",
+      route: "/guilds/{guild_id}/stickers",
+      path: "/guilds/#{Id.show(guild_id)}/stickers",
+      body: Payload.fields(body, "file", file),
+      reason: reason
+    }
+  end
+
+  pub fn get_guild_sticker(guild_id: Id(Guild), sticker_id: Id(Sticker)) :: Request(GuildSticker) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/stickers/{sticker_id}",
+      path: "/guilds/#{Id.show(guild_id)}/stickers/#{Id.show(sticker_id)}"
+    }
+  end
+
+  pub fn update_guild_sticker(
+    guild_id: Id(Guild),
+    sticker_id: Id(Sticker),
+    body: StickerEdit,
+    reason: String? = nil
+  ) :: Request(GuildSticker) do
+    %Request{
+      method: "PATCH",
+      route: "/guilds/{guild_id}/stickers/{sticker_id}",
+      path: "/guilds/#{Id.show(guild_id)}/stickers/#{Id.show(sticker_id)}",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn delete_guild_sticker(guild_id: Id(Guild), sticker_id: Id(Sticker), reason: String? = nil) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/guilds/{guild_id}/stickers/{sticker_id}",
+      path: "/guilds/#{Id.show(guild_id)}/stickers/#{Id.show(sticker_id)}",
+      reason: reason
+    }
+  end
+
+  pub fn get_soundboard_default_sounds() :: Request([SoundboardSound]) do
+    %Request{method: "GET", route: "/soundboard-default-sounds", path: "/soundboard-default-sounds"}
+  end
+
+  pub fn list_sticker_packs() :: Request(StickerPackCollection) do
+    %Request{method: "GET", route: "/sticker-packs", path: "/sticker-packs"}
+  end
+
+  pub fn get_sticker_pack(pack_id: Id(StickerPack)) :: Request(StickerPack) do
+    %Request{method: "GET", route: "/sticker-packs/{pack_id}", path: "/sticker-packs/#{Id.show(pack_id)}"}
+  end
+
+  pub fn get_sticker(sticker_id: Id(Sticker)) :: Request(Sticker) do
+    %Request{method: "GET", route: "/stickers/{sticker_id}", path: "/stickers/#{Id.show(sticker_id)}"}
+  end
+end

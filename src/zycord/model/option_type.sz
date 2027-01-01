@@ -1,0 +1,61 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod OptionType do
+  pub type OptionType = :sub_command | :sub_command_group | :string
+    # Between -2^53 and 2^53.
+    | :integer | :boolean | :user
+    # Any kind of channel, also categories.
+    | :channel | :role
+    # A user or a role.
+    | :mentionable
+    # Between -2^53 and 2^53.
+    | :number | :attachment | {:unknown, Int}
+
+  pub fn code(value: OptionType) :: Int do
+    case value do
+      :sub_command -> 1
+      :sub_command_group -> 2
+      :string -> 3
+      :integer -> 4
+      :boolean -> 5
+      :user -> 6
+      :channel -> 7
+      :role -> 8
+      :mentionable -> 9
+      :number -> 10
+      :attachment -> 11
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: OptionType do
+    case code do
+      1 -> :sub_command
+      2 -> :sub_command_group
+      3 -> :string
+      4 -> :integer
+      5 -> :boolean
+      6 -> :user
+      7 -> :channel
+      8 -> :role
+      9 -> :mentionable
+      10 -> :number
+      11 -> :attachment
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: OptionType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, OptionType.code(value))
+end
+
+impl Decode, for: OptionType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, OptionType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

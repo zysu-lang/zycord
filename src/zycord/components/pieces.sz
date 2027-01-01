@@ -1,0 +1,40 @@
+# The name and values of a component: a text, or a tuple as {"vote", 7, "yes"}.
+protocol Pieces do
+  fn all(value: self) :: [String]
+end
+
+impl Pieces, for: String do
+  fn all(value), do: [copy value]
+end
+
+impl Pieces, for: {String, a} when a: Piece do
+  fn all(value) do
+    let {name, one} = value
+
+    [copy name, Piece.write(one)]
+  end
+end
+
+impl Pieces, for: {String, a, b} when a: Piece, b: Piece do
+  fn all(value) do
+    let {name, one, two} = value
+
+    [copy name, Piece.write(one), Piece.write(two)]
+  end
+end
+
+impl Pieces, for: {String, a, b, c} when a: Piece, b: Piece, c: Piece do
+  fn all(value) do
+    let {name, one, two, three} = value
+
+    [copy name, Piece.write(one), Piece.write(two), Piece.write(three)]
+  end
+end
+
+impl Pieces, for: {String, a, b, c, d} when a: Piece, b: Piece, c: Piece, d: Piece do
+  fn all(value) do
+    let {name, one, two, three, four} = value
+
+    [copy name, Piece.write(one), Piece.write(two), Piece.write(three), Piece.write(four)]
+  end
+end

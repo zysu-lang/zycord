@@ -1,0 +1,20 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+mod SkuFlag do
+  pub type SkuFlag = :available | :guild_subscription | :user_subscription
+end
+
+impl Flag, for: SkuFlag do
+  pub fn bit(flag) do
+    case flag do
+      :available -> 2
+      :guild_subscription -> 7
+      :user_subscription -> 8
+    end
+  end
+
+  pub fn all(type self) do
+    [:available, :guild_subscription, :user_subscription]
+  end
+
+  pub fn text?(type self), do: false
+end

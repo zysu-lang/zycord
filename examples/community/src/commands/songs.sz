@@ -1,0 +1,51 @@
+from servers import { Music }
+from zycord import { Bot, Context }
+from zycord.model import { Guild, Id }
+from zycord.processes import { Rooms }
+
+@Bot.group("music", about: "Songs in this server", names: [{:pt_br, "musica"}], category: "Fun")
+mod Songs do
+  # Puts a song at the end of the queue.
+  @Bot.command(where: [:server], cooldown: {5, 60000, :user})
+  pub fn play(
+    # The name of the song.
+    @Bot.option(max: 80, suggest: Songs.known) song: String,
+    @Bot.context here: Context,
+    @Bot.asks(Music.rooms) music: Rooms(Id(Guild), Music.Msg)
+  ) :: {:ok, String} | {:error, :server_busy} do
+    case here.guild do
+      nil -> {:error, :server_busy}
+
+      guild ->
+        case Rooms.request(music, guild, fn asker -> {:add, song, asker} end) do
+          {:ok, place} -> {:ok, "#{song} is number #{place}."}
+          {:error, _} -> {:error, :server_busy}
+        end
+    end
+  end
+
+  # What is in the queue.
+  @Bot.command(where: [:server])
+  pub fn queue(
+    @Bot.context here: Context,
+    @Bot.asks(Music.rooms) music: Rooms(Id(Guild), Music.Msg)
+  ) :: {:ok, String} | {:error, :nothing_plays | :server_busy} do
+    case here.guild do
+      nil -> {:error, :server_busy}
+
+      guild ->
+        case Rooms.request(music, guild, fn asker -> {:all, asker} end) do
+          {:ok, []} -> {:error, :nothing_plays}
+          {:ok, songs} -> {:ok, String.join(songs, "\n")}
+          {:error, _} -> {:error, :server_busy}
+        end
+    end
+  end
+
+  @Bot.suggests
+  pub fn known(@Bot.typed text: String) :: [String] do
+    let songs = ["Aquarela", "Asa Branca", "Construção", "Garota de Ipanema", "Trem das Onze"]
+
+    List.filter(songs, fn song -> String.contains?(String.lower(song), String.lower(text)) end)
+  end
+end

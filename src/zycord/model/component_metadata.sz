@@ -1,0 +1,48 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod ComponentMetadata do
+  pub struct
+    id: Id(Interaction),
+    kind: InteractionType = :message_component,
+    user: User? = nil,
+    authorizing_integration_owners: %{String => Id(Entity)},
+    original_response_message_id: Id(Message)? = nil,
+    interacted_message_id: Id(Message)
+end
+
+impl Decode, for: ComponentMetadata do
+  pub fn decode(inout d) do
+    var one = %ComponentMetadata{
+      id: Id.of(0),
+      authorizing_integration_owners: Map.new(),
+      interacted_message_id: Id.of(0)
+    }
+    var walk = Walk.start(
+      &d,
+      "ComponentMetadata",
+      ["id", "type", "user", "authorizing_integration_owners", "original_response_message_id", "interacted_message_id"],
+      41
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ComponentMetadata, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.kind = InteractionType.of(Walk.int(&walk, &d))
+        2 -> one.user = Walk.maybe(&walk, &d)
+        3 -> one.authorizing_integration_owners = Walk.value(&walk, &d, one.authorizing_integration_owners)
+        4 -> one.original_response_message_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        _ -> one.interacted_message_id = %Id{number: Walk.id(&walk, &d)}
+      end
+    end
+    :ok
+  end
+end

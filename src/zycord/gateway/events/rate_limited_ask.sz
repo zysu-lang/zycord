@@ -1,0 +1,9 @@
+from std.codec import { Decode }
+from zycord.model import { Guild, Id }
+
+mod RateLimitedAsk do
+  pub struct
+    guild_id: Id(Guild)? = nil,
+    nonce: String? = nil
+  derive Decode
+end

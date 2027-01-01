@@ -1,0 +1,57 @@
+from zycord.gateway import { GatewayError, Sharding }
+
+# Parses ZYCORD_SHARDS: "auto", "8", or the shards of this machine, "0,1,2/16" or "0-3/16".
+mod ShardText do
+  pub fn read(text: String) :: Result(Sharding, String) do
+    case String.split_once(String.trim(text), "/") do
+      nil when text == "auto" or text == "" ->
+        {:ok, :auto}
+
+      nil ->
+        case String.to_int(String.trim(text)) do
+          nil -> {:error, wrong(text)}
+          n -> checked({:all, n})
+        end
+
+      {part, count} ->
+        let numbers = List.map(String.split(part, ","), fn one -> span(String.trim(one)) end)
+        let whole = String.to_int(String.trim(count))
+
+        if (whole == nil or List.any?(numbers, fn one -> one == nil end)) do
+          {:error, wrong(text)}
+        else
+          checked({List.flat_map(numbers, fn one -> if (one == nil), do: [], else: one end), whole})
+        end
+    end
+  end
+
+  fn wrong(text: String) :: String, do: "\"#{text}\" says no shards: write auto, 8, or 0,1,2/16"
+
+  fn span(text: String) :: [Int]? do
+    case String.split_once(text, "-") do
+      nil ->
+        let n = String.to_int(text)
+
+        if (n == nil), do: nil, else: [n]
+
+      {first, last} ->
+        let a = String.to_int(first)
+        let b = String.to_int(last)
+
+        if (a == nil or b == nil or a > b or b > 100000), do: nil, else: List.range(a, b + 1)
+    end
+  end
+
+  fn checked(sharding: Sharding) :: Result(Sharding, String) do
+    let why = fault(sharding)
+
+    if (why == nil), do: {:ok, sharding}, else: {:error, why}
+  end
+
+  pub fn fault(sharding: Sharding) :: String? do
+    case Sharding.chosen(sharding, 1) do
+      {:ok, _} -> nil
+      {:error, why} -> GatewayError.show(why)
+    end
+  end
+end

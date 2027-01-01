@@ -1,0 +1,134 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from zycord.model import {
+  Channel,
+  Guild,
+  Id,
+  Invite,
+  InviteToCreate,
+  Message,
+  ScheduledEvent,
+  TargetUsersJobStatus,
+  User,
+  UsersToAdd,
+  UsersToRemove
+}
+
+mod Invites do
+  pub fn list_channel_invites(channel_id: Id(Channel)) :: Request([Invite?]) do
+    %Request{
+      method: "GET",
+      route: "/channels/{channel_id}/invites",
+      path: "/channels/#{Id.show(channel_id)}/invites",
+      empty: :list
+    }
+  end
+
+  pub fn create_channel_invite(
+    channel_id: Id(Channel),
+    body: InviteToCreate,
+    reason: String? = nil
+  ) :: Request(Invite?) do
+    %Request{
+      method: "POST",
+      route: "/channels/{channel_id}/invites",
+      path: "/channels/#{Id.show(channel_id)}/invites",
+      body: Payload.json(body),
+      reason: reason,
+      empty: :maybe
+    }
+  end
+
+  pub fn list_guild_invites(guild_id: Id(Guild)) :: Request([Invite?]) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/invites",
+      path: "/guilds/#{Id.show(guild_id)}/invites",
+      empty: :list
+    }
+  end
+
+  pub fn invite_resolve(
+    code: String,
+    with_counts: Bool? = nil,
+    guild_scheduled_event_id: Id(ScheduledEvent)? = nil,
+    target_channel_id: Id(Channel)? = nil,
+    target_message_id: Id(Message)? = nil
+  ) :: Request(Invite) do
+    %Request{
+      method: "GET",
+      route: "/invites/{code}",
+      path: "/invites/#{Percent.encoded(code)}",
+      query: List.flatten(
+        [
+          Query.flag("with_counts", with_counts),
+          Query.id("guild_scheduled_event_id", guild_scheduled_event_id),
+          Query.id("target_channel_id", target_channel_id),
+          Query.id("target_message_id", target_message_id)
+        ]
+      )
+    }
+  end
+
+  pub fn invite_revoke(code: String, reason: String? = nil) :: Request(Invite) do
+    %Request{method: "DELETE", route: "/invites/{code}", path: "/invites/#{Percent.encoded(code)}", reason: reason}
+  end
+
+  pub fn get_invite_target_users(code: String) :: Request(Download) do
+    %Request{
+      method: "GET",
+      route: "/invites/{code}/target-users",
+      path: "/invites/#{Percent.encoded(code)}/target-users"
+    }
+  end
+
+  pub fn update_invite_target_users(code: String, target_users: Upload) :: Request(Done) do
+    %Request{
+      method: "PUT",
+      route: "/invites/{code}/target-users",
+      path: "/invites/#{Percent.encoded(code)}/target-users",
+      body: Payload.file("target_users_file", target_users)
+    }
+  end
+
+  pub fn bulk_add_invite_target_users(code: String, body: UsersToAdd) :: Request(Done) do
+    %Request{
+      method: "POST",
+      route: "/invites/{code}/target-users/bulk-add",
+      path: "/invites/#{Percent.encoded(code)}/target-users/bulk-add",
+      body: Payload.json(body)
+    }
+  end
+
+  pub fn bulk_remove_invite_target_users(code: String, body: UsersToRemove) :: Request(Done) do
+    %Request{
+      method: "POST",
+      route: "/invites/{code}/target-users/bulk-delete",
+      path: "/invites/#{Percent.encoded(code)}/target-users/bulk-delete",
+      body: Payload.json(body)
+    }
+  end
+
+  pub fn get_invite_target_users_job_status(code: String) :: Request(TargetUsersJobStatus) do
+    %Request{
+      method: "GET",
+      route: "/invites/{code}/target-users/job-status",
+      path: "/invites/#{Percent.encoded(code)}/target-users/job-status"
+    }
+  end
+
+  pub fn add_invite_target_user(code: String, user_id: Id(User)) :: Request(Done) do
+    %Request{
+      method: "PUT",
+      route: "/invites/{code}/target-users/{user_id}",
+      path: "/invites/#{Percent.encoded(code)}/target-users/#{Id.show(user_id)}"
+    }
+  end
+
+  pub fn remove_invite_target_user(code: String, user_id: Id(User)) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/invites/{code}/target-users/{user_id}",
+      path: "/invites/#{Percent.encoded(code)}/target-users/#{Id.show(user_id)}"
+    }
+  end
+end

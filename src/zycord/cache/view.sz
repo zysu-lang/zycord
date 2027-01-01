@@ -1,0 +1,170 @@
+from std.time import { Timestamptz }
+from zycord.model import {
+  Channel,
+  Emoji,
+  Guild,
+  GuildChannel,
+  GuildSticker,
+  Id,
+  Member,
+  Role,
+  Sticker,
+  Thread,
+  User,
+  VoiceState
+}
+
+# An immutable snapshot of a server: everything in it is from the same moment, and reading it asks nobody.
+mod View do
+  pub struct
+    key: Int,
+    stamp: Stamp,
+    # From a lost session: the server has not come again.
+    old: Bool = false,
+    # Discord reports an outage.
+    away: Bool = false,
+    # nil when the cache does not keep `:servers`.
+    info: String? = nil,
+    joined_at: Timestamptz? = nil,
+    member_count: Int = 0,
+    # The last members who left, because Discord may report them twice.
+    left: [Int] = [],
+    me: Int = 0,
+    # The bot as a member, kept even without `:members`. Until `me` is known, all bots.
+    bots: Pages,
+    channels: Pages,
+    threads: Pages,
+    roles: Pages,
+    emojis: Pages,
+    stickers: Pages,
+    voice: Pages
+
+  pub fn empty(key: Int, stamp: Stamp) :: View do
+    let none = Pages.new()
+
+    %View{
+      key: key,
+      stamp: stamp,
+      bots: none,
+      channels: none,
+      threads: none,
+      roles: none,
+      emojis: none,
+      stickers: none,
+      voice: none
+    }
+  end
+
+  pub fn guild_id(view: View) :: Id(Guild), do: Key.id(view.key)
+
+  pub fn fresh?(view: View) :: Bool, do: not view.old and not view.away
+
+  # With roles, emojis and stickers. nil when the cache does not keep `:servers`.
+  pub fn guild(view: View) :: Guild? do
+    let info = view.info
+
+    if (info == nil) do
+      nil
+    else
+      case Thing.read(Guild, %Thing{key: view.key, guild: view.key, text: info}) do
+        {:ok, guild} -> %Guild{guild | roles: roles(view), emojis: emojis(view), stickers: stickers(view)}
+        {:error, _} -> nil
+      end
+    end
+  end
+
+  pub fn thing(view: View, all: Pages, key: Int) :: Thing? do
+    case Pages.get(all, key) do
+      nil -> nil
+      text -> %Thing{key: key, guild: view.key, text: text}
+    end
+  end
+
+  pub fn things(view: View, all: Pages) :: [Thing] do
+    List.reverse(Pages.fold(all, [], fn key, text, some -> [%Thing{key: key, guild: view.key, text: text} | some] end))
+  end
+
+  fn every(view: View, all: Pages, read: (Thing) -> t?) :: [t] do
+    List.flat_map(things(view, all), fn thing ->
+      let value = read(thing)
+
+      if (value == nil), do: [], else: [value]
+    end)
+  end
+
+  pub fn channel(view: View, id: Id(Channel)) :: GuildChannel? do
+    case thing(view, view.channels, Key.of(id)) do
+      nil -> nil
+      found -> Thing.channel(found)
+    end
+  end
+
+  pub fn channels(view: View) :: [GuildChannel], do: every(view, view.channels, &Thing.channel/1)
+
+  pub fn thread(view: View, id: Id(Channel)) :: Thread? do
+    case thing(view, view.threads, Key.of(id)) do
+      nil -> nil
+      found -> Thing.thread(found)
+    end
+  end
+
+  pub fn threads(view: View) :: [Thread], do: every(view, view.threads, &Thing.thread/1)
+
+  pub fn role(view: View, id: Id(Role)) :: Role? do
+    case thing(view, view.roles, Key.of(id)) do
+      nil -> nil
+      found -> Thing.role(found)
+    end
+  end
+
+  pub fn roles(view: View) :: [Role] do
+    List.sort(every(view, view.roles, &Thing.role/1), fn a, b ->
+      a.position < b.position or (a.position == b.position and Key.of(a.id) < Key.of(b.id))
+    end)
+  end
+
+  pub fn emoji(view: View, id: Id(Emoji)) :: Emoji? do
+    case thing(view, view.emojis, Key.of(id)) do
+      nil -> nil
+      found -> Thing.emoji(found)
+    end
+  end
+
+  pub fn emojis(view: View) :: [Emoji], do: every(view, view.emojis, &Thing.emoji/1)
+
+  pub fn sticker(view: View, id: Id(Sticker)) :: GuildSticker? do
+    case thing(view, view.stickers, Key.of(id)) do
+      nil -> nil
+      found -> Thing.sticker(found)
+    end
+  end
+
+  pub fn stickers(view: View) :: [GuildSticker], do: every(view, view.stickers, &Thing.sticker/1)
+
+  pub fn voice(view: View, user: Id(User)) :: VoiceState? do
+    case thing(view, view.voice, Key.of(user)) do
+      nil -> nil
+      found -> Thing.voice(found)
+    end
+  end
+
+  pub fn voices(view: View) :: [VoiceState], do: every(view, view.voice, &Thing.voice/1)
+
+  # Without deleted roles: Discord does not resend members when a role goes.
+  pub fn member(view: View, thing: Thing) :: Member? do
+    let member = Thing.member(thing)
+
+    if (member == nil or Pages.size(view.roles) == 0) do
+      member
+    else
+      %Member{member | roles: List.filter(member.roles, fn id -> Pages.has?(view.roles, Key.of(id)) end)}
+    end
+  end
+
+  pub fn places(view: View) :: [Int] do
+    let all = Pages.keys(view.channels) ++ Pages.keys(view.threads) ++ Pages.keys(view.roles) ++
+      Pages.keys(view.emojis) ++ Pages.keys(view.stickers)
+
+    List.filter(all, fn key -> key != view.key end)
+  end
+end

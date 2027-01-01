@@ -1,0 +1,52 @@
+# Discord's rules for names and descriptions.
+mod NameRules do
+  pub fn chat_fault(name: String) :: String? do
+    let size = String.length(name)
+    let signs = String.chars(name)
+
+    cond do
+      size == 0 or size > 32 -> "the name \"#{name}\" has #{size} characters, and Discord takes 1 to 32"
+
+      List.any?(signs, fn sign -> not taken?(sign) end) ->
+        "the name \"#{name}\" has a sign that Discord does not take: write only letters, numbers, - and _"
+
+      List.any?(signs, fn sign -> capital?(sign) end) ->
+        "the name \"#{name}\" has capital letters, and Discord takes only small ones"
+
+      true -> nil
+    end
+  end
+
+  fn taken?(sign: String) :: Bool do
+    let byte = String.byte_at(sign, 0)
+
+    if (byte >= 128) do
+      NameSigns.letter?(sign)
+    else
+      (byte >= 97 and byte <= 122) or (byte >= 48 and byte <= 57) or byte == 45 or byte == 95 or capital?(sign)
+    end
+  end
+
+  # In any alphabet: lowercase is required where it exists.
+  fn capital?(sign: String) :: Bool do
+    let byte = String.byte_at(sign, 0)
+
+    if (byte >= 128), do: NameSigns.capital?(sign), else: byte >= 65 and byte <= 90
+  end
+
+  pub fn menu_fault(name: String) :: String? do
+    let size = String.length(name)
+
+    if (size == 0 or size > 32), do: "the name \"#{name}\" has #{size} characters, and Discord takes 1 to 32", else: nil
+  end
+
+  pub fn about_fault(about: String, advice: String) :: String? do
+    let size = String.length(about)
+
+    cond do
+      size == 0 -> "it has no description; #{advice}"
+      size > 100 -> "its description has #{size} characters, and Discord takes 100; write a shorter one in about:"
+      true -> nil
+    end
+  end
+end

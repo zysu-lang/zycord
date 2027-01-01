@@ -1,0 +1,20 @@
+from zycord.model import { Embed }
+from zycord import { Bot, Context, Pages }
+
+mod Rules do
+  # Shows the rules, one by one.
+  @Bot.command(category: "Moderation")
+  pub fn rules(@Bot.context here: Context) :: :ok do
+    let rules = [
+      {"Be kind", "Others are people too."},
+      {"No spam", "Once is enough."},
+      {"Ask", "Nobody was born knowing."}
+    ]
+
+    Pages.show(here, List.map(rules, fn one ->
+      let {title, text} = one
+
+      %Embed{title: title, description: text}
+    end))
+  end
+end

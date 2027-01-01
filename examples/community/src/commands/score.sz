@@ -1,0 +1,15 @@
+from store import { Points }
+from zycord import { Bot, Context }
+
+mod Score do
+  # How many points you have.
+  @Bot.command
+  pub fn points(
+    @Bot.context here: Context,
+    @Bot.asks(Points.open) points: Points
+  ) :: {:ok, String} | {:error, :store_away} do
+    with {:ok, sum} <- Points.add(points, here.user.id, 0) do
+      {:ok, "You have #{sum} points."}
+    end
+  end
+end

@@ -1,0 +1,64 @@
+from std.net.http import { Http }
+
+# Rate limit headers of an answer.
+mod Headers do
+  pub type Scope = :user | :shared | :global
+
+  pub struct
+    limit: Int,
+    remaining: Int,
+    reset_after: Int,
+    bucket: String?
+
+  # Longest wait accepted, so that a wrong value does not close a route forever.
+  const longest: Float = 86400.0
+
+  pub fn read(fields: [{String, String}]) :: Headers? do
+    let limit = number(fields, "x-ratelimit-limit")
+    let remaining = number(fields, "x-ratelimit-remaining")
+    let after_reset = seconds(Http.field_of(fields, "x-ratelimit-reset-after"))
+
+    if (limit == nil or remaining == nil or after_reset == nil) do
+      nil
+    else
+      %Headers{
+        limit: limit,
+        remaining: Int.max(remaining, 0),
+        reset_after: after_reset,
+        bucket: Http.field_of(fields, "x-ratelimit-bucket")
+      }
+    end
+  end
+
+  pub fn scope(fields: [{String, String}]) :: Scope do
+    let word = Http.field_of(fields, "x-ratelimit-scope")
+
+    cond do
+      word == "global" or Http.field_of(fields, "x-ratelimit-global") != nil -> :global
+      word == "shared" -> :shared
+      true -> :user
+    end
+  end
+
+  pub fn seconds(text: String?) :: Int? do
+    case text do
+      nil -> nil
+      written -> nanoseconds(String.to_float(written))
+    end
+  end
+
+  pub fn nanoseconds(seconds: Float?) :: Int? do
+    case seconds do
+      nil -> nil
+      found when not Float.finite?(found) or found < 0.0 -> nil
+      found -> Float.to_int(Float.ceil(Float.min(found, longest) * 1000000000.0))
+    end
+  end
+
+  fn number(fields: [{String, String}], name: String) :: Int? do
+    case Http.field_of(fields, name) do
+      nil -> nil
+      text -> String.to_int(text)
+    end
+  end
+end

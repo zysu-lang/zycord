@@ -1,0 +1,37 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod UserOnboarding do
+  pub struct
+    guild_id: Id(Guild),
+    prompts: [OnboardingPrompt],
+    default_channel_ids: [Id(Channel)],
+    enabled: Bool,
+    mode: OnboardingMode? = nil
+end
+
+impl Decode, for: UserOnboarding do
+  pub fn decode(inout d) do
+    var one = %UserOnboarding{guild_id: Id.of(0), prompts: [], default_channel_ids: [], enabled: false}
+    var walk = Walk.start(&d, "UserOnboarding", ["guild_id", "prompts", "default_channel_ids", "enabled", "mode"], 15)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: UserOnboarding, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.guild_id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.prompts = Walk.value(&walk, &d, one.prompts)
+        2 -> one.default_channel_ids = Walk.value(&walk, &d, one.default_channel_ids)
+        3 -> one.enabled = Walk.bool(&walk, &d)
+        _ -> one.mode = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

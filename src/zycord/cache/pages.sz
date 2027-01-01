@@ -1,0 +1,516 @@
+# A sorted map in pages of about 4 KB with dozens of things each, because one allocation per thing would take more than
+# the thing. A change rewrites one page, so readers of the old one are not disturbed.
+mod Pages do
+  pub struct Page do
+    low: Int
+    count: Int
+    # Bytes per offset: 2, or 4 in a page with large things.
+    width: Int
+    text: String
+    used: [Binary]
+  end
+
+  pub struct
+    pages: Array(Page),
+    size: Int = 0,
+    sum: Int = 0,
+    timed: Bool = false
+
+  const most: Int = 4087
+
+  const small: Int = 1000
+
+  const stamp: Int = 6
+
+  const each: Int = 16
+
+  pub fn new(timed: Bool = false) :: Pages do
+    let none: Array(Page) = Array.new()
+
+    %Pages{pages: none, timed: timed}
+  end
+
+  pub fn size(all: Pages) :: Int, do: all.size
+
+  pub fn load(all: Pages) :: Int, do: all.sum + all.size * each
+
+  pub fn load_of(text: String) :: Int, do: String.byte_size(text) + each
+
+  pub fn octets(all: Pages) :: Int do
+    Array.reduce(all.pages, 0, fn page, sum ->
+      sum + 57 + String.byte_size(page.text) + if (all.timed), do: 49 + page.count * stamp, else: 0
+    end)
+  end
+
+  pub fn of(things: [{Int, String}], timed: Bool = false) :: Pages do
+    let sorted = List.sort(things, fn a, b -> key_of(a) < key_of(b) end)
+    var pages: Array(Page) = Array.new()
+    var size = 0
+    var some: [{Int, String}] = []
+    var octets = 0
+    var sum = 0
+    var last: Int? = nil
+
+    for (one in sorted) do
+      let {key, text} = one
+
+      if (key != last) do
+        let more = 10 + String.byte_size(text)
+
+        if (some != [] and octets + more > most) do
+          pages = Array.push(pages, made(List.reverse(some), timed))
+          some = []
+          octets = 0
+        end
+        some = [one | some]
+        octets = octets + more
+        size = size + 1
+        sum = sum + String.byte_size(text)
+        last = key
+      end
+    end
+    if (some != []) do
+      pages = Array.push(pages, made(List.reverse(some), timed))
+    end
+    %Pages{pages: Array.slice(pages, 0, Array.length(pages)), size: size, sum: sum, timed: timed}
+  end
+
+  fn key_of(thing: {Int, String}) :: Int do
+    let {key, _} = thing
+
+    key
+  end
+
+  fn made(things: [{Int, String}], timed: Bool) :: Page do
+    let count = List.length(things)
+    let body = List.map(things, fn one ->
+      let {_, text} = one
+
+      text
+    end)
+    let octets = List.reduce(body, 0, fn text, sum -> sum + String.byte_size(text) end)
+    let width = if (octets < 65536), do: 2, else: 4
+    var keys = ""
+    var ends = ""
+    var past = 0
+
+    for ({key, text} in things) do
+      past = past + String.byte_size(text)
+      keys = Octets.add(keys, key, 8)
+      ends = Octets.add(ends, past, width)
+    end
+    let text = String.concat([keys, ends | body])
+
+    %Page{
+      low: Octets.whole(text, 0),
+      count: count,
+      width: width,
+      text: text,
+      used: if (timed), do: [Binary.new(count * stamp)], else: []
+    }
+  end
+
+  fn page_of(all: Pages, key: Int) :: Int do
+    var low = 0
+    var high = Array.length(all.pages) - 1
+
+    while (low < high) do
+      let middle = (low + high + 1) / 2
+
+      if (Array.at(all.pages, middle).low <= key) do
+        low = middle
+      else
+        high = middle - 1
+      end
+    end
+    if (high < 0), do: -1, else: low
+  end
+
+  fn slot_of(page: Page, key: Int) :: Int do
+    var low = 0
+    var high = page.count
+
+    while (low < high) do
+      let middle = (low + high) / 2
+
+      if (Octets.whole(page.text, middle * 8) < key) do
+        low = middle + 1
+      else
+        high = middle
+      end
+    end
+    low
+  end
+
+  fn there?(page: Page, slot: Int, key: Int) :: Bool do
+    slot < page.count and Octets.whole(page.text, slot * 8) == key
+  end
+
+  fn start(page: Page, slot: Int) :: Int do
+    let body = page.count * (8 + page.width)
+
+    if (slot == 0), do: body, else: body + Octets.read(page.text, page.count * 8 + (slot - 1) * page.width, page.width)
+  end
+
+  pub fn spot(all: Pages, key: Int) :: {String, Int, Int} do
+    let at = page_of(all, key)
+
+    if (at < 0) do
+      {"", 0, -1}
+    else
+      let page = Array.at(all.pages, at)
+      let slot = slot_of(page, key)
+
+      if (there?(page, slot, key)), do: {page.text, start(page, slot), start(page, slot + 1)}, else: {"", 0, -1}
+    end
+  end
+
+  pub fn has?(all: Pages, key: Int) :: Bool do
+    let {_, _, end_at} = spot(all, key)
+
+    end_at >= 0
+  end
+
+  pub fn get(all: Pages, key: Int) :: String? do
+    let {text, base, end_at} = spot(all, key)
+
+    if (end_at < 0), do: nil, else: String.slice(text, base, end_at - base)
+  end
+
+  pub fn fold(all: Pages, first: r, join: (Int, String, r) -> r) :: r do
+    Array.reduce(all.pages, first, fn page, sum ->
+      List.reduce(List.range(0, page.count), sum, fn slot, one ->
+        let base = start(page, slot)
+
+        join(Octets.whole(page.text, slot * 8), String.slice(page.text, base, start(page, slot + 1) - base), one)
+      end)
+    end)
+  end
+
+  # `right?` gets the text of the page and where the thing ends.
+  pub fn keys_of(all: Pages, right?: (String, Int) -> Bool) :: [Int] do
+    var found: [Int] = []
+
+    for (page in Array.to_list(all.pages)) do
+      for (slot in 0..page.count - 1) do
+        if (right?(page.text, start(page, slot + 1))) do
+          found = [Octets.whole(page.text, slot * 8) | found]
+        end
+      end
+    end
+    found
+  end
+
+  pub fn keys(all: Pages) :: [Int] do
+    var found: [Int] = []
+
+    for (at in 1..Array.length(all.pages)) do
+      let page = Array.at(all.pages, Array.length(all.pages) - at)
+
+      for (slot in 1..page.count) do
+        found = [Octets.whole(page.text, (page.count - slot) * 8) | found]
+      end
+    end
+    found
+  end
+
+  # Keys last used up to `until`. Things never used count as used at `came`.
+  pub fn used(all: Pages, came: Int, until: Int, sink found: [{Int, Int}]) :: [{Int, Int}] do
+    var some = found
+
+    for (page in Array.to_list(all.pages)) do
+      for (times in page.used) do
+        for (slot in 0..page.count - 1) do
+          let at = Int.max(came, moment(times, slot))
+
+          if (at <= until) do
+            some = [{at, Octets.whole(page.text, slot * 8)} | some]
+          end
+        end
+      end
+    end
+    some
+  end
+
+  pub fn moments_of(all: Pages, came: Int, sink found: Array(Int)) :: Array(Int) do
+    var some = found
+
+    for (page in Array.to_list(all.pages)) do
+      for (times in page.used) do
+        for (slot in 0..page.count - 1) do
+          some = Array.push(some, Int.max(came, moment(times, slot)))
+        end
+      end
+    end
+    some
+  end
+
+  pub fn used_at(all: Pages, came: Int, key: Int) :: Int do
+    let at = page_of(all, key)
+    var found = -1
+
+    if (at >= 0) do
+      let page = Array.at(all.pages, at)
+      let slot = slot_of(page, key)
+
+      if (there?(page, slot, key)) do
+        for (times in page.used) do
+          found = Int.max(came, moment(times, slot))
+        end
+      end
+    end
+    found
+  end
+
+  fn moment(times: Binary, slot: Int) :: Int do
+    var at = 0
+
+    for (one in 1..stamp) do
+      at = at <<< 8 ||| UInt8.to_int(Binary.at(times, slot * stamp + stamp - one))
+    end
+    at
+  end
+
+  fn marked(sink times: Binary, slot: Int, now: Int) :: Binary do
+    var mine = times
+    var left = now
+
+    for (one in 0..stamp - 1) do
+      mine = Binary.set(mine, slot * stamp + one, UInt8.wrap(left &&& 255))
+      left = left >>> 8
+    end
+    mine
+  end
+
+  pub fn use(inout all: Pages, key: Int, now: Int) :: :ok do
+    let at = page_of(all, key)
+
+    if (at >= 0) do
+      let page = Array.at(all.pages, at)
+      let slot = slot_of(page, key)
+
+      if (there?(page, slot, key)) do
+        all.pages = Array.set(all.pages, at, %Page{page | used: List.map(page.used, fn times ->
+          marked(times, slot, now)
+        end)})
+      end
+    end
+    :ok
+  end
+
+  # true when the key is new. `now` is only for timed sets.
+  pub fn put(inout all: Pages, key: Int, text: String, now: Int = 0) :: Bool do
+    let at = page_of(all, key)
+
+    if (at < 0) do
+      all.pages = Array.push(Array.new(), alone(key, text, all.timed, now))
+      all.size = 1
+      all.sum = String.byte_size(text)
+      true
+    else
+      let page = Array.at(all.pages, at)
+      let slot = slot_of(page, key)
+      let known = there?(page, slot, key)
+      let size = String.byte_size(page.text) + String.byte_size(text) + 10
+      let before = if (known), do: start(page, slot + 1) - start(page, slot), else: 0
+
+      cond do
+        # Ids grow with time, so the last page fills up and stays full.
+        not known and size > most and slot == page.count and at == Array.length(all.pages) - 1 ->
+          all.pages = Array.push(all.pages, alone(key, text, all.timed, now))
+          :ok
+
+        true ->
+          let next = changed(page, slot, known, key, text, now)
+
+          if (String.byte_size(next.text) > most and next.count > 1) do
+            let {first, second} = split(next)
+
+            all.pages = Array.insert(Array.set(all.pages, at, first), at + 1, second)
+            :ok
+          else
+            all.pages = Array.set(all.pages, at, next)
+            :ok
+          end
+      end
+      if (not known) do
+        all.size = all.size + 1
+      end
+      all.sum = all.sum + String.byte_size(text) - before
+      not known
+    end
+  end
+
+  fn alone(key: Int, text: String, timed: Bool, now: Int) :: Page do
+    let page = made([{key, text}], timed)
+
+    %Page{page | used: List.map(page.used, fn times -> marked(times, 0, now) end)}
+  end
+
+  fn changed(page: Page, slot: Int, known: Bool, key: Int, text: String, now: Int) :: Page do
+    let after_it = if (known), do: slot + 1, else: slot
+    let count = if (known), do: page.count, else: page.count + 1
+    let base = start(page, slot)
+    let next = start(page, after_it)
+    let size = String.byte_size(text)
+    let whole = String.byte_size(page.text)
+    let more = size - (next - base)
+    let body = whole - start(page, 0) + more
+
+    if (page.width == 2 and body >= 65536) do
+      rebuilt(page, slot, after_it, {key, text}, now)
+    else
+      let ends = page.count * 8
+      let width = page.width
+      let head = if (known) do
+        if (more == 0) do
+          [String.slice(page.text, 0, base)]
+        else
+          [
+            String.slice(page.text, 0, ends + slot * width),
+            moved(page, slot, page.count, more, ""),
+            String.slice(page.text, start(page, 0), base - start(page, 0))
+          ]
+        end
+      else
+        let past = base - start(page, 0) + size
+
+        [
+          String.slice(page.text, 0, slot * 8),
+          Octets.add("", key, 8),
+          String.slice(page.text, slot * 8, ends - slot * 8 + slot * width),
+          moved(page, slot, page.count, size, Octets.add("", past, width)),
+          String.slice(page.text, start(page, 0), base - start(page, 0))
+        ]
+      end
+      let all = String.concat(head ++ [text, String.slice(page.text, next, whole - next)])
+
+      %Page{page | low: Octets.whole(all, 0), count: count, text: all, used: List.map(page.used, fn times ->
+        marked(if (known), do: times, else: opened(times, slot), slot, now)
+      end)}
+    end
+  end
+
+  fn moved(page: Page, slot: Int, past: Int, more: Int, sink all: String) :: String do
+    var ends = all
+
+    for (one in slot..past - 1) do
+      let was = Octets.read(page.text, page.count * 8 + one * page.width, page.width)
+
+      ends = Octets.add(ends, was + more, page.width)
+    end
+    ends
+  end
+
+  fn opened(times: Binary, slot: Int) :: Binary do
+    let at = slot * stamp
+
+    Binary.put_from(
+      Binary.put_from(Binary.new(Binary.size(times) + stamp), 0, source: Binary.slice(times, 0, at)),
+      at + stamp,
+      source: Binary.slice(times, at, Binary.size(times) - at)
+    )
+  end
+
+  fn things(page: Page, base: Int, past: Int) :: [{Int, String}] do
+    List.map(List.range(base, past), fn slot ->
+      let at = start(page, slot)
+
+      {Octets.whole(page.text, slot * 8), String.slice(page.text, at, start(page, slot + 1) - at)}
+    end)
+  end
+
+  fn moments(page: Page, base: Int, past: Int) :: [Binary] do
+    List.map(page.used, fn times -> Binary.slice(times, base * stamp, (past - base) * stamp) end)
+  end
+
+  fn rebuilt(page: Page, slot: Int, after_it: Int, thing: {Int, String}, now: Int) :: Page do
+    let next = made(things(page, 0, slot) ++ [thing | things(page, after_it, page.count)], false)
+
+    %Page{next | used: List.map(page.used, fn times ->
+      marked(if (after_it > slot), do: times, else: opened(times, slot), slot, now)
+    end)}
+  end
+
+  fn part(page: Page, base: Int, past: Int) :: Page do
+    %Page{made(things(page, base, past), false) | used: moments(page, base, past)}
+  end
+
+  fn split(page: Page) :: {Page, Page} do
+    let first = start(page, 0)
+    let middle = first + (String.byte_size(page.text) - first) / 2
+    var at = 1
+
+    while (at < page.count - 1 and start(page, at + 1) <= middle) do
+      at = at + 1
+    end
+    {part(page, 0, at), part(page, at, page.count)}
+  end
+
+  pub fn take(inout all: Pages, key: Int) :: String? do
+    let at = page_of(all, key)
+    let was = get(all, key)
+
+    if (was != nil) do
+      let page = Array.at(all.pages, at)
+      let slot = slot_of(page, key)
+
+      all.size = all.size - 1
+      all.sum = all.sum - String.byte_size(was)
+      if (page.count == 1) do
+        all.pages = Array.remove(all.pages, at)
+        :ok
+      else
+        all.pages = Array.set(all.pages, at, less(page, slot))
+        joined(&all, at)
+      end
+    end
+    was
+  end
+
+  pub fn delete(inout all: Pages, key: Int) :: Bool, do: take(&all, key) != nil
+
+  fn less(page: Page, slot: Int) :: Page do
+    let base = start(page, slot)
+    let next = start(page, slot + 1)
+    let first = start(page, 0)
+    let ends = page.count * 8
+    let text = String.concat(
+      [
+        String.slice(page.text, 0, slot * 8),
+        String.slice(page.text, slot * 8 + 8, ends - slot * 8 - 8 + slot * page.width),
+        moved(page, slot + 1, page.count, base - next, ""),
+        String.slice(page.text, first, base - first),
+        String.slice(page.text, next, String.byte_size(page.text) - next)
+      ]
+    )
+
+    %Page{page | low: Octets.whole(text, 0), count: page.count - 1, text: text, used: List.map(page.used, fn times ->
+      Binary.concat(
+        Binary.slice(times, 0, slot * stamp),
+        Binary.slice(times, slot * stamp + stamp, Binary.size(times) - slot * stamp - stamp)
+      )
+    end)}
+  end
+
+  fn joined(inout all: Pages, at: Int) :: :ok do
+    let first = if (at + 1 < Array.length(all.pages)), do: at, else: at - 1
+
+    if (first >= 0 and String.byte_size(Array.at(all.pages, at).text) < small) do
+      let one = Array.at(all.pages, first)
+      let other = Array.at(all.pages, first + 1)
+
+      if (String.byte_size(one.text) + String.byte_size(other.text) < most - small) do
+        let both = made(things(one, 0, one.count) ++ things(other, 0, other.count), false)
+        let used = List.map(List.zip(one.used, other.used), fn pair ->
+          let {a, b} = pair
+
+          Binary.concat(a, b)
+        end)
+
+        all.pages = Array.remove(Array.set(all.pages, first, %Page{both | used: used}), first + 1)
+      end
+    end
+    :ok
+  end
+end

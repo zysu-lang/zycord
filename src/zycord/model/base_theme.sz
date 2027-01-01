@@ -1,0 +1,41 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod BaseTheme do
+  pub type BaseTheme = :unset | :dark | :light | :darker | :midnight | {:unknown, Int}
+
+  pub fn code(value: BaseTheme) :: Int do
+    case value do
+      :unset -> 0
+      :dark -> 1
+      :light -> 2
+      :darker -> 3
+      :midnight -> 4
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: BaseTheme do
+    case code do
+      0 -> :unset
+      1 -> :dark
+      2 -> :light
+      3 -> :darker
+      4 -> :midnight
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: BaseTheme do
+  pub fn encode(value, inout e), do: Encoder.int(&e, BaseTheme.code(value))
+end
+
+impl Decode, for: BaseTheme do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, BaseTheme.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

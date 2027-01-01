@@ -1,0 +1,26 @@
+from zycord.model import { OwnUser }
+
+# Orders for a keeper. Limited kinds come with room taken in `Loads`: the keeper returns what it does not use, or
+# answers `:short` and does nothing.
+mod Order do
+  pub type Order =
+    # Replaces a server. With room for members, presences and bytes of presences.
+    | {:settle, Int, Home, Int, {Int, Int}}
+    | {:edit, Int, Edit, Stamp, {Int, Int}}
+    | {:leave, Int}
+    | {:session, Stamp, Table(Bool)}
+    | {:own, OwnUser}
+    | {:say, Said, Int}
+    | {:reword, Said, Int, Int}
+    | {:unsay, [Int]}
+    # :done the first time and :nowhere later, so that it is logged once.
+    | {:tell, String}
+    # Evicts this many, or this many bytes, among those not used after the given time. 0 only updates `Loads.oldest`.
+    | {:evict, Loads.Limited, Int, Int, Int}
+
+  pub type Done = :done
+    # No such server, or the order was of a lost session.
+    | :nowhere | {:before, Before, [Int]}
+    # Needs room for this many members, presences or messages, and bytes.
+    | {:short, Int, Int, Int} | {:settled, [Home], Bool} | {:gone, [Home]}
+end

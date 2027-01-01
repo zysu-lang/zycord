@@ -1,0 +1,52 @@
+# Who is in a private thread, as far as events said. For others it is unknown.
+mod Invited do
+  # Keeps what was known when a thread comes again. `me`: Discord only sometimes says that the bot is in it.
+  pub fn kept(was: String?, text: String, me: Int) :: String do
+    if (was == nil or not private?(text)) do
+      text
+    else
+      let named = member?(text)
+      let out = List.filter(people(was, Fields.removed), fn one -> not (named and one == me) end)
+      let there = people(was, Fields.invited)
+      let own = if (me != 0 and member?(was) and not List.member?(out, me)), do: [me], else: []
+
+      listed(text, List.uniq(own ++ there), out)
+    end
+  end
+
+  fn listed(text: String, there: [Int], out: [Int]) :: String do
+    let some = if (there == []), do: text, else: Packed.with_value(text, Fields.invited, Packed.of_ids(there))
+
+    if (out == []), do: some, else: Packed.with_value(some, Fields.removed, Packed.of_ids(out))
+  end
+
+  fn member?(thread: String) :: Bool, do: Packed.object?(thread, Packed.find(thread, Fields.member))
+
+  pub fn changed(thread: String, count: Int, came: [Int], left: [Int], me: Int) :: String do
+    let counted = Packed.with_value(thread, Fields.member_count, Packed.of_int(count))
+    let without = if (List.member?(left, me)), do: Packed.with_value(counted, Fields.member, ""), else: counted
+
+    if (not private?(thread) or (came == [] and left == [])) do
+      without
+    else
+      let there = List.filter(people(thread, Fields.invited), fn one -> not List.member?(left, one) end)
+      let out = List.filter(people(thread, Fields.removed), fn one -> not List.member?(came, one) end)
+      let none = Packed.with_value(Packed.with_value(without, Fields.invited, ""), Fields.removed, "")
+
+      listed(none, List.uniq(came ++ there), List.uniq(left ++ out))
+    end
+  end
+
+  fn people(thread: String, key: Int) :: [Int], do: Packed.ids(thread, Packed.find(thread, key), 0, 0)
+
+  pub fn private?(thread: String) :: Bool, do: Packed.int(thread, Packed.find(thread, Fields.kind), -1) == 12
+
+  pub fn there?(thread: String, person: Int, me: Int) :: Bool? do
+    cond do
+      List.member?(people(thread, Fields.removed), person) -> false
+      List.member?(people(thread, Fields.invited), person) -> true
+      person == me and member?(thread) -> true
+      true -> nil
+    end
+  end
+end

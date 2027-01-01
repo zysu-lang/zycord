@@ -1,0 +1,33 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod WidgetDiscriminator do
+  pub type WidgetDiscriminator = :zeroes | {:unknown, String}
+
+  pub fn code(value: WidgetDiscriminator) :: String do
+    case value do
+      :zeroes -> "0000"
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: String) :: WidgetDiscriminator do
+    case code do
+      "0000" -> :zeroes
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: WidgetDiscriminator do
+  pub fn encode(value, inout e), do: Encoder.string(&e, WidgetDiscriminator.code(value))
+end
+
+impl Decode, for: WidgetDiscriminator do
+  pub fn decode(inout d) do
+    case Decoder.string(&d) do
+      {:ok, code} -> {:ok, WidgetDiscriminator.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

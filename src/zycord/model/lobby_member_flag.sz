@@ -1,0 +1,18 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+mod LobbyMemberFlag do
+  pub type LobbyMemberFlag = :can_link_lobby
+end
+
+impl Flag, for: LobbyMemberFlag do
+  pub fn bit(flag) do
+    case flag do
+      :can_link_lobby -> 0
+    end
+  end
+
+  pub fn all(type self) do
+    [:can_link_lobby]
+  end
+
+  pub fn text?(type self), do: false
+end

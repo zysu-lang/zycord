@@ -1,0 +1,63 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod DiscordIntegration do
+  pub struct
+    kind: IntegrationType = :discord,
+    name: String?,
+    account: Account,
+    enabled: Bool,
+    id: Id(Integration),
+    application: IntegrationApplication,
+    scopes: [OAuth2Scope],
+    user: User? = nil
+end
+
+impl Decode, for: DiscordIntegration do
+  pub fn decode(inout d) do
+    var one = %DiscordIntegration{
+      name: nil,
+      account: %Account{id: "", name: nil},
+      enabled: false,
+      id: Id.of(0),
+      application: %IntegrationApplication{
+        id: Id.of(0),
+        name: "",
+        icon: nil,
+        description: "",
+        kind: nil,
+        flags: Flags.none(),
+        flags_new: Flags.none()
+      },
+      scopes: []
+    }
+    var walk = Walk.start(
+      &d,
+      "DiscordIntegration",
+      ["type", "name", "account", "enabled", "id", "application", "scopes", "user"],
+      124
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: DiscordIntegration, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = IntegrationType.of(Walk.text(&walk, &d))
+        1 -> one.name = Walk.maybe_text(&walk, &d)
+        2 -> one.account = Walk.value(&walk, &d, one.account)
+        3 -> one.enabled = Walk.bool(&walk, &d)
+        4 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        5 -> one.application = Walk.value(&walk, &d, one.application)
+        6 -> one.scopes = Walk.value(&walk, &d, one.scopes)
+        _ -> one.user = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

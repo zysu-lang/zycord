@@ -1,0 +1,32 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod RecurrenceNthWeekday do
+  pub struct
+    # From 1 to 5; 5 is the last week.
+    n: Int,
+    day: RecurrenceWeekday
+end
+
+impl Decode, for: RecurrenceNthWeekday do
+  pub fn decode(inout d) do
+    var one = %RecurrenceNthWeekday{n: 0, day: {:unknown, 0}}
+    var walk = Walk.start(&d, "RecurrenceNthWeekday", ["n", "day"], 3)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: RecurrenceNthWeekday, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.n = Walk.int(&walk, &d)
+        _ -> one.day = RecurrenceWeekday.of(Walk.int(&walk, &d))
+      end
+    end
+    :ok
+  end
+end

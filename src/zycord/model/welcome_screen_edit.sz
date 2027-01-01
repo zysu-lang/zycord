@@ -1,0 +1,13 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+
+mod WelcomeScreenEdit do
+  pub struct @json(omit_nil: true)
+    description: Change(String)? = nil,
+    @json(omit_nil: true)
+    welcome_channels: Change([WelcomeChannelEdit])? = nil,
+    @json(omit_nil: true)
+    enabled: Change(Bool)? = nil
+  derive Encode
+end

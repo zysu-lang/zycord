@@ -1,0 +1,113 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod GuildTemplateChannel do
+  pub struct
+    id: Int?,
+    kind: ChannelType,
+    name: String?,
+    position: Int?,
+    topic: String?,
+    bitrate: Int,
+    user_limit: Int,
+    nsfw: Bool,
+    rate_limit_per_user: Int,
+    parent_id: Id(Channel)?,
+    default_auto_archive_duration: ThreadAutoArchiveDuration?,
+    permission_overwrites: [Overwrite],
+    available_tags: [GuildTemplateChannelTags]?,
+    template: String? = nil,
+    default_reaction_emoji: DefaultReaction?,
+    default_thread_rate_limit_per_user: Int?,
+    default_sort_order: ThreadSortOrder?,
+    default_forum_layout: ForumLayout?,
+    default_tag_setting: ThreadSearchTagSetting?,
+    theme_color: Int?
+end
+
+impl Decode, for: GuildTemplateChannel do
+  pub fn decode(inout d) do
+    var one = %GuildTemplateChannel{
+      id: nil,
+      kind: {:unknown, 0},
+      name: nil,
+      position: nil,
+      topic: nil,
+      bitrate: 0,
+      user_limit: 0,
+      nsfw: false,
+      rate_limit_per_user: 0,
+      parent_id: nil,
+      default_auto_archive_duration: nil,
+      permission_overwrites: [],
+      available_tags: nil,
+      default_reaction_emoji: nil,
+      default_thread_rate_limit_per_user: nil,
+      default_sort_order: nil,
+      default_forum_layout: nil,
+      default_tag_setting: nil,
+      theme_color: nil
+    }
+    var walk = Walk.start(
+      &d,
+      "GuildTemplateChannel",
+      [
+        "id",
+        "type",
+        "name",
+        "position",
+        "topic",
+        "bitrate",
+        "user_limit",
+        "nsfw",
+        "rate_limit_per_user",
+        "parent_id",
+        "default_auto_archive_duration",
+        "permission_overwrites",
+        "available_tags",
+        "template",
+        "default_reaction_emoji",
+        "default_thread_rate_limit_per_user",
+        "default_sort_order",
+        "default_forum_layout",
+        "default_tag_setting",
+        "theme_color"
+      ],
+      2530
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: GuildTemplateChannel, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = Walk.maybe_int(&walk, &d)
+        1 -> one.kind = ChannelType.of(Walk.int(&walk, &d))
+        2 -> one.name = Walk.maybe_text(&walk, &d)
+        3 -> one.position = Walk.maybe_int(&walk, &d)
+        4 -> one.topic = Walk.maybe_text(&walk, &d)
+        5 -> one.bitrate = Walk.int(&walk, &d)
+        6 -> one.user_limit = Walk.int(&walk, &d)
+        7 -> one.nsfw = Walk.bool(&walk, &d)
+        8 -> one.rate_limit_per_user = Walk.int(&walk, &d)
+        9 -> one.parent_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        10 -> one.default_auto_archive_duration = Walk.maybe(&walk, &d)
+        11 -> one.permission_overwrites = Walk.value(&walk, &d, one.permission_overwrites)
+        12 -> one.available_tags = Walk.maybe(&walk, &d)
+        13 -> one.template = Walk.maybe_text(&walk, &d)
+        14 -> one.default_reaction_emoji = Walk.maybe(&walk, &d)
+        15 -> one.default_thread_rate_limit_per_user = Walk.maybe_int(&walk, &d)
+        16 -> one.default_sort_order = Walk.maybe(&walk, &d)
+        17 -> one.default_forum_layout = Walk.maybe(&walk, &d)
+        18 -> one.default_tag_setting = Walk.maybe(&walk, &d)
+        _ -> one.theme_color = Walk.maybe_int(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

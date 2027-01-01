@@ -1,0 +1,16 @@
+from std.codec import { Decode }
+from zycord.model import { Entitlement, Tagged, Tagged }
+
+mod EntitlementUpdate do
+  pub struct entitlement: Entitlement
+end
+
+impl Decode, for: EntitlementUpdate do
+  pub fn decode(inout d) do
+    Tagged.wrapped(&d, fn entitlement: Entitlement -> %EntitlementUpdate{entitlement: entitlement} end)
+  end
+end
+
+impl GatewayEvent, for: EntitlementUpdate do
+  pub fn name(type self), do: :entitlement_update
+end

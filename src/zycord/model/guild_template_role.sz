@@ -1,0 +1,58 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod GuildTemplateRole do
+  pub struct
+    id: Int,
+    name: String,
+    permissions: Flags(Permission),
+    color: Int,
+    colors: GuildTemplateRoleColors?,
+    hoist: Bool,
+    mentionable: Bool,
+    icon: String? = nil,
+    unicode_emoji: String? = nil
+end
+
+impl Decode, for: GuildTemplateRole do
+  pub fn decode(inout d) do
+    var one = %GuildTemplateRole{
+      id: 0,
+      name: "",
+      permissions: Flags.none(),
+      color: 0,
+      colors: nil,
+      hoist: false,
+      mentionable: false
+    }
+    var walk = Walk.start(
+      &d,
+      "GuildTemplateRole",
+      ["id", "name", "permissions", "color", "colors", "hoist", "mentionable", "icon", "unicode_emoji"],
+      111
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: GuildTemplateRole, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = Walk.int(&walk, &d)
+        1 -> one.name = Walk.text(&walk, &d)
+        2 -> one.permissions = Walk.flags_of(Walk.flags(&walk, &d))
+        3 -> one.color = Walk.int(&walk, &d)
+        4 -> one.colors = Walk.maybe(&walk, &d)
+        5 -> one.hoist = Walk.bool(&walk, &d)
+        6 -> one.mentionable = Walk.bool(&walk, &d)
+        7 -> one.icon = Walk.maybe_text(&walk, &d)
+        _ -> one.unicode_emoji = Walk.maybe_text(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

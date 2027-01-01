@@ -1,0 +1,181 @@
+from std.os import { Clock }
+from std.time import { Timestamptz }
+from zycord.rest import { Done, Members, Rest }
+from zycord.model import { Change, Guild, Id, MemberEdit, NewBan, Role, User }
+
+# Moderates people. Takes a `Member`, or a server and a person. `reason:` goes to the audit log. Discord refuses when
+# the bot lacks the permission, or its role is below that of the person.
+mod People do
+  # `delete_days`: also deletes their messages of the last days, up to 7.
+  pub fn ban(rest: Rest, member: Member, delete_days: Int = 0, reason: String? = nil) :: Rest.Answer(Done) do
+    ban(rest, member.guild, member.user.id, delete_days: delete_days, reason: reason)
+  end
+
+  pub fn ban(
+    rest: Rest,
+    guild: Id(Guild),
+    who: User,
+    delete_days: Int = 0,
+    reason: String? = nil
+  ) :: Rest.Answer(Done) do
+    ban(rest, guild, who.id, delete_days: delete_days, reason: reason)
+  end
+
+  pub fn ban(
+    rest: Rest,
+    guild: Id(Guild),
+    who: Id(User),
+    delete_days: Int = 0,
+    reason: String? = nil
+  ) :: Rest.Answer(Done) do
+    let seconds = Int.max(0, Int.min(7, delete_days)) * 86400
+
+    Rest.ask(rest, Members.ban_user_from_guild(guild, who, %NewBan{delete_message_seconds: seconds}, reason: reason))
+  end
+
+  pub fn unban(rest: Rest, guild: Id(Guild), who: User, reason: String? = nil) :: Rest.Answer(Done) do
+    unban(rest, guild, who.id, reason: reason)
+  end
+
+  pub fn unban(rest: Rest, guild: Id(Guild), who: Id(User), reason: String? = nil) :: Rest.Answer(Done) do
+    Rest.ask(rest, Members.unban_user_from_guild(guild, who, reason: reason))
+  end
+
+  pub fn kick(rest: Rest, member: Member, reason: String? = nil) :: Rest.Answer(Done) do
+    kick(rest, member.guild, member.user.id, reason: reason)
+  end
+
+  pub fn kick(rest: Rest, guild: Id(Guild), who: User, reason: String? = nil) :: Rest.Answer(Done) do
+    kick(rest, guild, who.id, reason: reason)
+  end
+
+  pub fn kick(rest: Rest, guild: Id(Guild), who: Id(User), reason: String? = nil) :: Rest.Answer(Done) do
+    Rest.ask(rest, Members.delete_guild_member(guild, who, reason: reason))
+  end
+
+  # In ms, up to 28 days.
+  pub fn timeout(rest: Rest, member: Member, ms: Int, reason: String? = nil) :: Rest.Answer(Done) do
+    timeout(rest, member.guild, member.user.id, ms, reason: reason)
+  end
+
+  pub fn timeout(rest: Rest, guild: Id(Guild), who: User, ms: Int, reason: String? = nil) :: Rest.Answer(Done) do
+    timeout(rest, guild, who.id, ms, reason: reason)
+  end
+
+  pub fn timeout(rest: Rest, guild: Id(Guild), who: Id(User), ms: Int, reason: String? = nil) :: Rest.Answer(Done) do
+    let until = Timestamptz.from_unix_ms(Clock.now_ms() + ms)
+
+    changed(rest, guild, who, %MemberEdit{communication_disabled_until: {:to, until}}, reason)
+  end
+
+  pub fn end_timeout(rest: Rest, member: Member, reason: String? = nil) :: Rest.Answer(Done) do
+    end_timeout(rest, member.guild, member.user.id, reason: reason)
+  end
+
+  pub fn end_timeout(rest: Rest, guild: Id(Guild), who: User, reason: String? = nil) :: Rest.Answer(Done) do
+    end_timeout(rest, guild, who.id, reason: reason)
+  end
+
+  pub fn end_timeout(rest: Rest, guild: Id(Guild), who: Id(User), reason: String? = nil) :: Rest.Answer(Done) do
+    changed(rest, guild, who, %MemberEdit{communication_disabled_until: :clear}, reason)
+  end
+
+  # nil restores the name of the account.
+  pub fn rename(rest: Rest, member: Member, name: String?, reason: String? = nil) :: Rest.Answer(Done) do
+    let nick: Change(String) = if (name == nil), do: :clear, else: {:to, name}
+
+    changed(rest, member.guild, member.user.id, %MemberEdit{nick: nick}, reason)
+  end
+
+  # Ignores the returned member, which may be missing.
+  fn changed(rest: Rest, guild: Id(Guild), who: Id(User), edit: MemberEdit, reason: String?) :: Rest.Answer(Done) do
+    case Rest.ask(rest, Members.update_guild_member(guild, who, edit, reason: reason)) do
+      {:ok, _} -> {:ok, :done}
+      {:error, why} -> {:error, why}
+    end
+  end
+
+  pub fn add_role(rest: Rest, member: Member, role: Role, reason: String? = nil) :: Rest.Answer(Done) do
+    add_role(rest, member.guild, member.user.id, role.id, reason: reason)
+  end
+
+  pub fn add_role(rest: Rest, member: Member, role: Id(Role), reason: String? = nil) :: Rest.Answer(Done) do
+    add_role(rest, member.guild, member.user.id, role, reason: reason)
+  end
+
+  pub fn add_role(rest: Rest, guild: Id(Guild), who: User, role: Role, reason: String? = nil) :: Rest.Answer(Done) do
+    add_role(rest, guild, who.id, role.id, reason: reason)
+  end
+
+  pub fn add_role(
+    rest: Rest,
+    guild: Id(Guild),
+    who: User,
+    role: Id(Role),
+    reason: String? = nil
+  ) :: Rest.Answer(Done) do
+    add_role(rest, guild, who.id, role, reason: reason)
+  end
+
+  pub fn add_role(
+    rest: Rest,
+    guild: Id(Guild),
+    who: Id(User),
+    role: Role,
+    reason: String? = nil
+  ) :: Rest.Answer(Done) do
+    add_role(rest, guild, who, role.id, reason: reason)
+  end
+
+  pub fn add_role(
+    rest: Rest,
+    guild: Id(Guild),
+    who: Id(User),
+    role: Id(Role),
+    reason: String? = nil
+  ) :: Rest.Answer(Done) do
+    Rest.ask(rest, Members.add_guild_member_role(guild, who, role, reason: reason))
+  end
+
+  pub fn remove_role(rest: Rest, member: Member, role: Role, reason: String? = nil) :: Rest.Answer(Done) do
+    remove_role(rest, member.guild, member.user.id, role.id, reason: reason)
+  end
+
+  pub fn remove_role(rest: Rest, member: Member, role: Id(Role), reason: String? = nil) :: Rest.Answer(Done) do
+    remove_role(rest, member.guild, member.user.id, role, reason: reason)
+  end
+
+  pub fn remove_role(rest: Rest, guild: Id(Guild), who: User, role: Role, reason: String? = nil) :: Rest.Answer(Done) do
+    remove_role(rest, guild, who.id, role.id, reason: reason)
+  end
+
+  pub fn remove_role(
+    rest: Rest,
+    guild: Id(Guild),
+    who: User,
+    role: Id(Role),
+    reason: String? = nil
+  ) :: Rest.Answer(Done) do
+    remove_role(rest, guild, who.id, role, reason: reason)
+  end
+
+  pub fn remove_role(
+    rest: Rest,
+    guild: Id(Guild),
+    who: Id(User),
+    role: Role,
+    reason: String? = nil
+  ) :: Rest.Answer(Done) do
+    remove_role(rest, guild, who, role.id, reason: reason)
+  end
+
+  pub fn remove_role(
+    rest: Rest,
+    guild: Id(Guild),
+    who: Id(User),
+    role: Id(Role),
+    reason: String? = nil
+  ) :: Rest.Answer(Done) do
+    Rest.ask(rest, Members.delete_guild_member_role(guild, who, role, reason: reason))
+  end
+end

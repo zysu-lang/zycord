@@ -1,0 +1,154 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod OwnApplication do
+  pub struct
+    id: Id(Application),
+    name: String,
+    icon: String?,
+    description: String,
+    kind: ApplicationType?,
+    cover_image: String? = nil,
+    primary_sku_id: Id(Sku)? = nil,
+    flags: Flags(ApplicationFlag)? = nil,
+    flags_new: Flags(ApplicationFlag)? = nil,
+    conjure_project_id: Id(Entity)? = nil,
+    bot: User? = nil,
+    slug: String? = nil,
+    guild_id: Id(Guild)? = nil,
+    rpc_origins: [String]? = nil,
+    bot_public: Bool? = nil,
+    bot_require_code_grant: Bool? = nil,
+    terms_of_service_url: String? = nil,
+    privacy_policy_url: String? = nil,
+    custom_install_url: String? = nil,
+    install_params: InstallParams? = nil,
+    integration_types_config: %{String => InstallConfiguration}? = nil,
+    verify_key: String,
+    max_participants: Int? = nil,
+    tags: [String]? = nil,
+    redirect_uris: [String]? = nil,
+    interactions_endpoint_url: String? = nil,
+    role_connections_verification_url: String? = nil,
+    owner: User? = nil,
+    approximate_guild_count: Int? = nil,
+    approximate_user_install_count: Int? = nil,
+    approximate_user_authorization_count: Int? = nil,
+    event_webhooks_url: String? = nil,
+    event_webhooks_status: ApplicationEventWebhooksStatus? = nil,
+    event_webhooks_types: [WebhookEventAction]? = nil,
+    explicit_content_filter: ApplicationExplicitContentFilterType,
+    team: Team?,
+    eligible_oauth2_scopes: [OAuth2Scope]
+end
+
+impl Decode, for: OwnApplication do
+  pub fn decode(inout d) do
+    var one = %OwnApplication{
+      id: Id.of(0),
+      name: "",
+      icon: nil,
+      description: "",
+      kind: nil,
+      verify_key: "",
+      explicit_content_filter: {:unknown, 0},
+      team: nil,
+      eligible_oauth2_scopes: []
+    }
+    var walk = Walk.start(
+      &d,
+      "OwnApplication",
+      [
+        "id",
+        "name",
+        "icon",
+        "description",
+        "type",
+        "cover_image",
+        "primary_sku_id",
+        "flags",
+        "flags_new",
+        "conjure_project_id",
+        "bot",
+        "slug",
+        "guild_id",
+        "rpc_origins",
+        "bot_public",
+        "bot_require_code_grant",
+        "terms_of_service_url",
+        "privacy_policy_url",
+        "custom_install_url",
+        "install_params",
+        "integration_types_config",
+        "verify_key",
+        "max_participants",
+        "tags",
+        "redirect_uris",
+        "interactions_endpoint_url",
+        "role_connections_verification_url",
+        "owner",
+        "approximate_guild_count",
+        "approximate_user_install_count",
+        "approximate_user_authorization_count",
+        "event_webhooks_url",
+        "event_webhooks_status",
+        "event_webhooks_types",
+        "explicit_content_filter",
+        "team",
+        "eligible_oauth2_scopes"
+      ],
+      85901443083
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: OwnApplication, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.name = Walk.text(&walk, &d)
+        2 -> one.icon = Walk.maybe_text(&walk, &d)
+        3 -> one.description = Walk.text(&walk, &d)
+        4 -> one.kind = Walk.maybe(&walk, &d)
+        5 -> one.cover_image = Walk.maybe_text(&walk, &d)
+        6 -> one.primary_sku_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        7 -> one.flags = Walk.maybe(&walk, &d)
+        8 -> one.flags_new = Walk.maybe(&walk, &d)
+        9 -> one.conjure_project_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        10 -> one.bot = Walk.maybe(&walk, &d)
+        11 -> one.slug = Walk.maybe_text(&walk, &d)
+        12 -> one.guild_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        13 -> one.rpc_origins = Walk.maybe(&walk, &d)
+        14 -> one.bot_public = Walk.maybe_bool(&walk, &d)
+        15 -> one.bot_require_code_grant = Walk.maybe_bool(&walk, &d)
+        16 -> one.terms_of_service_url = Walk.maybe_text(&walk, &d)
+        17 -> one.privacy_policy_url = Walk.maybe_text(&walk, &d)
+        18 -> one.custom_install_url = Walk.maybe_text(&walk, &d)
+        19 -> one.install_params = Walk.maybe(&walk, &d)
+        20 -> one.integration_types_config = Walk.maybe(&walk, &d)
+        21 -> one.verify_key = Walk.text(&walk, &d)
+        22 -> one.max_participants = Walk.maybe_int(&walk, &d)
+        23 -> one.tags = Walk.maybe(&walk, &d)
+        24 -> one.redirect_uris = Walk.maybe(&walk, &d)
+        25 -> one.interactions_endpoint_url = Walk.maybe_text(&walk, &d)
+        26 -> one.role_connections_verification_url = Walk.maybe_text(&walk, &d)
+        27 -> one.owner = Walk.maybe(&walk, &d)
+        28 -> one.approximate_guild_count = Walk.maybe_int(&walk, &d)
+        29 -> one.approximate_user_install_count = Walk.maybe_int(&walk, &d)
+        30 -> one.approximate_user_authorization_count = Walk.maybe_int(&walk, &d)
+        31 -> one.event_webhooks_url = Walk.maybe_text(&walk, &d)
+        32 -> one.event_webhooks_status = Walk.maybe(&walk, &d)
+        33 -> one.event_webhooks_types = Walk.maybe(&walk, &d)
+        34 -> one.explicit_content_filter = ApplicationExplicitContentFilterType.of(Walk.int(&walk, &d))
+        35 -> one.team = Walk.maybe(&walk, &d)
+        _ -> one.eligible_oauth2_scopes = Walk.value(&walk, &d, one.eligible_oauth2_scopes)
+      end
+    end
+    :ok
+  end
+end

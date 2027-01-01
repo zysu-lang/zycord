@@ -1,0 +1,254 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.time import { Timestamptz }
+from zycord.model import {
+  Channel,
+  Id,
+  Message,
+  MessageEdit,
+  MessagesToDelete,
+  NewMessage,
+  PinnedMessages,
+  PollAnswerDetails,
+  ReactionType,
+  User
+}
+
+mod Messages do
+  pub fn list_messages(
+    channel_id: Id(Channel),
+    around_id: Id(Message)? = nil,
+    before_id: Id(Message)? = nil,
+    after_id: Id(Message)? = nil,
+    limit: Int? = nil
+  ) :: Request([Message]) do
+    %Request{
+      method: "GET",
+      route: "/channels/{channel_id}/messages",
+      path: "/channels/#{Id.show(channel_id)}/messages",
+      query: List.flatten(
+        [
+          Query.id("around", around_id),
+          Query.id("before", before_id),
+          Query.id("after", after_id),
+          Query.number("limit", limit)
+        ]
+      ),
+      empty: :list
+    }
+  end
+
+  pub fn create_message(channel_id: Id(Channel), body: NewMessage, files: [Upload] = []) :: Request(Message) do
+    %Request{
+      method: "POST",
+      route: "/channels/{channel_id}/messages",
+      path: "/channels/#{Id.show(channel_id)}/messages",
+      body: Payload.with_files(body, files)
+    }
+  end
+
+  pub fn bulk_delete_messages(
+    channel_id: Id(Channel),
+    body: MessagesToDelete,
+    reason: String? = nil
+  ) :: Request(Done) do
+    %Request{
+      method: "POST",
+      route: "/channels/{channel_id}/messages/bulk-delete",
+      path: "/channels/#{Id.show(channel_id)}/messages/bulk-delete",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn list_pins(channel_id: Id(Channel), before: Timestamptz? = nil, limit: Int? = nil) :: Request(PinnedMessages) do
+    %Request{
+      method: "GET",
+      route: "/channels/{channel_id}/messages/pins",
+      path: "/channels/#{Id.show(channel_id)}/messages/pins",
+      query: List.flatten([Query.time("before", before), Query.number("limit", limit)])
+    }
+  end
+
+  pub fn create_pin(channel_id: Id(Channel), message_id: Id(Message), reason: String? = nil) :: Request(Done) do
+    %Request{
+      method: "PUT",
+      route: "/channels/{channel_id}/messages/pins/{message_id}",
+      path: "/channels/#{Id.show(channel_id)}/messages/pins/#{Id.show(message_id)}",
+      reason: reason
+    }
+  end
+
+  pub fn delete_pin(channel_id: Id(Channel), message_id: Id(Message), reason: String? = nil) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/channels/{channel_id}/messages/pins/{message_id}",
+      path: "/channels/#{Id.show(channel_id)}/messages/pins/#{Id.show(message_id)}",
+      reason: reason
+    }
+  end
+
+  pub fn get_message(channel_id: Id(Channel), message_id: Id(Message)) :: Request(Message) do
+    %Request{
+      method: "GET",
+      route: "/channels/{channel_id}/messages/{message_id}",
+      path: "/channels/#{Id.show(channel_id)}/messages/#{Id.show(message_id)}"
+    }
+  end
+
+  pub fn update_message(
+    channel_id: Id(Channel),
+    message_id: Id(Message),
+    body: MessageEdit,
+    files: [Upload] = []
+  ) :: Request(Message) do
+    %Request{
+      method: "PATCH",
+      route: "/channels/{channel_id}/messages/{message_id}",
+      path: "/channels/#{Id.show(channel_id)}/messages/#{Id.show(message_id)}",
+      body: Payload.with_files(body, files)
+    }
+  end
+
+  pub fn delete_message(channel_id: Id(Channel), message_id: Id(Message)) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/channels/{channel_id}/messages/{message_id}",
+      path: "/channels/#{Id.show(channel_id)}/messages/#{Id.show(message_id)}"
+    }
+  end
+
+  pub fn crosspost_message(channel_id: Id(Channel), message_id: Id(Message)) :: Request(Message) do
+    %Request{
+      method: "POST",
+      route: "/channels/{channel_id}/messages/{message_id}/crosspost",
+      path: "/channels/#{Id.show(channel_id)}/messages/#{Id.show(message_id)}/crosspost"
+    }
+  end
+
+  pub fn delete_all_message_reactions(channel_id: Id(Channel), message_id: Id(Message)) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/channels/{channel_id}/messages/{message_id}/reactions",
+      path: "/channels/#{Id.show(channel_id)}/messages/#{Id.show(message_id)}/reactions"
+    }
+  end
+
+  pub fn list_message_reactions_by_emoji(
+    channel_id: Id(Channel),
+    message_id: Id(Message),
+    emoji_name: String,
+    after_id: Id(User)? = nil,
+    limit: Int? = nil,
+    kind: ReactionType? = nil
+  ) :: Request([User]) do
+    %Request{
+      method: "GET",
+      route: "/channels/{channel_id}/messages/{message_id}/reactions/{emoji_name}",
+      path: "/channels/#{Id.show(channel_id)}/messages/#{Id.show(message_id)}/reactions/#{Percent.encoded(emoji_name)}",
+      query: List.flatten(
+        [
+          Query.id("after", after_id),
+          Query.number("limit", limit),
+          Query.shown("type", kind, fn one -> "#{ReactionType.code(one)}" end)
+        ]
+      )
+    }
+  end
+
+  pub fn delete_all_message_reactions_by_emoji(
+    channel_id: Id(Channel),
+    message_id: Id(Message),
+    emoji_name: String
+  ) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/channels/{channel_id}/messages/{message_id}/reactions/{emoji_name}",
+      path: "/channels/#{Id.show(channel_id)}/messages/#{Id.show(message_id)}/reactions/#{Percent.encoded(emoji_name)}"
+    }
+  end
+
+  pub fn add_my_message_reaction(
+    channel_id: Id(Channel),
+    message_id: Id(Message),
+    emoji_name: String
+  ) :: Request(Done) do
+    %Request{
+      method: "PUT",
+      route: "/channels/{channel_id}/messages/{message_id}/reactions/{emoji_name}/@me",
+      path: "/channels/#{Id.show(channel_id)}/messages/#{Id.show(message_id)}/reactions/#{Percent.encoded(emoji_name)}/@me"
+    }
+  end
+
+  pub fn delete_my_message_reaction(
+    channel_id: Id(Channel),
+    message_id: Id(Message),
+    emoji_name: String
+  ) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/channels/{channel_id}/messages/{message_id}/reactions/{emoji_name}/@me",
+      path: "/channels/#{Id.show(channel_id)}/messages/#{Id.show(message_id)}/reactions/#{Percent.encoded(emoji_name)}/@me"
+    }
+  end
+
+  pub fn delete_user_message_reaction(
+    channel_id: Id(Channel),
+    message_id: Id(Message),
+    emoji_name: String,
+    user_id: Id(User)
+  ) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/channels/{channel_id}/messages/{message_id}/reactions/{emoji_name}/{user_id}",
+      path: "/channels/#{Id.show(channel_id)}/messages/#{Id.show(message_id)}/reactions/#{Percent.encoded(emoji_name)}/#{Id.show(user_id)}"
+    }
+  end
+
+  pub fn deprecated_list_pins(channel_id: Id(Channel)) :: Request([Message]) do
+    %Request{
+      method: "GET",
+      route: "/channels/{channel_id}/pins",
+      path: "/channels/#{Id.show(channel_id)}/pins",
+      empty: :list
+    }
+  end
+
+  pub fn deprecated_create_pin(channel_id: Id(Channel), message_id: Id(Message)) :: Request(Done) do
+    %Request{
+      method: "PUT",
+      route: "/channels/{channel_id}/pins/{message_id}",
+      path: "/channels/#{Id.show(channel_id)}/pins/#{Id.show(message_id)}"
+    }
+  end
+
+  pub fn deprecated_delete_pin(channel_id: Id(Channel), message_id: Id(Message)) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/channels/{channel_id}/pins/{message_id}",
+      path: "/channels/#{Id.show(channel_id)}/pins/#{Id.show(message_id)}"
+    }
+  end
+
+  pub fn get_answer_voters(
+    channel_id: Id(Channel),
+    message_id: Id(Message),
+    answer_id: Int,
+    after_id: Id(User)? = nil,
+    limit: Int? = nil
+  ) :: Request(PollAnswerDetails) do
+    %Request{
+      method: "GET",
+      route: "/channels/{channel_id}/polls/{message_id}/answers/{answer_id}",
+      path: "/channels/#{Id.show(channel_id)}/polls/#{Id.show(message_id)}/answers/#{answer_id}",
+      query: List.flatten([Query.id("after", after_id), Query.number("limit", limit)])
+    }
+  end
+
+  pub fn poll_expire(channel_id: Id(Channel), message_id: Id(Message)) :: Request(Message) do
+    %Request{
+      method: "POST",
+      route: "/channels/{channel_id}/polls/{message_id}/expire",
+      path: "/channels/#{Id.show(channel_id)}/polls/#{Id.show(message_id)}/expire"
+    }
+  end
+end

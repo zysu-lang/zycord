@@ -1,0 +1,20 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from zycord.model import { OAuth2Authorization, OAuth2Keys, OpenIdUser, OwnApplication }
+
+mod OAuth2 do
+  pub fn get_my_oauth2_authorization() :: Request(OAuth2Authorization) do
+    %Request{method: "GET", route: "/oauth2/@me", path: "/oauth2/@me"}
+  end
+
+  pub fn get_my_oauth2_application() :: Request(OwnApplication) do
+    %Request{method: "GET", route: "/oauth2/applications/@me", path: "/oauth2/applications/@me"}
+  end
+
+  pub fn get_public_keys() :: Request(OAuth2Keys) do
+    %Request{method: "GET", route: "/oauth2/keys", path: "/oauth2/keys"}
+  end
+
+  pub fn get_openid_connect_userinfo() :: Request(OpenIdUser) do
+    %Request{method: "GET", route: "/oauth2/userinfo", path: "/oauth2/userinfo"}
+  end
+end

@@ -1,0 +1,41 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod SearchableEmbedType do
+  pub type SearchableEmbedType = :image | :video | :gifv | :sound | :article | {:unknown, String}
+
+  pub fn code(value: SearchableEmbedType) :: String do
+    case value do
+      :image -> "image"
+      :video -> "video"
+      :gifv -> "gif"
+      :sound -> "sound"
+      :article -> "article"
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: String) :: SearchableEmbedType do
+    case code do
+      "image" -> :image
+      "video" -> :video
+      "gif" -> :gifv
+      "sound" -> :sound
+      "article" -> :article
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: SearchableEmbedType do
+  pub fn encode(value, inout e), do: Encoder.string(&e, SearchableEmbedType.code(value))
+end
+
+impl Decode, for: SearchableEmbedType do
+  pub fn decode(inout d) do
+    case Decoder.string(&d) do
+      {:ok, code} -> {:ok, SearchableEmbedType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

@@ -1,0 +1,65 @@
+from std.text import { Json }
+from std.codec import { Decode }
+from zycord.model import { Guild, Id }
+
+# The people, roles, channels and files that Discord sends with an interaction.
+mod Resolved do
+  pub struct
+    all: Json.Value,
+    guild: Id(Guild)? = nil
+
+  pub fn none() :: Resolved, do: %Resolved{all: :null}
+
+  struct Whole do
+    data: Data? = nil
+    guild_id: Id(Guild)? = nil
+    derive Decode
+  end
+
+  struct Data do
+    resolved: Json.Value = :null
+    derive Decode
+  end
+
+  pub fn of(interaction: String) :: Resolved do
+    case Json.decode(Whole, interaction) do
+      {:error, _} -> none()
+
+      {:ok, whole} ->
+        let data = whole.data
+
+        %Resolved{all: if (data == nil), do: :null, else: data.resolved, guild: whole.guild_id}
+    end
+  end
+
+  # `place`: "users", "roles", "channels", "attachments", "members" or "messages".
+  pub fn find(resolved: Resolved, place: String, id: String) :: Json.Value? do
+    case resolved.all do
+      {:object, places} ->
+        case Map.get(places, place) do
+          {:object, found} -> Map.get(found, id)
+          _ -> nil
+        end
+
+      _ -> nil
+    end
+  end
+
+  pub fn read(resolved: Resolved, place: String, id: String, type t) :: t? when t: Decode do
+    let found = find(resolved, place, id)
+
+    if (found == nil), do: nil, else: value_of(found, t)
+  end
+
+  pub fn value_of(value: Json.Value, type t) :: t? when t: Decode do
+    case Json.encode(value) do
+      {:error, _} -> nil
+
+      {:ok, text} ->
+        case Json.decode(t, text) do
+          {:ok, read} -> read
+          {:error, _} -> nil
+        end
+    end
+  end
+end

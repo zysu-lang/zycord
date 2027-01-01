@@ -1,0 +1,12 @@
+from zycord import { Bot }
+
+mod Play do
+  # Plays a song.
+  @Bot.command
+  pub fn play(
+    # Its name.
+    @Bot.option song: String
+  ) :: String do
+    "Now: #{song}"
+  end
+end

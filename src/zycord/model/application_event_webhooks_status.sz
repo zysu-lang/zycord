@@ -1,0 +1,39 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod ApplicationEventWebhooksStatus do
+  pub type ApplicationEventWebhooksStatus = :disabled | :enabled
+    # Usually for inactivity.
+    | :disabled_by_discord | {:unknown, Int}
+
+  pub fn code(value: ApplicationEventWebhooksStatus) :: Int do
+    case value do
+      :disabled -> 1
+      :enabled -> 2
+      :disabled_by_discord -> 3
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: ApplicationEventWebhooksStatus do
+    case code do
+      1 -> :disabled
+      2 -> :enabled
+      3 -> :disabled_by_discord
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: ApplicationEventWebhooksStatus do
+  pub fn encode(value, inout e), do: Encoder.int(&e, ApplicationEventWebhooksStatus.code(value))
+end
+
+impl Decode, for: ApplicationEventWebhooksStatus do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, ApplicationEventWebhooksStatus.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

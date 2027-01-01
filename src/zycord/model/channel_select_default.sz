@@ -1,0 +1,33 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod ChannelSelectDefault do
+  pub struct @json(name: "type")
+    kind: SelectDefaultType = :channel,
+    id: Id(Channel)
+  derive Encode
+end
+
+impl Decode, for: ChannelSelectDefault do
+  pub fn decode(inout d) do
+    var one = %ChannelSelectDefault{id: Id.of(0)}
+    var walk = Walk.start(&d, "ChannelSelectDefault", ["type", "id"], 2)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ChannelSelectDefault, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = SelectDefaultType.of(Walk.text(&walk, &d))
+        _ -> one.id = %Id{number: Walk.id(&walk, &d)}
+      end
+    end
+    :ok
+  end
+end

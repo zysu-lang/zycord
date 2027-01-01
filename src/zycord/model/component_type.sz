@@ -1,0 +1,104 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod ComponentType do
+  pub type ComponentType =
+    | :action_row
+    | :button
+    | :string_select
+    | :text_input
+    | :user_select
+    | :role_select
+    | :mentionable_select
+    | :channel_select
+    | :section
+    | :text_display
+    | :thumbnail
+    | :media_gallery
+    | :file
+    | :separator
+    | :container
+    | :label
+    | :file_upload
+    | :radio_group
+    | :checkbox_group
+    | :checkbox
+    | :collapsible
+    | :overflow_menu
+    | :menu_action_item
+    | :color_picker
+    | {:unknown, Int}
+
+  pub fn code(value: ComponentType) :: Int do
+    case value do
+      :action_row -> 1
+      :button -> 2
+      :string_select -> 3
+      :text_input -> 4
+      :user_select -> 5
+      :role_select -> 6
+      :mentionable_select -> 7
+      :channel_select -> 8
+      :section -> 9
+      :text_display -> 10
+      :thumbnail -> 11
+      :media_gallery -> 12
+      :file -> 13
+      :separator -> 14
+      :container -> 17
+      :label -> 18
+      :file_upload -> 19
+      :radio_group -> 21
+      :checkbox_group -> 22
+      :checkbox -> 23
+      :collapsible -> 24
+      :overflow_menu -> 25
+      :menu_action_item -> 26
+      :color_picker -> 28
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: ComponentType do
+    case code do
+      1 -> :action_row
+      2 -> :button
+      3 -> :string_select
+      4 -> :text_input
+      5 -> :user_select
+      6 -> :role_select
+      7 -> :mentionable_select
+      8 -> :channel_select
+      9 -> :section
+      10 -> :text_display
+      11 -> :thumbnail
+      12 -> :media_gallery
+      13 -> :file
+      14 -> :separator
+      17 -> :container
+      18 -> :label
+      19 -> :file_upload
+      21 -> :radio_group
+      22 -> :checkbox_group
+      23 -> :checkbox
+      24 -> :collapsible
+      25 -> :overflow_menu
+      26 -> :menu_action_item
+      28 -> :color_picker
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: ComponentType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, ComponentType.code(value))
+end
+
+impl Decode, for: ComponentType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, ComponentType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

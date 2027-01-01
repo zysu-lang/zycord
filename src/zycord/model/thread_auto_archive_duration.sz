@@ -1,0 +1,39 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod ThreadAutoArchiveDuration do
+  pub type ThreadAutoArchiveDuration = :one_hour | :one_day | :three_day | :seven_day | {:unknown, Int}
+
+  pub fn code(value: ThreadAutoArchiveDuration) :: Int do
+    case value do
+      :one_hour -> 60
+      :one_day -> 1440
+      :three_day -> 4320
+      :seven_day -> 10080
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: ThreadAutoArchiveDuration do
+    case code do
+      60 -> :one_hour
+      1440 -> :one_day
+      4320 -> :three_day
+      10080 -> :seven_day
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: ThreadAutoArchiveDuration do
+  pub fn encode(value, inout e), do: Encoder.int(&e, ThreadAutoArchiveDuration.code(value))
+end
+
+impl Decode, for: ThreadAutoArchiveDuration do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, ThreadAutoArchiveDuration.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

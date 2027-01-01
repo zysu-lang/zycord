@@ -1,0 +1,41 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod WidgetStyle do
+  pub type WidgetStyle = :shield | :banner1 | :banner2 | :banner3 | :banner4 | {:unknown, String}
+
+  pub fn code(value: WidgetStyle) :: String do
+    case value do
+      :shield -> "shield"
+      :banner1 -> "banner1"
+      :banner2 -> "banner2"
+      :banner3 -> "banner3"
+      :banner4 -> "banner4"
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: String) :: WidgetStyle do
+    case code do
+      "shield" -> :shield
+      "banner1" -> :banner1
+      "banner2" -> :banner2
+      "banner3" -> :banner3
+      "banner4" -> :banner4
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: WidgetStyle do
+  pub fn encode(value, inout e), do: Encoder.string(&e, WidgetStyle.code(value))
+end
+
+impl Decode, for: WidgetStyle do
+  pub fn decode(inout d) do
+    case Decoder.string(&d) do
+      {:ok, code} -> {:ok, WidgetStyle.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

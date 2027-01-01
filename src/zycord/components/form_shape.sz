@@ -1,0 +1,78 @@
+from zycord import { Bot }
+from std.compile.annotations import { TypeName, TypeShape }
+
+mod FormShape do
+  pub struct
+    name: String,
+    fields: [FormField],
+    # What Discord would refuse, with field names.
+    faults: [String]
+
+  pub fn of(type t) :: FormShape do
+    let found: {TypeName, [Choice.Shape]} = TypeShape.all(t)
+
+    case found do
+      {{:named, _}, [{:struct, info, _, _, fields} | others]} ->
+        let read = List.map(fields, fn field -> line(field, others) end)
+        let good = List.flat_map(read, fn one ->
+          case one do
+            {:ok, field} -> [field]
+            {:error, _} -> []
+          end
+        end)
+        let bad = List.flat_map(read, fn one ->
+          case one do
+            {:ok, field} -> List.map(own_faults(field), fn why -> "#{field.name}: #{why}" end)
+            {:error, why} -> [why]
+          end
+        end)
+
+        %FormShape{name: info.name, fields: good, faults: bad ++ count(List.length(fields))}
+
+      _ -> no_record()
+    end
+  end
+
+  pub fn no_record() :: FormShape do
+    %FormShape{name: "this type", fields: [], faults: ["a form is a record, with a @Bot.field before each field"]}
+  end
+
+  fn count(size: Int) :: [String] do
+    if (size < 1 or size > 5), do: ["it has #{size} fields, and a form of Discord has 1 to 5"], else: []
+  end
+
+  fn line(shape: TypeShape.FieldShape(Bot.Field), others: [Choice.Shape]) :: Result(FormField, String) do
+    let {:field, info, note} = shape
+    let asked = %FormField{
+      name: copy info.name,
+      kind: :text,
+      note: copy note,
+      required: not info.optional and not info.has_default
+    }
+
+    case FormKind.of(info.holds) do
+      nil -> {:error, FormRules.other_type(info.name, info.type_text)}
+      {:pick, full} -> chosen(asked, {:pick, full}, Choice.all(others, full), info.type_text)
+      {:picks, full} -> chosen(asked, {:picks, full}, Choice.all(others, full), info.type_text)
+      kind -> {:ok, %FormField{asked | kind: kind}}
+    end
+  end
+
+  fn chosen(asked: FormField, kind: FormKind, choices: [Choice]?, written: String) :: Result(FormField, String) do
+    case choices do
+      nil -> {:error, FormRules.other_type(asked.name, written)}
+      found -> {:ok, %FormField{asked | kind: kind, choices: found}}
+    end
+  end
+
+  fn own_faults(field: FormField) :: [String] do
+    let count = List.length(field.choices)
+    let most = case field.kind do
+      {:picks, _} -> 10
+      _ -> 25
+    end
+
+    FormRules.faults(field.note, field.kind) ++
+      if (count > most), do: ["it has #{count} choices, and Discord takes #{most} here"], else: []
+  end
+end

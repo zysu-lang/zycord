@@ -1,0 +1,59 @@
+# Limits requests per second over all routes. A request holds its place until a second after its answer, because it is
+# unknown when Discord counted it.
+mod Pace do
+  pub struct
+    # 0: no limit, and only a 429 closes it.
+    most: Int,
+    flying: Int = 0,
+    landed: [Int] = [],
+    closed_until: Int = 0,
+    refusals: Int = 0
+
+  const second: Int = 1000000000
+
+  pub fn new(per_second: Int) :: Pace, do: %Pace{most: Int.max(per_second, 1)}
+
+  pub fn free() :: Pace, do: %Pace{most: 0}
+
+  # nil: only an answer can tell.
+  pub fn opens_at(pace: Pace, now: Int) :: Int? do
+    let room = pace.most - pace.flying
+
+    cond do
+      pace.most == 0 -> Int.max(now, pace.closed_until)
+
+      room <= 0 -> nil
+
+      true ->
+        # With `room` places, wait until fewer than that are younger than a second.
+        case List.at(pace.landed, room - 1) do
+          nil -> Int.max(now, pace.closed_until)
+          at -> Int.max(at + second, pace.closed_until)
+        end
+    end
+  end
+
+  pub fn sent(pace: Pace) :: Pace, do: %Pace{pace | flying: pace.flying + 1}
+
+  pub fn unsent(pace: Pace) :: Pace, do: %Pace{pace | flying: Int.max(pace.flying - 1, 0)}
+
+  pub fn landed(pace: Pace, now: Int) :: Pace do
+    if (pace.most == 0) do
+      unsent(pace)
+    else
+      let recent = List.take_while(pace.landed, fn at -> now - at < second end)
+
+      %Pace{unsent(pace) | landed: [now | recent]}
+    end
+  end
+
+  pub fn calmed(pace: Pace) :: Pace, do: if (pace.refusals == 0), do: pace, else: %Pace{pace | refusals: 0}
+
+  # A 429. Those sent together count as one.
+  pub fn closed(pace: Pace, told: Int?, now: Int) :: Pace do
+    let new = now >= pace.closed_until
+    let before = if (new), do: pace.refusals, else: Int.max(pace.refusals - 1, 0)
+
+    %Pace{pace | closed_until: Int.max(pace.closed_until, now + Pause.after_429(told, before)), refusals: before + 1}
+  end
+end

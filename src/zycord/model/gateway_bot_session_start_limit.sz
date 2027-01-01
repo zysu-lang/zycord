@@ -1,0 +1,40 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod GatewayBotSessionStartLimit do
+  pub struct
+    max_concurrency: Int,
+    remaining: Int,
+    reset_after: Int,
+    total: Int
+end
+
+impl Decode, for: GatewayBotSessionStartLimit do
+  pub fn decode(inout d) do
+    var one = %GatewayBotSessionStartLimit{max_concurrency: 0, remaining: 0, reset_after: 0, total: 0}
+    var walk = Walk.start(
+      &d,
+      "GatewayBotSessionStartLimit",
+      ["max_concurrency", "remaining", "reset_after", "total"],
+      15
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: GatewayBotSessionStartLimit, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.max_concurrency = Walk.int(&walk, &d)
+        1 -> one.remaining = Walk.int(&walk, &d)
+        2 -> one.reset_after = Walk.int(&walk, &d)
+        _ -> one.total = Walk.int(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

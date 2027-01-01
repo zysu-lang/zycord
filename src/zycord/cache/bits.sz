@@ -1,0 +1,41 @@
+from zycord.model import { Flags }
+
+# Combines flags by number, so bits without a name count too.
+mod Bits do
+  pub fn plus(flags: Flags(t), more: Flags(t)) :: Flags(t) do
+    if (flags.beyond == [] and more.beyond == []) do
+      %Flags{bits: flags.bits ||| more.bits}
+    else
+      %Flags{bits: flags.bits ||| more.bits, beyond: joined(flags.beyond, more.beyond)}
+    end
+  end
+
+  pub fn minus(flags: Flags(t), less: Flags(t)) :: Flags(t) do
+    if (flags.beyond == []) do
+      %Flags{bits: flags.bits &&& ~~~less.bits}
+    else
+      let left = taken(flags.beyond, less.beyond)
+
+      %Flags{
+        bits: flags.bits &&& ~~~less.bits,
+        beyond: List.reverse(List.drop_while(List.reverse(left), fn part -> part == 0 end))
+      }
+    end
+  end
+
+  fn joined(a: [Int], b: [Int]) :: [Int] do
+    case {a, b} do
+      {[], _} -> b
+      {_, []} -> a
+      {[x | xs], [y | ys]} -> [x ||| y | joined(xs, ys)]
+    end
+  end
+
+  fn taken(a: [Int], b: [Int]) :: [Int] do
+    case {a, b} do
+      {[], _} -> []
+      {_, []} -> a
+      {[x | xs], [y | ys]} -> [x &&& ~~~y | taken(xs, ys)]
+    end
+  end
+end

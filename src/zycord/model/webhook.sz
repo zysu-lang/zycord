@@ -1,0 +1,25 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode }
+
+mod Webhook do
+  pub type Webhook =
+    | {:application_webhook, ApplicationWebhook}
+    | {:follower_webhook, FollowerWebhook}
+    | {:incoming_webhook, IncomingWebhook}
+    | {:other, Json.Value}
+end
+
+impl Decode, for: Webhook do
+  pub fn decode(inout d) do
+    var ahead = d
+
+    case Tagged.number(&ahead, "type") do
+      {:error, e} -> {:error, e}
+      {:ok, 3} -> Tagged.wrapped(&d, fn one: ApplicationWebhook -> {:application_webhook, one} end)
+      {:ok, 2} -> Tagged.wrapped(&d, fn one: FollowerWebhook -> {:follower_webhook, one} end)
+      {:ok, 1} -> Tagged.wrapped(&d, fn one: IncomingWebhook -> {:incoming_webhook, one} end)
+      {:ok, _} -> Tagged.wrapped(&d, fn one: Json.Value -> {:other, one} end)
+    end
+  end
+end

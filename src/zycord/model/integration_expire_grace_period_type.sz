@@ -1,0 +1,47 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod IntegrationExpireGracePeriodType do
+  pub type IntegrationExpireGracePeriodType =
+    | :one_day
+    | :three_days
+    | :seven_days
+    | :fourteen_days
+    | :thirty_days
+    | {:unknown, Int}
+
+  pub fn code(value: IntegrationExpireGracePeriodType) :: Int do
+    case value do
+      :one_day -> 1
+      :three_days -> 3
+      :seven_days -> 7
+      :fourteen_days -> 14
+      :thirty_days -> 30
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: IntegrationExpireGracePeriodType do
+    case code do
+      1 -> :one_day
+      3 -> :three_days
+      7 -> :seven_days
+      14 -> :fourteen_days
+      30 -> :thirty_days
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: IntegrationExpireGracePeriodType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, IntegrationExpireGracePeriodType.code(value))
+end
+
+impl Decode, for: IntegrationExpireGracePeriodType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, IntegrationExpireGracePeriodType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

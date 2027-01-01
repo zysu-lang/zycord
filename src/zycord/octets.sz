@@ -1,0 +1,36 @@
+# Decodes hexadecimal keys and signatures.
+mod Octets do
+  pub fn read(text: String) :: Binary? do
+    let size = String.byte_size(text)
+    let digits = List.map(List.range(0, size), fn at -> digit(String.byte_at(text, at)) end)
+
+    if (Int.rem(size, 2) != 0 or List.any?(digits, fn one -> one < 0 end)) do
+      nil
+    else
+      filled(paired(digits, []), 0, Binary.new(size / 2))
+    end
+  end
+
+  fn filled(octets: [Int], at: Int, sink bytes: Binary) :: Binary do
+    case octets do
+      [] -> bytes
+      [first | rest] -> filled(rest, at + 1, Binary.set(bytes, at, UInt8.wrap(first)))
+    end
+  end
+
+  fn paired(digits: [Int], sink found: [Int]) :: [Int] do
+    case digits do
+      [high, low | rest] -> paired(rest, [high * 16 + low | found])
+      _ -> List.reverse(found)
+    end
+  end
+
+  fn digit(byte: Int) :: Int do
+    cond do
+      byte >= 48 and byte <= 57 -> byte - 48
+      byte >= 97 and byte <= 102 -> byte - 87
+      byte >= 65 and byte <= 70 -> byte - 55
+      true -> -1
+    end
+  end
+end

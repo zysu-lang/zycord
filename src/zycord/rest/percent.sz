@@ -1,0 +1,23 @@
+# Percent-encodes all but letters, digits and -._~ (RFC 3986, 2.3).
+mod Percent do
+  const digits: String = "0123456789ABCDEF"
+
+  pub fn encoded(text: String) :: String do
+    let bytes = List.map(List.range(0, String.byte_size(text)), fn at -> written(String.byte_at(text, at)) end)
+
+    String.concat(bytes)
+  end
+
+  fn written(byte: Int) :: String do
+    if (plain?(byte)) do
+      String.from_byte(byte)
+    else
+      "%" <> String.slice(digits, byte >>> 4, 1) <> String.slice(digits, byte &&& 15, 1)
+    end
+  end
+
+  fn plain?(byte: Int) :: Bool do
+    (byte >= 97 and byte <= 122) or (byte >= 65 and byte <= 90) or (byte >= 48 and byte <= 57) or byte == 45 or
+      byte == 46 or byte == 95 or byte == 126
+  end
+end

@@ -1,0 +1,25 @@
+from std.codec import { Decode }
+from zycord.model import { Thread }
+
+mod ThreadCreate do
+  pub struct
+    thread: Thread,
+    newly_created: Bool = false
+
+  pub struct Extra do
+    newly_created: Bool = false
+    derive Decode
+  end
+end
+
+impl Decode, for: ThreadCreate do
+  pub fn decode(inout d) do
+    Both.read(&d, fn thread: Thread, extra: ThreadCreate.Extra ->
+      %ThreadCreate{thread: thread, newly_created: extra.newly_created}
+    end)
+  end
+end
+
+impl GatewayEvent, for: ThreadCreate do
+  pub fn name(type self), do: :thread_create
+end

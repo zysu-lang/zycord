@@ -1,0 +1,54 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod CommandMetadata do
+  pub struct
+    id: Id(Interaction),
+    kind: InteractionType = :application_command,
+    user: User? = nil,
+    authorizing_integration_owners: %{String => Id(Entity)},
+    original_response_message_id: Id(Message)? = nil,
+    target_user: User? = nil,
+    target_message_id: Id(Message)? = nil
+end
+
+impl Decode, for: CommandMetadata do
+  pub fn decode(inout d) do
+    var one = %CommandMetadata{id: Id.of(0), authorizing_integration_owners: Map.new()}
+    var walk = Walk.start(
+      &d,
+      "CommandMetadata",
+      [
+        "id",
+        "type",
+        "user",
+        "authorizing_integration_owners",
+        "original_response_message_id",
+        "target_user",
+        "target_message_id"
+      ],
+      9
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: CommandMetadata, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.kind = InteractionType.of(Walk.int(&walk, &d))
+        2 -> one.user = Walk.maybe(&walk, &d)
+        3 -> one.authorizing_integration_owners = Walk.value(&walk, &d, one.authorizing_integration_owners)
+        4 -> one.original_response_message_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        5 -> one.target_user = Walk.maybe(&walk, &d)
+        _ -> one.target_message_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+      end
+    end
+    :ok
+  end
+end

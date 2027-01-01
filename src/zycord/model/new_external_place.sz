@@ -1,0 +1,27 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewExternalPlace do
+  pub struct location: String
+  derive Encode
+end
+
+impl Decode, for: NewExternalPlace do
+  pub fn decode(inout d) do
+    var one = %NewExternalPlace{location: ""}
+    var walk = Walk.start(&d, "NewExternalPlace", ["location"], 1)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewExternalPlace, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.location = Walk.text(&walk, &d)
+    end
+    :ok
+  end
+end

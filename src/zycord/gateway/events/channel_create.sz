@@ -1,0 +1,14 @@
+from std.codec import { Decode }
+from zycord.model import { Channel, Tagged, Tagged }
+
+mod ChannelCreate do
+  pub struct channel: Channel
+end
+
+impl Decode, for: ChannelCreate do
+  pub fn decode(inout d), do: Tagged.wrapped(&d, fn channel: Channel -> %ChannelCreate{channel: channel} end)
+end
+
+impl GatewayEvent, for: ChannelCreate do
+  pub fn name(type self), do: :channel_create
+end

@@ -1,0 +1,285 @@
+from std.text import { Json }
+from std.codec import { Decode, DecodeError }
+
+# A decoded event: see `Dispatch.event`.
+mod Event do
+  pub type Event =
+    | {:ready, Ready}
+    | {:resumed, Resumed}
+    | {:application_command_permissions_update, ApplicationCommandPermissionsUpdate}
+    | {:auto_moderation_rule_create, AutoModerationRuleCreate}
+    | {:auto_moderation_rule_update, AutoModerationRuleUpdate}
+    | {:auto_moderation_rule_delete, AutoModerationRuleDelete}
+    | {:auto_moderation_action_execution, AutoModerationActionExecution}
+    | {:channel_create, ChannelCreate}
+    | {:channel_update, ChannelUpdate}
+    | {:channel_delete, ChannelDelete}
+    | {:channel_info, ChannelInfo}
+    | {:voice_channel_status_update, VoiceChannelStatusUpdate}
+    | {:voice_channel_start_time_update, VoiceChannelStartTimeUpdate}
+    | {:channel_pins_update, ChannelPinsUpdate}
+    | {:thread_create, ThreadCreate}
+    | {:thread_update, ThreadUpdate}
+    | {:thread_delete, ThreadDelete}
+    | {:thread_list_sync, ThreadListSync}
+    | {:thread_member_update, ThreadMemberUpdate}
+    | {:thread_members_update, ThreadMembersUpdate}
+    | {:entitlement_create, EntitlementCreate}
+    | {:entitlement_update, EntitlementUpdate}
+    | {:entitlement_delete, EntitlementDelete}
+    | {:guild_create, GuildCreate}
+    | {:guild_update, GuildUpdate}
+    | {:guild_delete, GuildDelete}
+    | {:guild_audit_log_entry_create, GuildAuditLogEntryCreate}
+    | {:guild_ban_add, GuildBanAdd}
+    | {:guild_ban_remove, GuildBanRemove}
+    | {:guild_emojis_update, GuildEmojisUpdate}
+    | {:guild_stickers_update, GuildStickersUpdate}
+    | {:guild_soundboard_sound_create, GuildSoundboardSoundCreate}
+    | {:guild_soundboard_sound_update, GuildSoundboardSoundUpdate}
+    | {:guild_soundboard_sound_delete, GuildSoundboardSoundDelete}
+    | {:guild_soundboard_sounds_update, GuildSoundboardSoundsUpdate}
+    | {:soundboard_sounds, SoundboardSounds}
+    | {:guild_integrations_update, GuildIntegrationsUpdate}
+    | {:integration_create, IntegrationCreate}
+    | {:integration_update, IntegrationUpdate}
+    | {:integration_delete, IntegrationDelete}
+    | {:guild_member_add, GuildMemberAdd}
+    | {:guild_member_remove, GuildMemberRemove}
+    | {:guild_member_update, GuildMemberUpdate}
+    | {:guild_members_chunk, GuildMembersChunk}
+    | {:guild_role_create, GuildRoleCreate}
+    | {:guild_role_update, GuildRoleUpdate}
+    | {:guild_role_delete, GuildRoleDelete}
+    | {:guild_scheduled_event_create, GuildScheduledEventCreate}
+    | {:guild_scheduled_event_update, GuildScheduledEventUpdate}
+    | {:guild_scheduled_event_delete, GuildScheduledEventDelete}
+    | {:guild_scheduled_event_user_add, GuildScheduledEventUserAdd}
+    | {:guild_scheduled_event_user_remove, GuildScheduledEventUserRemove}
+    | {:interaction_create, InteractionCreate}
+    | {:invite_create, InviteCreate}
+    | {:invite_delete, InviteDelete}
+    | {:message_create, MessageCreate}
+    | {:message_update, MessageUpdate}
+    | {:message_delete, MessageDelete}
+    | {:message_delete_bulk, MessageDeleteBulk}
+    | {:message_reaction_add, MessageReactionAdd}
+    | {:message_reaction_remove, MessageReactionRemove}
+    | {:message_reaction_remove_all, MessageReactionRemoveAll}
+    | {:message_reaction_remove_emoji, MessageReactionRemoveEmoji}
+    | {:message_poll_vote_add, MessagePollVoteAdd}
+    | {:message_poll_vote_remove, MessagePollVoteRemove}
+    | {:presence_update, PresenceUpdate}
+    | {:stage_instance_create, StageInstanceCreate}
+    | {:stage_instance_update, StageInstanceUpdate}
+    | {:stage_instance_delete, StageInstanceDelete}
+    | {:subscription_create, SubscriptionCreate}
+    | {:subscription_update, SubscriptionUpdate}
+    | {:subscription_delete, SubscriptionDelete}
+    | {:typing_start, TypingStart}
+    | {:user_update, UserUpdate}
+    | {:voice_channel_effect_send, VoiceChannelEffectSend}
+    | {:voice_state_update, VoiceStateUpdate}
+    | {:voice_server_update, VoiceServerUpdate}
+    | {:webhooks_update, WebhooksUpdate}
+    | {:rate_limited, RateLimited}
+    | {:unknown, String, String}
+    | {:unreadable, EventName, String, DecodeError}
+
+  pub fn read(name: EventName, data: String) :: Event do
+    case name do
+      :ready -> made(name, data, fn one: Ready -> {:ready, one} end)
+
+      :resumed -> made(name, data, fn one: Resumed -> {:resumed, one} end)
+
+      :application_command_permissions_update ->
+        made(name, data, fn one: ApplicationCommandPermissionsUpdate ->
+          {:application_command_permissions_update, one}
+        end)
+
+      :auto_moderation_rule_create ->
+        made(name, data, fn one: AutoModerationRuleCreate -> {:auto_moderation_rule_create, one} end)
+
+      :auto_moderation_rule_update ->
+        made(name, data, fn one: AutoModerationRuleUpdate -> {:auto_moderation_rule_update, one} end)
+
+      :auto_moderation_rule_delete ->
+        made(name, data, fn one: AutoModerationRuleDelete -> {:auto_moderation_rule_delete, one} end)
+
+      :auto_moderation_action_execution ->
+        made(name, data, fn one: AutoModerationActionExecution -> {:auto_moderation_action_execution, one} end)
+
+      :channel_create -> made(name, data, fn one: ChannelCreate -> {:channel_create, one} end)
+
+      :channel_update -> made(name, data, fn one: ChannelUpdate -> {:channel_update, one} end)
+
+      :channel_delete -> made(name, data, fn one: ChannelDelete -> {:channel_delete, one} end)
+
+      :channel_info -> made(name, data, fn one: ChannelInfo -> {:channel_info, one} end)
+
+      :voice_channel_status_update ->
+        made(name, data, fn one: VoiceChannelStatusUpdate -> {:voice_channel_status_update, one} end)
+
+      :voice_channel_start_time_update ->
+        made(name, data, fn one: VoiceChannelStartTimeUpdate -> {:voice_channel_start_time_update, one} end)
+
+      :channel_pins_update -> made(name, data, fn one: ChannelPinsUpdate -> {:channel_pins_update, one} end)
+
+      :thread_create -> made(name, data, fn one: ThreadCreate -> {:thread_create, one} end)
+
+      :thread_update -> made(name, data, fn one: ThreadUpdate -> {:thread_update, one} end)
+
+      :thread_delete -> made(name, data, fn one: ThreadDelete -> {:thread_delete, one} end)
+
+      :thread_list_sync -> made(name, data, fn one: ThreadListSync -> {:thread_list_sync, one} end)
+
+      :thread_member_update -> made(name, data, fn one: ThreadMemberUpdate -> {:thread_member_update, one} end)
+
+      :thread_members_update -> made(name, data, fn one: ThreadMembersUpdate -> {:thread_members_update, one} end)
+
+      :entitlement_create -> made(name, data, fn one: EntitlementCreate -> {:entitlement_create, one} end)
+
+      :entitlement_update -> made(name, data, fn one: EntitlementUpdate -> {:entitlement_update, one} end)
+
+      :entitlement_delete -> made(name, data, fn one: EntitlementDelete -> {:entitlement_delete, one} end)
+
+      :guild_create -> made(name, data, fn one: GuildCreate -> {:guild_create, one} end)
+
+      :guild_update -> made(name, data, fn one: GuildUpdate -> {:guild_update, one} end)
+
+      :guild_delete -> made(name, data, fn one: GuildDelete -> {:guild_delete, one} end)
+
+      :guild_audit_log_entry_create ->
+        made(name, data, fn one: GuildAuditLogEntryCreate -> {:guild_audit_log_entry_create, one} end)
+
+      :guild_ban_add -> made(name, data, fn one: GuildBanAdd -> {:guild_ban_add, one} end)
+
+      :guild_ban_remove -> made(name, data, fn one: GuildBanRemove -> {:guild_ban_remove, one} end)
+
+      :guild_emojis_update -> made(name, data, fn one: GuildEmojisUpdate -> {:guild_emojis_update, one} end)
+
+      :guild_stickers_update -> made(name, data, fn one: GuildStickersUpdate -> {:guild_stickers_update, one} end)
+
+      :guild_soundboard_sound_create ->
+        made(name, data, fn one: GuildSoundboardSoundCreate -> {:guild_soundboard_sound_create, one} end)
+
+      :guild_soundboard_sound_update ->
+        made(name, data, fn one: GuildSoundboardSoundUpdate -> {:guild_soundboard_sound_update, one} end)
+
+      :guild_soundboard_sound_delete ->
+        made(name, data, fn one: GuildSoundboardSoundDelete -> {:guild_soundboard_sound_delete, one} end)
+
+      :guild_soundboard_sounds_update ->
+        made(name, data, fn one: GuildSoundboardSoundsUpdate -> {:guild_soundboard_sounds_update, one} end)
+
+      :soundboard_sounds -> made(name, data, fn one: SoundboardSounds -> {:soundboard_sounds, one} end)
+
+      :guild_integrations_update ->
+        made(name, data, fn one: GuildIntegrationsUpdate -> {:guild_integrations_update, one} end)
+
+      :integration_create -> made(name, data, fn one: IntegrationCreate -> {:integration_create, one} end)
+
+      :integration_update -> made(name, data, fn one: IntegrationUpdate -> {:integration_update, one} end)
+
+      :integration_delete -> made(name, data, fn one: IntegrationDelete -> {:integration_delete, one} end)
+
+      :guild_member_add -> made(name, data, fn one: GuildMemberAdd -> {:guild_member_add, one} end)
+
+      :guild_member_remove -> made(name, data, fn one: GuildMemberRemove -> {:guild_member_remove, one} end)
+
+      :guild_member_update -> made(name, data, fn one: GuildMemberUpdate -> {:guild_member_update, one} end)
+
+      :guild_members_chunk -> made(name, data, fn one: GuildMembersChunk -> {:guild_members_chunk, one} end)
+
+      :guild_role_create -> made(name, data, fn one: GuildRoleCreate -> {:guild_role_create, one} end)
+
+      :guild_role_update -> made(name, data, fn one: GuildRoleUpdate -> {:guild_role_update, one} end)
+
+      :guild_role_delete -> made(name, data, fn one: GuildRoleDelete -> {:guild_role_delete, one} end)
+
+      :guild_scheduled_event_create ->
+        made(name, data, fn one: GuildScheduledEventCreate -> {:guild_scheduled_event_create, one} end)
+
+      :guild_scheduled_event_update ->
+        made(name, data, fn one: GuildScheduledEventUpdate -> {:guild_scheduled_event_update, one} end)
+
+      :guild_scheduled_event_delete ->
+        made(name, data, fn one: GuildScheduledEventDelete -> {:guild_scheduled_event_delete, one} end)
+
+      :guild_scheduled_event_user_add ->
+        made(name, data, fn one: GuildScheduledEventUserAdd -> {:guild_scheduled_event_user_add, one} end)
+
+      :guild_scheduled_event_user_remove ->
+        made(name, data, fn one: GuildScheduledEventUserRemove -> {:guild_scheduled_event_user_remove, one} end)
+
+      :interaction_create -> made(name, data, fn one: InteractionCreate -> {:interaction_create, one} end)
+
+      :invite_create -> made(name, data, fn one: InviteCreate -> {:invite_create, one} end)
+
+      :invite_delete -> made(name, data, fn one: InviteDelete -> {:invite_delete, one} end)
+
+      :message_create -> made(name, data, fn one: MessageCreate -> {:message_create, one} end)
+
+      :message_update -> made(name, data, fn one: MessageUpdate -> {:message_update, one} end)
+
+      :message_delete -> made(name, data, fn one: MessageDelete -> {:message_delete, one} end)
+
+      :message_delete_bulk -> made(name, data, fn one: MessageDeleteBulk -> {:message_delete_bulk, one} end)
+
+      :message_reaction_add -> made(name, data, fn one: MessageReactionAdd -> {:message_reaction_add, one} end)
+
+      :message_reaction_remove -> made(name, data, fn one: MessageReactionRemove -> {:message_reaction_remove, one} end)
+
+      :message_reaction_remove_all ->
+        made(name, data, fn one: MessageReactionRemoveAll -> {:message_reaction_remove_all, one} end)
+
+      :message_reaction_remove_emoji ->
+        made(name, data, fn one: MessageReactionRemoveEmoji -> {:message_reaction_remove_emoji, one} end)
+
+      :message_poll_vote_add -> made(name, data, fn one: MessagePollVoteAdd -> {:message_poll_vote_add, one} end)
+
+      :message_poll_vote_remove ->
+        made(name, data, fn one: MessagePollVoteRemove -> {:message_poll_vote_remove, one} end)
+
+      :presence_update -> made(name, data, fn one: PresenceUpdate -> {:presence_update, one} end)
+
+      :stage_instance_create -> made(name, data, fn one: StageInstanceCreate -> {:stage_instance_create, one} end)
+
+      :stage_instance_update -> made(name, data, fn one: StageInstanceUpdate -> {:stage_instance_update, one} end)
+
+      :stage_instance_delete -> made(name, data, fn one: StageInstanceDelete -> {:stage_instance_delete, one} end)
+
+      :subscription_create -> made(name, data, fn one: SubscriptionCreate -> {:subscription_create, one} end)
+
+      :subscription_update -> made(name, data, fn one: SubscriptionUpdate -> {:subscription_update, one} end)
+
+      :subscription_delete -> made(name, data, fn one: SubscriptionDelete -> {:subscription_delete, one} end)
+
+      :typing_start -> made(name, data, fn one: TypingStart -> {:typing_start, one} end)
+
+      :user_update -> made(name, data, fn one: UserUpdate -> {:user_update, one} end)
+
+      :voice_channel_effect_send ->
+        made(name, data, fn one: VoiceChannelEffectSend -> {:voice_channel_effect_send, one} end)
+
+      :voice_state_update -> made(name, data, fn one: VoiceStateUpdate -> {:voice_state_update, one} end)
+
+      :voice_server_update -> made(name, data, fn one: VoiceServerUpdate -> {:voice_server_update, one} end)
+
+      :webhooks_update -> made(name, data, fn one: WebhooksUpdate -> {:webhooks_update, one} end)
+
+      :rate_limited -> made(name, data, fn one: RateLimited -> {:rate_limited, one} end)
+
+      {:unknown, text} -> {:unknown, text, data}
+    end
+  end
+
+  fn made(name: EventName, data: String, wrap: (t) -> Event) :: Event when t: Decode do
+    let got: Result(t, DecodeError) = Json.decode(data)
+
+    case got do
+      {:ok, one} -> wrap(one)
+      {:error, why} -> {:unreadable, name, data, why}
+    end
+  end
+end

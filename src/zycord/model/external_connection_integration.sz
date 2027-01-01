@@ -1,0 +1,82 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.time import { Timestamptz }
+from std.codec import { Decode, Decoder }
+
+mod ExternalConnectionIntegration do
+  pub struct
+    kind: IntegrationType,
+    name: String?,
+    account: Account,
+    enabled: Bool,
+    id: String,
+    user: User? = nil,
+    revoked: Bool? = nil,
+    expire_behavior: IntegrationExpireBehaviorType? = nil,
+    expire_grace_period: IntegrationExpireGracePeriodType? = nil,
+    subscriber_count: Int? = nil,
+    synced_at: Timestamptz? = nil,
+    role_id: Id(Role)? = nil,
+    syncing: Bool? = nil,
+    enable_emoticons: Bool? = nil
+end
+
+impl Decode, for: ExternalConnectionIntegration do
+  pub fn decode(inout d) do
+    var one = %ExternalConnectionIntegration{
+      kind: {:unknown, ""},
+      name: nil,
+      account: %Account{id: "", name: nil},
+      enabled: false,
+      id: ""
+    }
+    var walk = Walk.start(
+      &d,
+      "ExternalConnectionIntegration",
+      [
+        "type",
+        "name",
+        "account",
+        "enabled",
+        "id",
+        "user",
+        "revoked",
+        "expire_behavior",
+        "expire_grace_period",
+        "subscriber_count",
+        "synced_at",
+        "role_id",
+        "syncing",
+        "enable_emoticons"
+      ],
+      29
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ExternalConnectionIntegration, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = IntegrationType.of(Walk.text(&walk, &d))
+        1 -> one.name = Walk.maybe_text(&walk, &d)
+        2 -> one.account = Walk.value(&walk, &d, one.account)
+        3 -> one.enabled = Walk.bool(&walk, &d)
+        4 -> one.id = Walk.text(&walk, &d)
+        5 -> one.user = Walk.maybe(&walk, &d)
+        6 -> one.revoked = Walk.maybe_bool(&walk, &d)
+        7 -> one.expire_behavior = Walk.maybe(&walk, &d)
+        8 -> one.expire_grace_period = Walk.maybe(&walk, &d)
+        9 -> one.subscriber_count = Walk.maybe_int(&walk, &d)
+        10 -> one.synced_at = Walk.maybe(&walk, &d)
+        11 -> one.role_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        12 -> one.syncing = Walk.maybe_bool(&walk, &d)
+        _ -> one.enable_emoticons = Walk.maybe_bool(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

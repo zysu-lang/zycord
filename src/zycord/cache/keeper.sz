@@ -1,0 +1,755 @@
+from zycord.model import { OwnUser }
+from std.os import { Clock, Processes }
+
+# Owns some of the servers: only it changes them, and it answers with immutable data. Slow work, as parsing JSON, is
+# done by the sender before.
+mod Keeper do
+  pub type Message = {:peers, [Pid(Message)]} | {:ask, Question, Reply(Answer)} | {:order, Order, Reply(Answer)}
+    # Nobody waits for these: messages are handled in order. Ids that now lead to a server, and ids that no longer do.
+    | {:link, :places | :people, Int, [Int], [Int]}
+    | {:hush, :channels | :servers, [Int]}
+    | {:out, Int, Bool}
+    | :tick
+    | :close
+
+  pub type Answer = {:found, Question.Found} | {:done, Order.Done}
+
+  # Keeps the list of lines already logged from growing without end.
+  const most_told: Int = 1000
+
+  pub struct Plan do
+    at: Int
+    keepers: Int
+    loads: Loads
+    options: CacheOptions
+  end
+
+  struct Kept do
+    servers: Servers
+    messages: Pages
+    # The server of each id, and the servers of each person.
+    places: Links
+    homes: Links
+    out: Table(Bool)
+    sessions: Sessions
+    own: [OwnUser]
+    people: Oldest
+    present: Oldest
+    spoken: Oldest
+    moment: Int
+    told: %{String => Bool}
+  end
+
+  pub fn start(plan: Plan) :: Pid(Message), do: spawn(fn -> keeping(plan) end)
+
+  fn now(inout kept: Kept) :: Int do
+    kept.moment = Int.max(Clock.monotonic_ns() / 1000, kept.moment + 1)
+    kept.moment
+  end
+
+  fn keeping(plan: Plan) :: :ok receives Message do
+    var peers: Array(Pid(Message)) = Array.new()
+    var open = true
+    var kept = %Kept{
+      servers: Servers.new(),
+      messages: Pages.new(timed: true),
+      places: Links.new(),
+      homes: Links.new(),
+      out: Table.new(),
+      sessions: %Sessions{},
+      own: [],
+      people: %Oldest{},
+      present: %Oldest{},
+      spoken: %Oldest{},
+      moment: 0,
+      told: %{}
+    }
+
+    while (open) do
+      receive do
+        {:ask, question, asker} ->
+          case question do
+            # The rest belongs to another keeper, which answers instead.
+            {:view_with, key} ->
+              case placed(kept, key) do
+                nil -> reply asker, {:found, :none}
+
+                guild ->
+                  let at = Key.keeper(guild, plan.keepers)
+
+                  if (at == plan.at) do
+                    reply asker, {:found, seen(Servers.get(kept.servers, guild))}
+                  else
+                    send Array.at(peers, at), {:ask, {:view, guild}, asker}
+                  end
+              end
+
+            {:member_at, channel, user} ->
+              case placed(kept, channel) do
+                nil -> reply asker, {:found, :none}
+
+                guild ->
+                  let at = Key.keeper(guild, plan.keepers)
+
+                  if (at == plan.at) do
+                    used(&kept, :members, guild, user)
+                    reply asker, {:found, member(kept, guild, user)}
+                  else
+                    send Array.at(peers, at), {:ask, {:member, guild, user}, asker}
+                  end
+              end
+
+            {:member, guild, user} ->
+              used(&kept, :members, guild, user)
+              reply asker, {:found, member(kept, guild, user)}
+
+            {:presence, guild, user} ->
+              used(&kept, :presences, guild, user)
+              reply asker, {:found, presence(kept, guild, user)}
+
+            _ ->
+              reply asker, {:found, answered(&kept, question)}
+          end
+
+        {:order, order, asker} ->
+          reply asker, {:done, done(&kept, plan, peers, order)}
+
+        {:hush, :channels, ids} ->
+          hushed(&kept, plan, fn text, past -> List.member?(ids, Said.channel(text, past)) end)
+
+        {:hush, _, ids} ->
+          hushed(&kept, plan, fn text, past -> List.member?(ids, Said.guild(text, past)) end)
+
+        {:out, guild, away} ->
+          went(&kept, guild, away)
+
+        {:link, :places, guild, added, gone} ->
+          let links = kept.places
+
+          kept.places = Links.new()
+          kept.places = linked(links, guild, added, gone)
+          :ok
+
+        {:link, _, guild, added, gone} ->
+          let links = kept.homes
+
+          kept.homes = Links.new()
+          kept.homes = linked(links, guild, added, gone)
+          :ok
+
+        {:peers, all} ->
+          peers = Array.from_list(all)
+          :ok
+
+        :close ->
+          open = false
+          :ok
+
+        :tick ->
+          idled(&kept, plan, peers)
+      end
+    end
+    :ok
+  end
+
+  fn took(inout kept: Kept, guild: Int) :: Home? do
+    var servers = kept.servers
+
+    kept.servers = Servers.new()
+    let home = Servers.take(&servers, guild)
+
+    kept.servers = servers
+    home
+  end
+
+  fn gave(inout kept: Kept, guild: Int, home: Home) :: :ok do
+    var servers = kept.servers
+
+    kept.servers = Servers.new()
+    Servers.put(&servers, guild, home)
+    kept.servers = servers
+    :ok
+  end
+
+  fn left(inout kept: Kept, guild: Int) :: :ok do
+    var servers = kept.servers
+
+    kept.servers = Servers.new()
+    Servers.leave(&servers, guild)
+    kept.servers = servers
+    :ok
+  end
+
+  fn answered(inout kept: Kept, question: Question) :: Question.Found do
+    case question do
+      {:view, key} ->
+        seen(Servers.get(kept.servers, key))
+
+      {:members, guild} ->
+        case Servers.get(kept.servers, guild) do
+          nil -> :none
+          home -> {:members, home.view, home.members}
+        end
+
+      {:homes, user} ->
+        {:homes, Links.get(kept.homes, user)}
+
+      {:message, id} ->
+        message(&kept, id)
+
+      :me ->
+        case kept.own do
+          [] -> :none
+          [user | _] -> {:me, user}
+        end
+
+      {:part, _} ->
+        let octets = Pages.octets(kept.messages) + Links.octets(kept.places) + Links.octets(kept.homes)
+
+        {:part, Servers.values(kept.servers), %Question.Part{messages: Pages.size(kept.messages), octets: octets}}
+
+      _ -> :none
+    end
+  end
+
+  fn seen(home: Home?) :: Question.Found, do: if (home == nil), do: :none, else: {:view, home.view}
+
+  fn placed(kept: Kept, key: Int) :: Int? do
+    let guild = Links.first(kept.places, key)
+
+    if (guild == nil and Servers.has?(kept.servers, key)), do: key, else: guild
+  end
+
+  fn member(kept: Kept, guild: Int, user: Int) :: Question.Found do
+    case Servers.get(kept.servers, guild) do
+      nil ->
+        :none
+
+      home ->
+        let text = Pages.get(home.members, user)
+        let found = if (text == nil), do: bot(home.view, user), else: text
+
+        if (found == nil), do: :none, else: {:member, home.view, %Thing{key: user, guild: guild, text: found}}
+    end
+  end
+
+  fn bot(view: [View], user: Int) :: String? do
+    case view do
+      [] -> nil
+      [one | _] -> Pages.get(one.bots, user)
+    end
+  end
+
+  fn presence(kept: Kept, guild: Int, user: Int) :: Question.Found do
+    case Servers.get(kept.servers, guild) do
+      nil ->
+        :none
+
+      home ->
+        let text = Pages.get(home.presences, user)
+
+        if (text == nil), do: :none, else: {:presence, home.view, %Thing{key: user, guild: guild, text: text}}
+    end
+  end
+
+  # Counts as a use. Recorded before the answer: after it was slower for the caller.
+  fn used(inout kept: Kept, kind: Loads.Limited, guild: Int, user: Int) :: :ok do
+    let at = now(&kept)
+
+    case took(&kept, guild) do
+      nil -> :ok
+
+      home ->
+        var next = home
+
+        if (kind == :members) do
+          var members = next.members
+
+          next.members = Pages.new()
+          Pages.use(&members, user, at)
+          next.members = members
+        else
+          var presences = next.presences
+
+          next.presences = Pages.new()
+          Pages.use(&presences, user, at)
+          next.presences = presences
+        end
+        gave(&kept, guild, next)
+    end
+  end
+
+  fn message(inout kept: Kept, id: Int) :: Question.Found do
+    case Pages.get(kept.messages, id) do
+      nil ->
+        :none
+
+      record ->
+        let at = now(&kept)
+        let guild = Said.guild(record, String.byte_size(record))
+        var messages = kept.messages
+
+        kept.messages = Pages.new(timed: true)
+        Pages.use(&messages, id, at)
+        kept.messages = messages
+        {:message, Said.thing(id, record), not Said.old?(record) and not Table.has?(kept.out, guild)}
+    end
+  end
+
+  fn done(inout kept: Kept, plan: Plan, peers: Array(Pid(Message)), order: Order) :: Order.Done do
+    case order do
+      {:settle, guild, home, members, presences} ->
+        settled(&kept, plan, guild, home, {members, presences})
+
+      {:edit, guild, edit, stamp, room} ->
+        edited(&kept, plan, guild, {edit, stamp, room})
+
+      {:leave, guild} ->
+        let was = took(&kept, guild)
+
+        left(&kept, guild)
+        if (was != nil), do: freed(plan, was)
+        {:gone, if (was == nil), do: [], else: [was]}
+
+      {:session, stamp, live} ->
+        kept.sessions = Sessions.with_new(kept.sessions, stamp)
+        older(&kept, stamp)
+        still_out(&kept, stamp)
+        {:gone, renewed(&kept, plan, stamp, live)}
+
+      {:own, user} ->
+        kept.own = [user]
+        :done
+
+      {:say, said, room} ->
+        spoke(&kept, plan, said, {1, room}, true)
+
+      {:reword, said, count, room} ->
+        spoke(&kept, plan, said, {count, room}, false)
+
+      {:unsay, ids} ->
+        {:before, unsaid(&kept, plan, ids), []}
+
+      {:tell, what} ->
+        let known = Map.get(kept.told, what) != nil or Map.size(kept.told) >= most_told
+
+        if (not known) do
+          kept.told = Map.put(copy kept.told, what, true)
+        end
+        if (known), do: :nowhere, else: :done
+
+      {:evict, kind, count, octets, until} ->
+        evicted(&kept, plan, peers, {kind, count, octets, until})
+    end
+  end
+
+  fn freed(plan: Plan, home: Home) :: :ok do
+    Loads.give(plan.loads, :members, Pages.size(home.members), 0)
+    Loads.give(plan.loads, :presences, Pages.size(home.presences), Pages.load(home.presences))
+  end
+
+  # Replaces the old server and adjusts the counts. Data of a lost session is ignored, or only marks things as stale.
+  fn settled(inout kept: Kept, plan: Plan, guild: Int, home: Home, rooms: {Int, {Int, Int}}) :: Order.Done do
+    let {members, {presences, octets}} = rooms
+    let was = Servers.get(kept.servers, guild)
+    let late = List.any?(home.view, fn view -> Sessions.late?(kept.sessions, view.stamp) end)
+    let people = Pages.size(home.members) - if (was == nil), do: 0, else: Pages.size(was.members)
+    let present = Pages.size(home.presences) - if (was == nil), do: 0, else: Pages.size(was.presences)
+    let load = Pages.load(home.presences) - if (was == nil), do: 0, else: Pages.load(was.presences)
+
+    cond do
+      late and (was == nil or List.any?(was.view, fn view -> not view.old end)) ->
+        given_back(plan, members, {presences, octets})
+        :nowhere
+
+      people > members or present > presences or load > octets ->
+        given_back(plan, members, {presences, octets})
+        {:short, Int.max(people, 0), Int.max(present, 0), Int.max(load, 0)}
+
+      true ->
+        let came = now(&kept)
+        let away = Table.has?(kept.out, guild)
+        let next = %Home{home | came: came}
+
+        given_back(plan, members - people, {presences - present, octets - load})
+        gave(&kept, guild, if (late), do: aged(next), else: next)
+        begun(plan, :members)
+        begun(plan, :presences)
+        {:settled, if (was == nil), do: [], else: [was], away}
+    end
+  end
+
+  fn given_back(plan: Plan, members: Int, present: {Int, Int}) :: :ok do
+    let {presences, octets} = present
+
+    Loads.give(plan.loads, :members, members, 0)
+    Loads.give(plan.loads, :presences, presences, octets)
+  end
+
+  fn begun(plan: Plan, kind: Loads.Limited) :: :ok do
+    if (Loads.oldest(plan.loads, kind, plan.at) == Loads.never) do
+      Loads.dated(plan.loads, kind, plan.at, 0)
+    end
+    :ok
+  end
+
+  fn aged(sink home: Home) :: Home, do: Home.with_view(home, fn view -> %View{view | old: true} end)
+
+  # Ignores events of unknown servers and of lost sessions.
+  fn edited(inout kept: Kept, plan: Plan, guild: Int, what: {Edit, Stamp, {Int, Int}}) :: Order.Done do
+    let {given, stamp, {count, octets}} = what
+    let kind: Loads.Limited = case given do
+      {:presence, _, _} -> :presences
+      _ -> :members
+    end
+
+    case took(&kept, guild) do
+      nil ->
+        Loads.give(plan.loads, kind, count, octets)
+        :nowhere
+
+      home ->
+        let late = Sessions.late?(kept.sessions, stamp) and List.any?(home.view, fn view -> not view.old end)
+        let edit = Change.resolved(home, given, plan.options.most_presence_octets)
+        let {need, load} = Change.needed(home, edit)
+
+        cond do
+          late or need > count or load > octets ->
+            Loads.give(plan.loads, kind, count, octets)
+            gave(&kept, guild, home)
+            cond do
+              late -> :nowhere
+              kind == :members -> {:short, need, 0, 0}
+              true -> {:short, 0, need, Int.max(load, 0)}
+            end
+
+          true ->
+            let members = Pages.size(home.members)
+            let presences = Pages.size(home.presences)
+            let before = Pages.load(home.presences)
+            let {next, was, gone} = Change.made(home, edit, now(&kept))
+            let more = Pages.size(next.members) - members
+            let present = {presences - Pages.size(next.presences), before - Pages.load(next.presences)}
+
+            # Returns the unused room together with the freed one.
+            Loads.give(plan.loads, kind, count, octets)
+            given_back(plan, 0 - more, present)
+            gave(&kept, guild, next)
+            if (need > 0), do: begun(plan, kind)
+            {:before, was, gone}
+        end
+    end
+  end
+
+  # After a new session: servers not received yet are stale, and those not in the list are no longer of the bot.
+  fn renewed(inout kept: Kept, plan: Plan, stamp: Stamp, live: Table(Bool)) :: [Home] do
+    var gone: [Home] = []
+
+    if (not Sessions.late?(kept.sessions, stamp)) do
+      for (key in Servers.keys(kept.servers)) do
+        if (Stamp.has?(stamp, key)) do
+          case took(&kept, key) do
+            nil -> :ok
+
+            home ->
+              cond do
+                List.any?(home.view, fn view -> view.stamp == stamp end) ->
+                  gave(&kept, key, home)
+
+                Table.has?(live, key) ->
+                  gave(&kept, key, aged(home))
+
+                true ->
+                  freed(plan, home)
+                  left(&kept, key)
+                  gone = [home | gone]
+                  :ok
+              end
+          end
+        end
+      end
+    end
+    gone
+  end
+
+  # In a new session they are only stale until they come.
+  fn still_out(inout kept: Kept, stamp: Stamp) :: :ok do
+    var out = kept.out
+
+    for (key in Table.keys(out)) do
+      if (Stamp.has?(stamp, key)), do: Table.delete(&out, key)
+    end
+    kept.out = out
+    :ok
+  end
+
+  fn went(inout kept: Kept, guild: Int, away: Bool) :: :ok do
+    var out = kept.out
+
+    if (away), do: Table.put(&out, guild, true), else: Table.delete(&out, guild)
+    kept.out = out
+    case took(&kept, guild) do
+      nil -> :ok
+      home -> gave(&kept, guild, Home.with_view(home, fn view -> %View{view | away: away} end))
+    end
+  end
+
+  fn linked(sink links: Links, guild: Int, added: [Int], gone: [Int]) :: Links do
+    var all = links
+
+    for (id in gone) do
+      Links.delete(&all, id, guild)
+    end
+    for (id in added) do
+      Links.add(&all, id, guild)
+    end
+    all
+  end
+
+  # The messages from before the new session become stale.
+  fn older(inout kept: Kept, stamp: Stamp) :: :ok do
+    var messages = kept.messages
+
+    kept.messages = Pages.new(timed: true)
+    if (not Sessions.late?(kept.sessions, stamp)) do
+      for (key in Pages.keys(messages)) do
+        let record = Pages.get(messages, key)
+
+        if (record != nil) do
+          let guild = Said.guild(record, String.byte_size(record))
+
+          if (Stamp.has?(stamp, guild) and not Said.old?(record) and Said.stamp(record) != stamp) do
+            let used = Pages.used_at(messages, 0, key)
+
+            Pages.put(&messages, key, Said.aged(record), now: used)
+          end
+        end
+      end
+    end
+    kept.messages = messages
+    :ok
+  end
+
+  # A new message, or an edit of a known one: of others we do not know what they were.
+  fn spoke(inout kept: Kept, plan: Plan, said: Said, rooms: {Int, Int}, first: Bool) :: Order.Done do
+    let {count, octets} = rooms
+    let was = Pages.get(kept.messages, said.key)
+    let late = Sessions.late?(kept.sessions, said.stamp)
+
+    if (was == nil and not first) do
+      Loads.give(plan.loads, :messages, count, octets)
+      :nowhere
+    else
+      let record = if (late), do: Said.aged(said.record), else: said.record
+      let more = if (was == nil), do: 1, else: 0
+      let need = Said.weight(record) - if (was == nil), do: 0, else: Said.weight(was)
+
+      if (more > count or need > octets) do
+        Loads.give(plan.loads, :messages, count, octets)
+        {:short, 0, more, Int.max(need, 0)}
+      else
+        Loads.give(plan.loads, :messages, count - more, octets - need)
+        let at = now(&kept)
+
+        var messages = kept.messages
+
+        kept.messages = Pages.new(timed: true)
+        Pages.put(&messages, said.key, record, now: at)
+        kept.messages = messages
+        begun(plan, :messages)
+        {:before, if (was == nil or first), do: :nothing, else: {:messages, [Said.thing(said.key, was)]}, []}
+      end
+    end
+  end
+
+  fn unsaid(inout kept: Kept, plan: Plan, ids: [Int]) :: Before do
+    var had: [Thing] = []
+    var messages = kept.messages
+
+    kept.messages = Pages.new(timed: true)
+    for (id in ids) do
+      case Pages.take(&messages, id) do
+        nil -> :ok
+
+        record ->
+          Loads.give(plan.loads, :messages, 1, Said.weight(record))
+          had = [Said.thing(id, record) | had]
+          :ok
+      end
+    end
+    kept.messages = messages
+    if (had == []), do: :nothing, else: {:messages, had}
+  end
+
+  fn hushed(inout kept: Kept, plan: Plan, gone?: (String, Int) -> Bool) :: :ok do
+    let _ = unsaid(&kept, plan, Pages.keys_of(kept.messages, gone?))
+
+    :ok
+  end
+
+  fn evicted(
+    inout kept: Kept,
+    plan: Plan,
+    peers: Array(Pid(Message)),
+    what: {Loads.Limited, Int, Int, Int}
+  ) :: Order.Done do
+    let {kind, count, octets, until} = what
+    var left = count
+    var weight = octets
+    var next = first(&kept, kind)
+
+    while (next != nil and next.at <= until and (left > 0 or weight > 0)) do
+      weight = weight - removed(&kept, plan, peers, kind, next)
+      left = left - 1
+      next = first(&kept, kind)
+    end
+    Loads.dated(plan.loads, kind, plan.at, if (next == nil), do: Loads.never, else: next.at)
+    :done
+  end
+
+  # The least recently used one. Stays at the head of its list.
+  fn first(inout kept: Kept, kind: Loads.Limited) :: Oldest.Use? do
+    var uses = drained(kept, kind, oldest(kept, kind).uses)
+
+    if (uses == []) do
+      uses = drained(kept, kind, searched(kept, kind).uses)
+    end
+    let left = %Oldest{uses: uses}
+
+    case kind do
+      :members -> kept.people = left
+      :presences -> kept.present = left
+      :messages -> kept.spoken = left
+    end
+    List.first(uses)
+  end
+
+  fn oldest(kept: Kept, kind: Loads.Limited) :: Oldest do
+    case kind do
+      :members -> kept.people
+      :presences -> kept.present
+      :messages -> kept.spoken
+    end
+  end
+
+  # Drops entries at the head that were used again or are gone.
+  fn drained(kept: Kept, kind: Loads.Limited, uses: [Oldest.Use]) :: [Oldest.Use] do
+    List.drop_while(uses, fn use ->
+      let at = case kind do
+        :messages -> Pages.used_at(kept.messages, 0, use.key)
+
+        _ ->
+          case Servers.get(kept.servers, use.place) do
+            nil -> -1
+            home -> Pages.used_at(limited(home, kind), home.came, use.key)
+          end
+      end
+
+      at != use.at
+    end)
+  end
+
+  fn limited(home: Home, kind: Loads.Limited) :: Pages do
+    if (kind == :members), do: home.members, else: home.presences
+  end
+
+  fn searched(kept: Kept, kind: Loads.Limited) :: Oldest do
+    let none: Array(Int) = Array.new()
+
+    if (kind == :messages) do
+      Oldest.found(Pages.moments_of(kept.messages, 0, none), fn until ->
+        List.map(Pages.used(kept.messages, 0, until, []), fn one -> use(0, one) end)
+      end)
+    else
+      let homes = Servers.keys(kept.servers)
+      let moments = List.reduce(homes, none, fn guild, all ->
+        case Servers.get(kept.servers, guild) do
+          nil -> all
+          home -> Pages.moments_of(limited(home, kind), home.came, all)
+        end
+      end)
+
+      Oldest.found(moments, fn until ->
+        List.flat_map(homes, fn guild ->
+          case Servers.get(kept.servers, guild) do
+            nil -> []
+
+            home ->
+              List.map(Pages.used(limited(home, kind), home.came, until, []), fn one -> use(guild, one) end)
+          end
+        end)
+      end)
+    end
+  end
+
+  fn use(place: Int, one: {Int, Int}) :: Oldest.Use do
+    let {at, key} = one
+
+    %Oldest.Use{at: at, place: place, key: key}
+  end
+
+  fn removed(inout kept: Kept, plan: Plan, peers: Array(Pid(Message)), kind: Loads.Limited, use: Oldest.Use) :: Int do
+    if (kind == :messages) do
+      var messages = kept.messages
+
+      kept.messages = Pages.new(timed: true)
+      let record = Pages.take(&messages, use.key)
+
+      kept.messages = messages
+      let weight = if (record == nil), do: 0, else: Said.weight(record)
+
+      if (record != nil), do: Loads.give(plan.loads, kind, 1, weight)
+      weight
+    else
+      case took(&kept, use.place) do
+        nil -> 0
+
+        home ->
+          var next = home
+          var all = limited(next, kind)
+
+          if (kind == :members) do
+            next.members = Pages.new()
+          else
+            next.presences = Pages.new()
+          end
+          let text = Pages.take(&all, use.key)
+          let weight = if (text == nil or kind == :members), do: 0, else: Pages.load_of(text)
+
+          if (kind == :members) do
+            next.members = all
+          else
+            next.presences = all
+          end
+          gave(&kept, use.place, next)
+          if (text != nil) do
+            Loads.give(plan.loads, kind, 1, weight)
+            if (kind == :members) do
+              Processes.post(
+                Array.at(peers, Key.keeper(use.key, plan.keepers)),
+                {:link, :people, use.place, [], [use.key]}
+              )
+            end
+          end
+          weight
+      end
+    end
+  end
+
+  fn idled(inout kept: Kept, plan: Plan, peers: Array(Pid(Message))) :: :ok do
+    let options = plan.options
+    let limits: [{Loads.Limited, Int?}] = [
+      {:members, options.members_idle_ms},
+      {:presences, options.presences_idle_ms},
+      {:messages, options.messages_idle_ms}
+    ]
+
+    for ({kind, ms} in limits) do
+      if (ms != nil) do
+        let until = Clock.monotonic_ns() / 1000 - ms * 1000
+        let _ = evicted(&kept, plan, peers, {kind, Loads.never, 0, until})
+      end
+    end
+    :ok
+  end
+end

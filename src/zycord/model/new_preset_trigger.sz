@@ -1,0 +1,34 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewPresetTrigger do
+  pub struct @json(omit_nil: true)
+    allow_list: [String]? = nil,
+    @json(omit_nil: true)
+    presets: [KeywordPreset]? = nil
+  derive Encode
+end
+
+impl Decode, for: NewPresetTrigger do
+  pub fn decode(inout d) do
+    var one = %NewPresetTrigger{}
+    var walk = Walk.start(&d, "NewPresetTrigger", ["allow_list", "presets"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewPresetTrigger, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.allow_list = Walk.maybe(&walk, &d)
+        _ -> one.presets = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

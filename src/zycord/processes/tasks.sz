@@ -1,0 +1,82 @@
+from std.io import { Log }
+from std.os import { Clock, Processes }
+from std.time import { Timestamptz, Zone }
+
+# Runs @Bot.every and @Bot.at, each run in its own process, so that a failure does not stop the next one.
+mod Tasks do
+  pub type When = {:every, Int} | {:at, Cron, Zone}
+
+  type Message = :never
+
+  pub fn start(owner: String, when_to: When, plan: () -> Watch.Plan) :: AnyPid do
+    let task: Pid(Message) = spawn fn -> begun(owner, when_to, plan) end
+
+    Processes.tie(task, self())
+    task
+  end
+
+  fn begun(owner: String, when_to: When, plan: () -> Watch.Plan) :: :ok receives Message do
+    case when_to do
+      {:every, ms} -> every(ms, plan, now() + ms)
+      {:at, cron, zone} -> clocked(owner, cron, zone, plan, current())
+    end
+  end
+
+  fn current() :: Timestamptz, do: Timestamptz.from_unix_ms(Clock.now_ms())
+
+  # Counts from the start of each run. Missed runs are skipped.
+  fn every(ms: Int, plan: () -> Watch.Plan, at: Int) :: :ok receives Message do
+    slept(at - now())
+    ran(plan)
+    every(ms, plan, Int.max(at + ms, now()))
+  end
+
+  fn clocked(
+    owner: String,
+    cron: Cron,
+    zone: Zone,
+    plan: () -> Watch.Plan,
+    after_that: Timestamptz
+  ) :: :ok receives Message do
+    case Cron.next(cron, zone, after_that) do
+      nil -> Log.warning("#{owner} has no next time, and ended")
+
+      at ->
+        reached(at)
+        ran(plan)
+        clocked(owner, cron, zone, plan, latest(at, current()))
+    end
+  end
+
+  fn latest(a: Timestamptz, b: Timestamptz) :: Timestamptz, do: if (Timestamptz.before?(a, b)), do: b, else: a
+
+  # Checks the clock every minute, because it can be changed or the machine can sleep.
+  fn reached(at: Timestamptz) :: :ok receives Message do
+    let left = milliseconds(at) - Clock.now_ms()
+
+    if (left > 0) do
+      slept(Int.min(left, 60000))
+      reached(at)
+    else
+      :ok
+    end
+  end
+
+  fn milliseconds(at: Timestamptz) :: Int do
+    case Timestamptz.to_unix_ms(at) do
+      nil -> 0
+      ms -> ms
+    end
+  end
+
+  fn slept(ms: Int) :: :ok receives Message do
+    receive do
+      :never -> :ok
+    after Int.max(0, ms) -> :ok
+    end
+  end
+
+  fn ran(plan: () -> Watch.Plan) :: :ok, do: Watch.all([plan()])
+
+  fn now() :: Int, do: Clock.monotonic_ns() / 1000000
+end

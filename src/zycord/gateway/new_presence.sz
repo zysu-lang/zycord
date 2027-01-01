@@ -1,0 +1,18 @@
+from std.codec import { Encode }
+
+mod NewPresence do
+  pub struct
+    # :offline is the same as :invisible.
+    status: Status = :online,
+    activities: [NewActivity] = [],
+    # Idle since, in ms since 1970.
+    since: Int? = nil,
+    afk: Bool = false
+  derive Encode
+
+  pub fn playing(name: String) :: NewPresence, do: %NewPresence{activities: [NewActivity.of(:playing, name)]}
+
+  pub fn saying(words: String) :: NewPresence do
+    %NewPresence{activities: [%NewActivity{name: "Custom Status", kind: 4, state: words}]}
+  end
+end

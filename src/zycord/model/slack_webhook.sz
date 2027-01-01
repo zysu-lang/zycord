@@ -1,0 +1,40 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod SlackWebhook do
+  pub struct @json(omit_nil: true)
+    text: String? = nil,
+    @json(omit_nil: true)
+    username: String? = nil,
+    @json(omit_nil: true)
+    icon_url: String? = nil,
+    @json(omit_nil: true)
+    attachments: [WebhookSlackEmbed]? = nil
+  derive Encode
+end
+
+impl Decode, for: SlackWebhook do
+  pub fn decode(inout d) do
+    var one = %SlackWebhook{}
+    var walk = Walk.start(&d, "SlackWebhook", ["text", "username", "icon_url", "attachments"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: SlackWebhook, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.text = Walk.maybe_text(&walk, &d)
+        1 -> one.username = Walk.maybe_text(&walk, &d)
+        2 -> one.icon_url = Walk.maybe_text(&walk, &d)
+        _ -> one.attachments = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

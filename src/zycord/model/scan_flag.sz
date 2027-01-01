@@ -1,0 +1,20 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+mod ScanFlag do
+  pub type ScanFlag = :is_explicit_content | :is_gore_content | :is_self_harm_content
+end
+
+impl Flag, for: ScanFlag do
+  pub fn bit(flag) do
+    case flag do
+      :is_explicit_content -> 0
+      :is_gore_content -> 1
+      :is_self_harm_content -> 2
+    end
+  end
+
+  pub fn all(type self) do
+    [:is_explicit_content, :is_gore_content, :is_self_harm_content]
+  end
+
+  pub fn text?(type self), do: false
+end

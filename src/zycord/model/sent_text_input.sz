@@ -1,0 +1,52 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod SentTextInput do
+  pub struct
+    kind: ComponentType = :text_input,
+    id: Int? = nil,
+    custom_id: String,
+    style: TextInputStyleType,
+    label: String?,
+    value: String? = nil,
+    placeholder: String? = nil,
+    required: Bool? = nil,
+    min_length: Int? = nil,
+    max_length: Int? = nil
+end
+
+impl Decode, for: SentTextInput do
+  pub fn decode(inout d) do
+    var one = %SentTextInput{custom_id: "", style: {:unknown, 0}, label: nil}
+    var walk = Walk.start(
+      &d,
+      "SentTextInput",
+      ["type", "id", "custom_id", "style", "label", "value", "placeholder", "required", "min_length", "max_length"],
+      12
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: SentTextInput, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = ComponentType.of(Walk.int(&walk, &d))
+        1 -> one.id = Walk.maybe_int(&walk, &d)
+        2 -> one.custom_id = Walk.text(&walk, &d)
+        3 -> one.style = TextInputStyleType.of(Walk.int(&walk, &d))
+        4 -> one.label = Walk.maybe_text(&walk, &d)
+        5 -> one.value = Walk.maybe_text(&walk, &d)
+        6 -> one.placeholder = Walk.maybe_text(&walk, &d)
+        7 -> one.required = Walk.maybe_bool(&walk, &d)
+        8 -> one.min_length = Walk.maybe_int(&walk, &d)
+        _ -> one.max_length = Walk.maybe_int(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

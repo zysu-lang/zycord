@@ -1,0 +1,37 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewDirectChannel do
+  pub struct @json(omit_nil: true)
+    recipient_id: Id(User)? = nil,
+    @json(omit_nil: true)
+    hidden access_tokens: [String]? = nil,
+    @json(omit_nil: true)
+    nicks: %{String => String?}? = nil
+  derive Encode
+end
+
+impl Decode, for: NewDirectChannel do
+  pub fn decode(inout d) do
+    var one = %NewDirectChannel{}
+    var walk = Walk.start(&d, "NewDirectChannel", ["recipient_id", "access_tokens", "nicks"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewDirectChannel, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.recipient_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        1 -> one.access_tokens = Walk.maybe(&walk, &d)
+        _ -> one.nicks = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

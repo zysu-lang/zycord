@@ -1,0 +1,57 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewRole do
+  pub struct @json(omit_nil: true)
+    name: String? = nil,
+    @json(omit_nil: true)
+    permissions: Flags(Permission)? = nil,
+    @json(omit_nil: true)
+    color: Int? = nil,
+    @json(omit_nil: true)
+    colors: NewRoleColors? = nil,
+    @json(omit_nil: true)
+    hoist: Bool? = nil,
+    @json(omit_nil: true)
+    mentionable: Bool? = nil,
+    @json(omit_nil: true)
+    icon: DataUri? = nil,
+    @json(omit_nil: true)
+    unicode_emoji: String? = nil
+  derive Encode
+end
+
+impl Decode, for: NewRole do
+  pub fn decode(inout d) do
+    var one = %NewRole{}
+    var walk = Walk.start(
+      &d,
+      "NewRole",
+      ["name", "permissions", "color", "colors", "hoist", "mentionable", "icon", "unicode_emoji"],
+      0
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewRole, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.name = Walk.maybe_text(&walk, &d)
+        1 -> one.permissions = Walk.maybe(&walk, &d)
+        2 -> one.color = Walk.maybe_int(&walk, &d)
+        3 -> one.colors = Walk.maybe(&walk, &d)
+        4 -> one.hoist = Walk.maybe_bool(&walk, &d)
+        5 -> one.mentionable = Walk.maybe_bool(&walk, &d)
+        6 -> one.icon = Walk.maybe(&walk, &d)
+        _ -> one.unicode_emoji = Walk.maybe_text(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

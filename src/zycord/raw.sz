@@ -1,0 +1,6 @@
+from std.text import { Json }
+
+# For JSON too small for its own type.
+mod Raw do
+  pub fn object(fields: [{String, Json.Value}]) :: Json.Value, do: {:object, Map.from_pairs(fields)}
+end

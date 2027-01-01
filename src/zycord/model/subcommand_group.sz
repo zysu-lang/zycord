@@ -1,0 +1,60 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod SubcommandGroup do
+  pub struct
+    kind: OptionType = :sub_command_group,
+    name: String,
+    name_localized: String? = nil,
+    name_localizations: %{String => String}? = nil,
+    description: String,
+    description_localized: String? = nil,
+    description_localizations: %{String => String}? = nil,
+    required: Bool? = nil,
+    options: [Subcommand]? = nil
+end
+
+impl Decode, for: SubcommandGroup do
+  pub fn decode(inout d) do
+    var one = %SubcommandGroup{name: "", description: ""}
+    var walk = Walk.start(
+      &d,
+      "SubcommandGroup",
+      [
+        "type",
+        "name",
+        "name_localized",
+        "name_localizations",
+        "description",
+        "description_localized",
+        "description_localizations",
+        "required",
+        "options"
+      ],
+      18
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: SubcommandGroup, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = OptionType.of(Walk.int(&walk, &d))
+        1 -> one.name = Walk.text(&walk, &d)
+        2 -> one.name_localized = Walk.maybe_text(&walk, &d)
+        3 -> one.name_localizations = Walk.maybe(&walk, &d)
+        4 -> one.description = Walk.text(&walk, &d)
+        5 -> one.description_localized = Walk.maybe_text(&walk, &d)
+        6 -> one.description_localizations = Walk.maybe(&walk, &d)
+        7 -> one.required = Walk.maybe_bool(&walk, &d)
+        _ -> one.options = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

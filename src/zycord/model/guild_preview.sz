@@ -1,0 +1,82 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod GuildPreview do
+  pub struct
+    id: Id(Guild),
+    name: String,
+    icon: String?,
+    description: String?,
+    home_header: String?,
+    splash: String?,
+    discovery_splash: String?,
+    features: [GuildFeature],
+    approximate_member_count: Int,
+    approximate_presence_count: Int,
+    emojis: [Emoji],
+    stickers: [GuildSticker]
+end
+
+impl Decode, for: GuildPreview do
+  pub fn decode(inout d) do
+    var one = %GuildPreview{
+      id: Id.of(0),
+      name: "",
+      icon: nil,
+      description: nil,
+      home_header: nil,
+      splash: nil,
+      discovery_splash: nil,
+      features: [],
+      approximate_member_count: 0,
+      approximate_presence_count: 0,
+      emojis: [],
+      stickers: []
+    }
+    var walk = Walk.start(
+      &d,
+      "GuildPreview",
+      [
+        "id",
+        "name",
+        "icon",
+        "description",
+        "home_header",
+        "splash",
+        "discovery_splash",
+        "features",
+        "approximate_member_count",
+        "approximate_presence_count",
+        "emojis",
+        "stickers"
+      ],
+      3971
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: GuildPreview, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.name = Walk.text(&walk, &d)
+        2 -> one.icon = Walk.maybe_text(&walk, &d)
+        3 -> one.description = Walk.maybe_text(&walk, &d)
+        4 -> one.home_header = Walk.maybe_text(&walk, &d)
+        5 -> one.splash = Walk.maybe_text(&walk, &d)
+        6 -> one.discovery_splash = Walk.maybe_text(&walk, &d)
+        7 -> one.features = Walk.value(&walk, &d, one.features)
+        8 -> one.approximate_member_count = Walk.int(&walk, &d)
+        9 -> one.approximate_presence_count = Walk.int(&walk, &d)
+        10 -> one.emojis = Walk.value(&walk, &d, one.emojis)
+        _ -> one.stickers = Walk.value(&walk, &d, one.stickers)
+      end
+    end
+    :ok
+  end
+end

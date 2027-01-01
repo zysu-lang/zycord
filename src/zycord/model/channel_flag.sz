@@ -1,0 +1,23 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+mod ChannelFlag do
+  pub type ChannelFlag =
+    | :pinned | :require_tag | :hide_media_download_options | :channel_obfuscated | :is_spoiler_channel
+end
+
+impl Flag, for: ChannelFlag do
+  pub fn bit(flag) do
+    case flag do
+      :pinned -> 1
+      :require_tag -> 4
+      :hide_media_download_options -> 15
+      :channel_obfuscated -> 17
+      :is_spoiler_channel -> 21
+    end
+  end
+
+  pub fn all(type self) do
+    [:pinned, :require_tag, :hide_media_download_options, :channel_obfuscated, :is_spoiler_channel]
+  end
+
+  pub fn text?(type self), do: false
+end

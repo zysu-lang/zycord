@@ -1,0 +1,54 @@
+from std.os import { GenServer }
+from zycord.processes import { Service }
+from std.os.GenServer import { Init, Step }
+from std.os.Processes import { ExitReason }
+
+# Lost on restart.
+mod MemoryPoints do
+  type Msg = {:add, Int, Int, Reply(Int)} | {:count, Reply(Int)}
+
+  type All = %{String => Int}
+
+  pub fn open() :: Points do
+    let service: Service(Msg) = Service.start(
+      %GenServer.Server{init: &init/1, handle: &handle/2, terminate: &terminate/2},
+      :nothing
+    )
+
+    %Points{
+      add: fn who, more -> told(Service.request(service, fn asker -> {:add, who, more, asker} end)) end,
+      count: fn -> told(Service.request(service, fn asker -> {:count, asker} end)) end,
+      close: fn -> Service.close(service) end
+    }
+  end
+
+  fn told(answer: Result(Int, ExitReason)) :: Result(Int, :store_away) do
+    case answer do
+      {:ok, n} -> {:ok, n}
+      {:error, _} -> {:error, :store_away}
+    end
+  end
+
+  fn init(_: :nothing) :: Init(All), do: {:ok, Map.new()}
+
+  fn handle(msg: Msg, all: All) :: Step(All) do
+    case msg do
+      {:add, who, more, asker} ->
+        let key = "#{who}"
+        let before = case Map.get(all, key) do
+          nil -> 0
+          found -> found
+        end
+        let sum = before + more
+
+        reply asker, sum
+        {:cont, if (sum == 0), do: all, else: Map.put(copy all, key, sum)}
+
+      {:count, asker} ->
+        reply asker, Map.size(all)
+        {:cont, all}
+    end
+  end
+
+  fn terminate(_reason: ExitReason, _all: All) :: :ok, do: :ok
+end

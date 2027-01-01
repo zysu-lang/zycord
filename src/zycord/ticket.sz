@@ -1,0 +1,9 @@
+from zycord.model import { Application, Id, Interaction }
+
+# Identifies an interaction. Its token lets anyone answer as the bot for 15 minutes.
+mod Ticket do
+  pub struct
+    id: Id(Interaction),
+    application_id: Id(Application),
+    hidden token: String
+end

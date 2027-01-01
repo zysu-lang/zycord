@@ -1,0 +1,133 @@
+from std.text import { Json }
+from std.codec import { Decode, DecodeError, Decoder }
+from zycord.model import {
+  Attachment,
+  BasicMember,
+  Channel,
+  Command,
+  CommandType,
+  ComponentType,
+  Entity,
+  Guild,
+  GuildChannel,
+  Id,
+  Message,
+  OptionType,
+  Role,
+  Tagged,
+  User
+}
+
+# Told apart by field: commands have `name`, components `component_type` and modals `components`.
+mod InteractionData do
+  pub type InteractionData =
+    | {:command, UsedCommand}
+    | {:component, UsedComponent}
+    | {:modal, SentModal}
+    | {:other, Json.Value}
+
+  pub type Kind = :command | :component | :modal | :other
+
+  # Objects by id. Members have no user: look in `users`.
+  pub struct Resolved do
+    users: %{String => User} = %{}
+    members: %{String => BasicMember} = %{}
+    roles: %{String => Role} = %{}
+    channels: %{String => GuildChannel} = %{}
+    messages: %{String => Message} = %{}
+    attachments: %{String => Attachment} = %{}
+    derive Decode
+  end
+
+  pub struct UsedOption do
+    name: String
+    @json(name: "type")
+    kind: OptionType
+    value: Json.Value? = nil
+    options: [UsedOption] = []
+    focused: Bool = false
+    derive Decode
+  end
+
+  pub struct UsedCommand do
+    id: Id(Command)
+    name: String
+    @json(name: "type")
+    kind: CommandType
+    resolved: Resolved? = nil
+    options: [UsedOption] = []
+    guild_id: Id(Guild)? = nil
+    target_id: Id(Entity)? = nil
+    derive Decode
+  end
+
+  pub struct UsedComponent do
+    custom_id: String
+    component_type: ComponentType
+    values: [String] = []
+    resolved: Resolved? = nil
+    derive Decode
+  end
+
+  # A submitted field. `value` is a text, or a Bool for a checkbox; menus have `values`. Labels hold a `component`, and
+  # rows `components`.
+  pub struct SentPart do
+    @json(name: "type")
+    kind: ComponentType
+    id: Int? = nil
+    custom_id: String? = nil
+    value: Json.Value? = nil
+    values: [String] = []
+    components: [SentPart] = []
+    component: SentPart? = nil
+    derive Decode
+  end
+
+  pub struct SentModal do
+    custom_id: String
+    components: [SentPart] = []
+    resolved: Resolved? = nil
+    derive Decode
+  end
+end
+
+impl Decode, for: InteractionData do
+  pub fn decode(inout d) do
+    var ahead = d
+
+    case kind(&ahead) do
+      {:error, why} -> {:error, why}
+      {:ok, :command} -> Tagged.wrapped(&d, fn one: InteractionData.UsedCommand -> {:command, one} end)
+      {:ok, :component} -> Tagged.wrapped(&d, fn one: InteractionData.UsedComponent -> {:component, one} end)
+      {:ok, :modal} -> Tagged.wrapped(&d, fn one: InteractionData.SentModal -> {:modal, one} end)
+      {:ok, :other} -> Tagged.wrapped(&d, fn one: Json.Value -> {:other, one} end)
+    end
+  end
+
+  fn kind(inout d: dec) :: Result(InteractionData.Kind, DecodeError) when dec: Decoder do
+    case Decoder.begin_map(&d) do
+      {:error, why} -> {:error, why}
+      {:ok, _} -> looked(&d)
+    end
+  end
+
+  fn looked(inout d: dec) :: Result(InteractionData.Kind, DecodeError) when dec: Decoder do
+    case Decoder.next_key(&d) do
+      {:error, why} -> {:error, why}
+
+      {:ok, nil} -> {:ok, :other}
+
+      {:ok, "name"} -> {:ok, :command}
+
+      {:ok, "component_type"} -> {:ok, :component}
+
+      {:ok, "components"} -> {:ok, :modal}
+
+      {:ok, _} ->
+        case Decoder.skip_value(&d) do
+          {:error, why} -> {:error, why}
+          {:ok, _} -> looked(&d)
+        end
+    end
+  end
+end

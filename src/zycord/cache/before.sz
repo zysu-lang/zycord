@@ -1,0 +1,142 @@
+from zycord.gateway.events import { Presence }
+from zycord.model import { Emoji, Guild, GuildChannel, GuildSticker, Member, Message, Role, Thread, User, VoiceState }
+
+# What the cache had before an event changed or removed it.
+mod Before do
+  pub type Before =
+    # Not in the cache, or the event is about nothing that it keeps.
+    | :nothing
+    | {:server, View}
+    | {:channel, Thing}
+    | {:thread, Thing}
+    | {:role, Thing}
+    | {:emojis, [Thing]}
+    | {:stickers, [Thing]}
+    | {:voice, Thing}
+    | {:member, Thing}
+    | {:presence, Thing}
+    | {:messages, [Thing]}
+
+  fn read(all: [Thing], read: (Thing) -> t?) :: [t] do
+    List.flat_map(all, fn thing ->
+      let value = read(thing)
+
+      if (value == nil), do: [], else: [value]
+    end)
+  end
+
+  pub fn emojis(before: Before) :: [Emoji]? do
+    case before do
+      {:emojis, all} -> read(all, &Thing.emoji/1)
+      _ -> nil
+    end
+  end
+
+  pub fn stickers(before: Before) :: [GuildSticker]? do
+    case before do
+      {:stickers, all} -> read(all, &Thing.sticker/1)
+      _ -> nil
+    end
+  end
+
+  pub fn messages(before: Before) :: [Message] do
+    case before do
+      {:messages, all} -> read(all, &Thing.message/1)
+      _ -> []
+    end
+  end
+end
+
+protocol Past do
+  fn was(type self, before: Before) :: self?
+end
+
+impl Past, for: Guild do
+  pub fn was(type self, before) do
+    case before do
+      {:server, view} -> View.guild(view)
+      _ -> nil
+    end
+  end
+end
+
+impl Past, for: View do
+  pub fn was(type self, before) do
+    case before do
+      {:server, view} -> view
+      _ -> nil
+    end
+  end
+end
+
+impl Past, for: GuildChannel do
+  pub fn was(type self, before) do
+    case before do
+      {:channel, thing} -> Thing.channel(thing)
+      _ -> nil
+    end
+  end
+end
+
+impl Past, for: Thread do
+  pub fn was(type self, before) do
+    case before do
+      {:thread, thing} -> Thing.thread(thing)
+      _ -> nil
+    end
+  end
+end
+
+impl Past, for: Role do
+  pub fn was(type self, before) do
+    case before do
+      {:role, thing} -> Thing.role(thing)
+      _ -> nil
+    end
+  end
+end
+
+impl Past, for: Member do
+  pub fn was(type self, before) do
+    case before do
+      {:member, thing} -> Thing.member(thing)
+      _ -> nil
+    end
+  end
+end
+
+impl Past, for: User do
+  pub fn was(type self, before) do
+    case before do
+      {:member, thing} -> Thing.user(thing)
+      _ -> nil
+    end
+  end
+end
+
+impl Past, for: VoiceState do
+  pub fn was(type self, before) do
+    case before do
+      {:voice, thing} -> Thing.voice(thing)
+      _ -> nil
+    end
+  end
+end
+
+impl Past, for: Presence do
+  pub fn was(type self, before) do
+    case before do
+      {:presence, thing} -> Thing.presence(thing)
+      _ -> nil
+    end
+  end
+end
+
+impl Past, for: Message do
+  pub fn was(type self, before) do
+    case before do
+      {:messages, [thing | _]} -> Thing.message(thing)
+      _ -> nil
+    end
+  end
+end

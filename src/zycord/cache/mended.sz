@@ -1,0 +1,134 @@
+from std.codec import { Decode, DecodeError }
+
+# Removes what we cannot parse and keeps the rest: one field with an unexpected type must not lose a whole channel or
+# person. Removes the smallest wrong part.
+mod Mended do
+  pub struct
+    text: String,
+    # Paths of what was removed, as "user.accent_color". Never contain received data.
+    left: [String] = [],
+    fields: [String] = [],
+    # The required field that is missing, or nil when it can be read.
+    lacks: String? = nil
+
+  # After this many removals it drops the whole field that has the next error.
+  const patience: Int = 16
+
+  pub fn of(type t, thing: Thing) :: Mended when t: Decode do
+    var mended = %Mended{text: thing.text}
+    var trying = true
+
+    while (trying) do
+      let read: Result(t, DecodeError) = Thing.read(t, %Thing{thing | text: mended.text})
+
+      case read do
+        {:ok, _} ->
+          trying = false
+          :ok
+
+        {:error, why} ->
+          let steps = List.filter(why.path, fn step -> named(step) != "" end)
+          let whole = List.length(mended.left) >= patience
+
+          case {steps, why.reason} do
+            {[], {:repeated, name}} ->
+              mended = less(mended, [{:field, name}])
+              :ok
+
+            {[], {:missing, name}} ->
+              mended = %Mended{mended | lacks: name}
+              trying = false
+              :ok
+
+            {[], _} ->
+              mended = %Mended{mended | lacks: "all of it"}
+              trying = false
+              :ok
+
+            {[first | _], _} ->
+              let next = less(mended, if (whole), do: [first], else: steps)
+
+              if (next.text == mended.text) do
+                mended = %Mended{next | lacks: "all of it"}
+                trying = false
+                :ok
+              else
+                mended = next
+                :ok
+              end
+          end
+      end
+    end
+    mended
+  end
+
+  fn named(step: DecodeError.Step) :: String do
+    case step do
+      {:field, name} -> name
+      {:key, _} -> "*"
+      {:index, _} -> "[]"
+      {:variant, _} -> ""
+    end
+  end
+
+  fn less(mended: Mended, steps: [DecodeError.Step]) :: Mended do
+    let names = List.filter(List.map(steps, &named/1), fn one -> one != "[]" end)
+    let place = String.join(names, ".")
+    let first = case names do
+      [one | _] -> [one]
+      [] -> []
+    end
+
+    %Mended{
+      mended | text: without(mended.text, {0, String.byte_size(mended.text)}, true, steps),
+      left: if (List.member?(mended.left, place)), do: mended.left, else: mended.left ++ [place],
+      fields: List.uniq(mended.fields ++ first)
+    }
+  end
+
+  fn without(text: String, part: {Int, Int}, object: Bool, steps: [DecodeError.Step]) :: String do
+    let {start, past} = part
+    var all = ""
+    var at = start
+    var index = 0
+    var found = false
+
+    while (at < past) do
+      let value = if (object), do: Packed.after_key(text, at), else: at
+      let end_at = Packed.past(text, value)
+
+      if (not found and here?(text, at, index, steps)) do
+        found = true
+        all = String.appended(all, shorter(text, {at, value, end_at}, List.drop(steps, 1)))
+      else
+        all = String.appended(all, String.slice(text, at, end_at - at))
+      end
+      at = end_at
+      index = index + 1
+    end
+    all
+  end
+
+  fn here?(text: String, at: Int, index: Int, steps: [DecodeError.Step]) :: Bool do
+    case steps do
+      [{:index, wanted} | _] -> index == wanted
+      [{:field, name} | _] -> Packed.key_text(text, at) == name
+      [{:key, name} | _] -> Packed.key_text(text, at) == name
+      _ -> false
+    end
+  end
+
+  fn shorter(text: String, place: {Int, Int, Int}, steps: [DecodeError.Step]) :: String do
+    let {at, value, end_at} = place
+    let object = Packed.object?(text, value)
+
+    if (steps == [] or not (object or Packed.list?(text, value))) do
+      ""
+    else
+      let inside = without(text, {Packed.inside(text, value), end_at}, object, steps)
+      let key = String.slice(text, at, value - at)
+
+      Packed.with_inside(key, if (object), do: Tag.object, else: Tag.list, inside)
+    end
+  end
+end

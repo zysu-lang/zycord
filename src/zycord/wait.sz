@@ -1,0 +1,161 @@
+from std.io import { Log }
+from std.text import { Json }
+from zycord.model import { Id }
+from std.os import { Clock, Mailbox }
+from zycord.processes import { Waiting }
+from std.codec import { Decode, DecodeError }
+from zycord.components import { FormReader, FormShape, Resolved }
+from zycord.gateway.events import { EventName, GatewayEvent, InteractionCreate }
+
+# Waits inside a function for the next message, button or form, for short dialogs. It keeps its process and its place in
+# `most_runs:`, is subject to `run_ms:`, and is lost on restart. A @Bot.button with values has none of these limits.
+mod Wait do
+  pub struct Press do
+    # What followed the name: {to, "yes"} gives ["yes"].
+    values: [String]
+    picked: [String]
+    # Answers the press. Otherwise the person sees nothing and the message stays.
+    here: Context
+  end
+
+  pub struct Sent(t) do
+    form: t
+    # Answers the form, within its own 3 seconds.
+    here: Context
+  end
+
+  # Waits for an event of this server that satisfies `wanted`. `asking:` runs once it listens, so that no answer is
+  # missed:
+  #
+  #   Wait.event(here, MessageCreate, fn event -> event.message.author.id == here.user.id end, 30000,
+  #     asking: fn -> Context.say(here, "What is your name?") end)
+  #
+  # The bot must receive the event, through @Bot.on or `intents:`.
+  pub fn event(
+    here: Context,
+    type t,
+    wanted: (t) -> Bool,
+    within_ms: Int,
+    asking: (() -> Result(:ok, String))? = nil
+  ) :: {:ok, t} | :late when t: Decode, t: GatewayEvent do
+    let running = here.running
+    let name = GatewayEvent.name(t)
+    let intents = EventName.intents(name)
+
+    if (intents != [] and not List.any?(intents, fn one -> List.member?(running.app.intents, one) end)) do
+      let needed = String.join(List.map(intents, fn one -> ":#{one}" end), " or ")
+
+      Log.error(
+        "Wait.event: Discord does not send #{name} to this bot; write intents: [...] in @Bot.app, with #{needed}"
+      )
+      exit(:event_without_intent)
+    end
+    let guild = here.guild
+    let key = Waiting.event_key("#{name}", if (guild == nil), do: "", else: Id.show(guild))
+    let box: Mailbox(Waiting.Heard) = Mailbox.open()
+
+    Waiting.wait(running.waiting, key, %Waiting.Waiter{box: Mailbox.pid(box), only: "", owner: self()})
+    if (asking != nil), do: asked(asking())
+    let found = listened(box, wanted, now() + within_ms)
+
+    Waiting.drop(running.waiting, key, Mailbox.pid(box))
+    found
+  end
+
+  fn listened(box: Mailbox(Waiting.Heard), wanted: (t) -> Bool, until: Int) :: {:ok, t} | :late when t: Decode do
+    case Mailbox.take(box, Int.max(0, until - now())) do
+      {:value, {:event, data}} ->
+        let read: Result(t, DecodeError) = Json.decode(t, data)
+
+        case read do
+          {:ok, event} -> if (wanted(event)), do: {:ok, event}, else: listened(box, wanted, until)
+          {:error, _} -> listened(box, wanted, until)
+        end
+
+      {:value, _} -> listened(box, wanted, until)
+
+      :empty -> :late
+    end
+  end
+
+  fn asked(sent: Result(:ok, String)) :: :ok do
+    case sent do
+      {:ok, _} -> :ok
+
+      {:error, why} ->
+        Log.error("Wait: the question did not go: #{why}")
+        exit(:not_asked)
+    end
+  end
+
+  # Sends buttons or a menu and waits for one use. `say` gets the name to address them to:
+  #
+  #   Wait.press(here, 30000, fn to ->
+  #     Answer.with(Answer.say("Tea or coffee?"), [Buttons.primary("Tea", {to, "tea"}), Buttons.link("Menu", url)])
+  #   end)
+  #
+  # Only the person who used the command may press, unless `anybody: true`.
+  pub fn press(here: Context, within_ms: Int, say: (String) -> Answer, anybody: Bool = false) :: {:ok, Press} | :late do
+    case dialog(here, within_ms, say, anybody) do
+      nil -> :late
+      taken -> {:ok, %Press{values: taken.values, picked: taken.picked, here: answering(here, taken)}}
+    end
+  end
+
+  # Opens the form of a record and waits for it. Must be the first answer. {:wrong, why}: a field is invalid, and the
+  # person was told. A form closed without sending gives `:late`, as Discord does not report it.
+  pub fn form(
+    here: Context,
+    type t,
+    title: String,
+    within_ms: Int
+  ) :: {:ok, Sent(t)} | {:wrong, String} | :late when t: Decode do
+    case dialog(here, within_ms, fn to -> Answer.modal(t, title, to) end, false) do
+      nil -> :late
+
+      taken ->
+        let next = answering(here, taken)
+
+        case FormReader.read(FormShape.of(t), taken.parts, Resolved.of(taken.data), t) do
+          {:ok, read} -> {:ok, %Sent{form: read, here: next}}
+
+          {:error, why} ->
+            let _ = Context.say(next, Answer.whisper(why))
+
+            {:wrong, why}
+        end
+    end
+  end
+
+  fn dialog(here: Context, within_ms: Int, say: (String) -> Answer, anybody: Bool) :: Waiting.Taken? do
+    let running = here.running
+    let to = Dialog.name()
+    let key = Waiting.dialog_key(to)
+    let box: Mailbox(Waiting.Heard) = Mailbox.open()
+    let only = if (anybody), do: "", else: Id.show(here.user.id)
+
+    Waiting.wait(running.waiting, key, %Waiting.Waiter{box: Mailbox.pid(box), only: only, owner: self()})
+    asked(Context.say(here, say(to)))
+    let first = taken(box, within_ms)
+
+    Waiting.drop(running.waiting, key, Mailbox.pid(box))
+    if (first == nil), do: taken(box, 0), else: first
+  end
+
+  fn taken(box: Mailbox(Waiting.Heard), ms: Int) :: Waiting.Taken? do
+    case Mailbox.take(box, ms) do
+      {:value, {:used, found}} -> found
+      _ -> nil
+    end
+  end
+
+  fn answering(here: Context, taken: Waiting.Taken) :: Context do
+    let running = here.running
+    let who = InteractionCreate.who(taken.interaction)
+    let talk = Desk.talk(running, taken.interaction, taken.watch)
+
+    Context.of(taken.interaction, if (who == nil), do: here.user, else: who, talk, running)
+  end
+
+  fn now() :: Int, do: Clock.monotonic_ns() / 1000000
+end

@@ -1,0 +1,646 @@
+from std.text import { Json }
+from std.codec import { Decode }
+from std.net.http import { Http, HttpResponse }
+
+# The rate limits and who waits for them. Pure functions: the time, in ns, is passed in.
+#
+# A waiting lane is in exactly one place: at its door, by arrival; asleep, by when its bucket opens; or only `behind`
+# its bucket, if just an answer can open it. So finding the next one never scans all lanes.
+mod Limits do
+  pub type Places = Heap({String, Int})
+
+  pub struct
+    doors: Doors,
+    lanes: %{String => Lane} = %{},
+    # By limit name and resource, or by lane while the name is unknown.
+    buckets: %{String => Bucket} = %{},
+    # The limit name of each route.
+    names: %{String => String} = %{},
+    sleeping: Places = :empty,
+    behind: %{String => [String]} = %{},
+    deadlines: Places = :empty,
+    over: [{Ask, RestError}] = [],
+    invalid: Invalid,
+    # Above this many invalid answers nothing is sent.
+    most_invalid: Int,
+    gone: %{String => Bool} = %{},
+    token_refused: Bool = false,
+    waiting: Int = 0,
+    tickets: Int = 0,
+    # At this many buckets the idle ones are dropped.
+    sweep_at: Int = 1000
+
+  struct Stop do
+    global: Bool = false,
+      retry_after: Float? = nil
+    derive Decode
+  end
+
+  # Forgets all beyond this, to bound memory.
+  const most_gone: Int = 10000
+
+  const ms: Int = 1000000
+
+  pub fn new(per_second: Int, invalid: Int = 9000) :: Limits do
+    %Limits{doors: Doors.new(per_second), invalid: %Invalid{}, most_invalid: invalid}
+  end
+
+  fn route_of(request: Request.Sent) :: String, do: "#{request.method} #{request.route}"
+
+  # Includes the door, as one can be open and the other closed.
+  fn lane_key(request: Request.Sent) :: String do
+    "#{Request.door(request)} #{route_of(request)} #{Request.resource(request)}"
+  end
+
+  fn bucket_key(limits: Limits, route: String, resource: String) :: String do
+    case Map.get(limits.names, route) do
+      nil -> "#{route} #{resource}"
+      name -> "#{name} #{resource}"
+    end
+  end
+
+  fn key_of(limits: Limits, ask: Ask) :: String do
+    bucket_key(limits, route_of(ask.request), Request.resource(ask.request))
+  end
+
+  fn bucket(limits: Limits, key: String) :: Bucket do
+    case Map.get(limits.buckets, key) do
+      nil -> %Bucket{}
+      found -> found
+    end
+  end
+
+  # Why it must not go, or nil. Checked on arrival, for all when one is refused, and before sending.
+  pub fn barred(limits: Limits, request: Request.Sent, now: Int) :: RestError? do
+    cond do
+      Invalid.count(limits.invalid, now) >= limits.most_invalid -> :too_many_invalid
+      limits.token_refused and not request.open -> :token_refused
+      webhook?(request) and Map.has?(limits.gone, Request.resource(request)) -> :webhook_gone
+      true -> nil
+    end
+  end
+
+  pub fn joined(sink limits: Limits, ask: Ask, now: Int) :: Limits do
+    let key = lane_key(ask.request)
+
+    # Only the first one of a lane decides its place.
+    case Map.get(limits.lanes, key) do
+      nil ->
+        let empty: Line(Ask) = Line.new()
+
+        placed(lined(limits, key, Line.joined(empty, ask), ask), key, now)
+
+      lane -> lined(limits, key, Line.joined(lane.line, ask), ask)
+    end
+  end
+
+  # A retry goes before later ones.
+  pub fn returned(sink limits: Limits, ask: Ask, now: Int) :: Limits do
+    case barred(limits, ask.request, now) do
+      nil -> back(limits, ask, now)
+      why -> told(limits, ask, why)
+    end
+  end
+
+  fn told(sink limits: Limits, ask: Ask, why: RestError) :: Limits do
+    %Limits{limits | over: [{ask, why} | limits.over]}
+  end
+
+  fn back(sink limits: Limits, ask: Ask, now: Int) :: Limits do
+    let key = lane_key(ask.request)
+    let line: Line(Ask) = case Map.get(limits.lanes, key) do
+      nil -> Line.new()
+      lane -> lane.line
+    end
+
+    placed(lined(limits, key, Line.returned(line, ask), ask), key, now)
+  end
+
+  fn lined(sink limits: Limits, key: String, line: Line(Ask), ask: Ask) :: Limits do
+    let ticket = case Map.get(limits.lanes, key) do
+      nil -> 0
+      lane -> lane.ticket
+    end
+    let request = ask.request
+    let lane = %Lane{
+      route: route_of(request),
+      resource: Request.resource(request),
+      door: Request.door(request),
+      line: line,
+      ticket: ticket
+    }
+    let count = limits.waiting + 1
+    let known = %Limits{limits | lanes: Map.put(limits.lanes, key, lane)}
+    let next = %Limits{known | deadlines: Heap.put(known.deadlines, ask.until, {key, ask.number})}
+
+    %Limits{next | waiting: count}
+  end
+
+  # Moves the lane to where its first request must wait. Fails at once if the wait would pass its deadline.
+  fn placed(sink limits: Limits, key: String, now: Int) :: Limits do
+    case Map.get(limits.lanes, key) do
+      nil -> limits
+
+      lane ->
+        case Line.first(lane.line) do
+          nil -> without_lane(limits, key)
+
+          first ->
+            let counted = bucket_key(limits, lane.route, lane.resource)
+            let opens = Bucket.opens_at(bucket(limits, counted), now)
+            let at = if (opens == nil), do: first.not_before, else: Int.max(opens, first.not_before)
+
+            if (at > first.until or now >= first.until) do
+              placed(told_late(limits, key, lane, first, at - now), key, now)
+            else
+              let place = cond do
+                opens == nil -> :behind
+                at <= now -> :ready
+                true -> :sleeping
+              end
+
+              put(limits, key, lane, first.number, counted, place, at)
+            end
+        end
+    end
+  end
+
+  fn put(
+    sink limits: Limits,
+    key: String,
+    lane: Lane,
+    number: Int,
+    counted: String,
+    place: :behind | :ready | :sleeping,
+    at: Int
+  ) :: Limits do
+    let ticket = limits.tickets + 1
+    let entry = {key, ticket}
+    let known = %Limits{limits | lanes: Map.put(limits.lanes, key, %Lane{lane | ticket: ticket})}
+    let next = %Limits{known | tickets: ticket}
+
+    cond do
+      place == :ready -> %Limits{next | doors: Doors.put(next.doors, lane.door, number, entry)}
+      place == :sleeping -> waits_for(%Limits{next | sleeping: Heap.put(next.sleeping, at, entry)}, counted, key)
+      true -> waits_for(next, counted, key)
+    end
+  end
+
+  fn waits_for(sink limits: Limits, counted: String, key: String) :: Limits do
+    let others = Map.get_or(limits.behind, counted, [])
+
+    if (List.member?(others, key)) do
+      limits
+    else
+      %Limits{limits | behind: Map.put(limits.behind, counted, [key | others])}
+    end
+  end
+
+  fn without_lane(sink limits: Limits, key: String) :: Limits do
+    %Limits{limits | lanes: Map.delete(limits.lanes, key)}
+  end
+
+  fn without_first(sink limits: Limits, key: String, lane: Lane) :: Limits do
+    let count = limits.waiting - 1
+    let line = Line.without_first(lane.line)
+    let left = %Limits{limits | lanes: Map.put(limits.lanes, key, %Lane{lane | line: line})}
+
+    %Limits{left | waiting: count}
+  end
+
+  fn told_late(sink limits: Limits, key: String, lane: Lane, first: Ask, left: Int) :: Limits do
+    told(without_first(limits, key, lane), first, {:limited, Int.max(left, 0) / ms})
+  end
+
+  fn standing(limits: Limits, entry: {String, Int}) :: Lane? do
+    let {key, ticket} = entry
+
+    case Map.get(limits.lanes, key) do
+      nil -> nil
+      lane -> if (lane.ticket == ticket), do: lane, else: nil
+    end
+  end
+
+  pub fn passed(sink limits: Limits, now: Int) :: Limits, do: late(woken(limits, now), now)
+
+  fn woken(sink limits: Limits, now: Int) :: Limits do
+    case Heap.first(limits.sleeping) do
+      {at, entry} when at <= now ->
+        let {key, _} = entry
+        let there = standing(limits, entry) != nil
+        let next = %Limits{limits | sleeping: Heap.without_first(limits.sleeping)}
+
+        woken(if (there), do: placed(next, key, now), else: next, now)
+
+      _ -> limits
+    end
+  end
+
+  fn late(sink limits: Limits, now: Int) :: Limits do
+    case Heap.first(limits.deadlines) do
+      {until, {key, number}} when until <= now ->
+        let lane = Map.get(limits.lanes, key)
+        let next = %Limits{limits | deadlines: Heap.without_first(limits.deadlines)}
+        let waits = lane != nil and first_number(lane.line) == number
+
+        late(if (waits), do: placed(next, key, now), else: next, now)
+
+      _ -> limits
+    end
+  end
+
+  fn first_number(line: Line(Ask)) :: Int do
+    case Line.first(line) do
+      nil -> 0
+      ask -> ask.number
+    end
+  end
+
+  pub fn without_told(sink limits: Limits) :: {Limits, [{Ask, RestError}]} do
+    let over = List.reverse(limits.over)
+
+    {%Limits{limits | over: []}, over}
+  end
+
+  pub fn taken(sink limits: Limits, now: Int) :: {Limits, Ask?} do
+    case next_door(limits, now) do
+      nil ->
+        {List.reduce(Doors.all(), limits, fn which, left -> beyond(left, which, now) end), nil}
+
+      {which, entry} ->
+        let {key, _} = entry
+        let lane = standing(limits, entry)
+        let left = popped(limits, which)
+
+        case lane do
+          nil -> taken(left, now)
+          found -> gone_out(left, key, found, now)
+        end
+    end
+  end
+
+  fn next_door(limits: Limits, now: Int) :: {Request.Door, {String, Int}}? do
+    let none: {Int, Request.Door, {String, Int}}? = nil
+    let best = List.reduce(Doors.all(), none, fn which, best ->
+      let door = Doors.of(limits.doors, which)
+      let opens = Pace.opens_at(door.pace, now)
+
+      case Heap.first(door.ready) do
+        first when first != nil and opens != nil and opens <= now ->
+          let {number, entry} = first
+
+          if (best == nil or number < number_of(best)), do: {number, which, entry}, else: best
+
+        _ -> best
+      end
+    end)
+
+    case best do
+      nil -> nil
+      {_, which, entry} -> {which, entry}
+    end
+  end
+
+  fn number_of(one: {Int, Request.Door, {String, Int}}) :: Int do
+    let {number, _, _} = one
+
+    number
+  end
+
+  fn popped(sink limits: Limits, which: Request.Door) :: Limits do
+    %Limits{limits | doors: Doors.popped(limits.doors, which)}
+  end
+
+  # Fails requests whose door stays closed beyond their deadline.
+  fn beyond(sink limits: Limits, which: Request.Door, now: Int) :: Limits do
+    let door = Doors.of(limits.doors, which)
+
+    case {Pace.opens_at(door.pace, now), Heap.first(door.ready)} do
+      {nil, _} -> limits
+
+      {_, nil} -> limits
+
+      {at, {_, entry}} ->
+        let {key, _} = entry
+        let lane = standing(limits, entry)
+
+        if (lane == nil) do
+          beyond(popped(limits, which), which, now)
+        else
+          case Line.first(lane.line) do
+            first when first != nil and at > first.until ->
+              beyond(placed(told_late(popped(limits, which), key, lane, first, at - now), key, now), which, now)
+
+            _ -> limits
+          end
+        end
+    end
+  end
+
+  # Another lane may have used the bucket, so check again.
+  fn gone_out(sink limits: Limits, key: String, lane: Lane, now: Int) :: {Limits, Ask?} do
+    let counted = bucket_key(limits, lane.route, lane.resource)
+    let known = bucket(limits, counted)
+    let opens = Bucket.opens_at(known, now)
+
+    case Line.first(lane.line) do
+      ask when ask != nil and opens != nil and opens <= now and ask.not_before <= now ->
+        let left = without_first(limits, key, lane)
+        let why = barred(left, ask.request, now)
+
+        if (why != nil) do
+          taken(placed(told(left, ask, why), key, now), now)
+        else
+          let went = %Limits{left | buckets: Map.put(left.buckets, counted, Bucket.sent(known))}
+          let next = paced(went, ask, fn pace -> Pace.sent(pace) end)
+
+          {placed(next, key, now), %Ask{ask | bucket: counted}}
+        end
+
+      _ -> taken(placed(limits, key, now), now)
+    end
+  end
+
+  pub fn next_at(limits: Limits, now: Int, free: Bool) :: Int? do
+    let quiet = smaller(time_of(limits.sleeping), time_of(limits.deadlines))
+
+    if (not free) do
+      quiet
+    else
+      List.reduce(Doors.all(), quiet, fn which, best ->
+        let door = Doors.of(limits.doors, which)
+
+        if (door.ready == :empty), do: best, else: smaller(best, Pace.opens_at(door.pace, now))
+      end)
+    end
+  end
+
+  pub fn opens_in(limits: Limits, ask: Ask, now: Int) :: Int do
+    let of_bucket = Bucket.opens_at(bucket(limits, key_of(limits, ask)), now)
+    let of_door = Pace.opens_at(Doors.of(limits.doors, Request.door(ask.request)).pace, now)
+
+    Int.max(later(of_bucket, now), later(of_door, now)) / ms
+  end
+
+  fn later(at: Int?, now: Int) :: Int do
+    case at do
+      nil -> 0
+      known -> Int.max(known - now, 0)
+    end
+  end
+
+  fn time_of(places: Places) :: Int? do
+    case Heap.first(places) do
+      nil -> nil
+      {at, _} -> at
+    end
+  end
+
+  fn smaller(one: Int?, other: Int?) :: Int? do
+    cond do
+      one == nil -> other
+      other == nil -> one
+      true -> Int.min(one, other)
+    end
+  end
+
+  # `by_bot`: a 401 would mean that the bot token is wrong.
+  pub fn heard(sink limits: Limits, ask: Ask, response: HttpResponse, by_bot: Bool, now: Int) :: Limits do
+    let status = response.status
+    let good = status >= 200 and status < 300
+    let landed = counted_by_all(landed(limits, ask, fn one -> Bucket.landed(one) end), ask, now)
+    let known = case Headers.read(response.fields) do
+      nil -> if (good), do: changed(landed, ask, fn one -> Bucket.untold(one) end), else: landed
+      word -> named(landed, ask, word, now)
+    end
+
+    freed(judged(known, ask, response, by_bot, now), ask, now)
+  end
+
+  pub fn unheard(sink limits: Limits, ask: Ask, now: Int) :: Limits do
+    freed(counted_by_all(landed(limits, ask, fn one -> Bucket.lost(one, now) end), ask, now), ask, now)
+  end
+
+  pub fn unsent(sink limits: Limits, ask: Ask, now: Int) :: Limits do
+    let left = landed(limits, ask, fn one -> Bucket.landed(one) end)
+
+    freed(paced(left, ask, fn pace -> Pace.unsent(pace) end), ask, now)
+  end
+
+  fn judged(sink limits: Limits, ask: Ask, response: HttpResponse, by_bot: Bool, now: Int) :: Limits do
+    case response.status do
+      429 -> drained(stopped(limits, ask, response, now), false, now)
+
+      401 ->
+        let before = limits.token_refused
+        let refused = before or by_bot
+
+        drained(%Limits{counted(calmed(limits, ask), now) | token_refused: refused}, refused and not before, now)
+
+      403 -> drained(counted(calmed(limits, ask), now), false, now)
+
+      404 ->
+        let known = without_webhook(calmed(limits, ask), ask.request, response)
+        let gone = webhook?(ask.request) and Map.has?(known.gone, Request.resource(ask.request))
+
+        drained(known, gone, now)
+
+      _ -> calmed(limits, ask)
+    end
+  end
+
+  fn calmed(sink limits: Limits, ask: Ask) :: Limits do
+    paced(changed(limits, ask, fn one -> Bucket.calmed(one) end), ask, fn pace -> Pace.calmed(pace) end)
+  end
+
+  # Fails those that cannot go any more: the token or webhook was refused, or there are too many invalid answers.
+  fn drained(sink limits: Limits, refused: Bool, now: Int) :: Limits do
+    let bars = refused or Invalid.count(limits.invalid, now) >= limits.most_invalid
+
+    if (bars and limits.waiting > 0), do: drained_all(limits, Map.keys(limits.lanes), now), else: limits
+  end
+
+  fn drained_all(sink limits: Limits, lanes: [String], now: Int) :: Limits do
+    case lanes do
+      [] -> limits
+      [key | rest] -> drained_all(drained_lane(limits, key, now), rest, now)
+    end
+  end
+
+  # A lane shares route, resource and token, so all fail together.
+  fn drained_lane(sink limits: Limits, key: String, now: Int) :: Limits do
+    let lane = Map.get(limits.lanes, key)
+    let first = if (lane == nil), do: nil, else: Line.first(lane.line)
+
+    if (lane == nil or first == nil) do
+      limits
+    else
+      let why = barred(limits, first.request, now)
+
+      if (why == nil) do
+        limits
+      else
+        drained_lane(placed(told(without_first(limits, key, lane), first, why), key, now), key, now)
+      end
+    end
+  end
+
+  fn landed(sink limits: Limits, ask: Ask, change: (Bucket) -> Bucket) :: Limits do
+    # The limit may have been renamed meanwhile.
+    let key = if (Map.has?(limits.buckets, ask.bucket)), do: ask.bucket, else: key_of(limits, ask)
+    let one = change(bucket(limits, key))
+
+    %Limits{limits | buckets: Map.put(limits.buckets, key, one)}
+  end
+
+  fn counted_by_all(sink limits: Limits, ask: Ask, now: Int) :: Limits do
+    paced(limits, ask, fn pace -> Pace.landed(pace, now) end)
+  end
+
+  fn paced(sink limits: Limits, ask: Ask, change: (Pace) -> Pace) :: Limits do
+    %Limits{limits | doors: Doors.paced(limits.doors, Request.door(ask.request), change)}
+  end
+
+  # Lanes behind this bucket are placed again.
+  fn freed(sink limits: Limits, ask: Ask, now: Int) :: Limits do
+    let now_known = looked_again(limits, key_of(limits, ask), now)
+
+    if (Map.has?(now_known.behind, ask.bucket)), do: looked_again(now_known, ask.bucket, now), else: now_known
+  end
+
+  fn looked_again(sink limits: Limits, counted: String, now: Int) :: Limits do
+    let lanes = Map.get_or(limits.behind, counted, [])
+
+    if (lanes == []) do
+      limits
+    else
+      placed_all(%Limits{limits | behind: Map.delete(limits.behind, counted)}, lanes, now)
+    end
+  end
+
+  fn placed_all(sink limits: Limits, lanes: [String], now: Int) :: Limits do
+    case lanes do
+      [] -> limits
+      [key | rest] -> placed_all(placed(limits, key, now), rest, now)
+    end
+  end
+
+  fn changed(sink limits: Limits, ask: Ask, change: (Bucket) -> Bucket) :: Limits do
+    let key = key_of(limits, ask)
+    let one = change(bucket(limits, key))
+
+    %Limits{limits | buckets: Map.put(limits.buckets, key, one)}
+  end
+
+  fn counted(sink limits: Limits, now: Int) :: Limits, do: %Limits{limits | invalid: Invalid.added(limits.invalid, now)}
+
+  pub fn invalid(limits: Limits, now: Int) :: Int, do: Invalid.count(limits.invalid, now)
+
+  # The first answer gives the limit its name.
+  fn named(sink limits: Limits, ask: Ask, word: Headers, now: Int) :: Limits do
+    let known = case word.bucket do
+      nil -> limits
+      name -> renamed(limits, route_of(ask.request), name)
+    end
+
+    swept(changed(known, ask, fn one -> Bucket.told(one, word, now) end), now)
+  end
+
+  # The route has a new limit name. Moves its counts, including requests on their way, and merges them with those of
+  # other routes.
+  fn renamed(sink limits: Limits, route: String, name: String) :: Limits do
+    let old = Map.get(limits.names, route)
+
+    if (old == name) do
+      limits
+    else
+      # Other routes may keep the old name until their own answer.
+      let moved = if (old == nil), do: with_name(limits, route <> " ", name <> " "), else: limits
+
+      %Limits{moved | names: Map.put(moved.names, route, copy name)}
+    end
+  end
+
+  fn with_name(sink limits: Limits, old: String, new: String) :: Limits do
+    let keys = List.filter(Map.keys(limits.buckets), fn key -> String.starts_with?(key, old) end)
+    var mine = limits.buckets
+    var lanes = limits.behind
+
+    for (key in keys) do
+      let size = String.byte_size(old)
+      let next = new <> String.slice(key, size, String.byte_size(key) - size)
+      let one = Map.get_or(mine, key, %Bucket{})
+      let waits = Map.get_or(lanes, key, [])
+      let there = Map.get(mine, next)
+
+      mine = Map.delete(mine, key)
+      mine = Map.put(mine, next, if (there == nil), do: one, else: %Bucket{there | flying: there.flying + one.flying})
+      if (waits != []) do
+        lanes = Map.delete(lanes, key)
+        lanes = Map.put(lanes, next, waits ++ Map.get_or(lanes, next, []))
+      end
+    end
+    %Limits{limits | buckets: mine, behind: lanes}
+  end
+
+  fn swept(sink limits: Limits, now: Int) :: Limits do
+    if (Map.size(limits.buckets) < limits.sweep_at) do
+      limits
+    else
+      let left = Map.filter(limits.buckets, fn _, one -> not Bucket.idle?(one, now) end)
+      let size = Map.size(left)
+
+      %Limits{limits | buckets: left, sweep_at: Int.max(1000, size * 2)}
+    end
+  end
+
+  # A 429. `shared` ones are not the fault of the bot, and do not count as invalid.
+  fn stopped(sink limits: Limits, ask: Ask, response: HttpResponse, now: Int) :: Limits do
+    let {who, wait} = stop_of(response)
+    let known = if (Headers.scope(response.fields) == :shared), do: limits, else: counted(limits, now)
+
+    case who do
+      :bucket -> changed(known, ask, fn one -> Bucket.closed(one, wait, now) end)
+
+      :door -> paced(known, ask, fn pace -> Pace.closed(pace, wait, now) end)
+
+      :all ->
+        let doors = List.reduce(Doors.all(), known.doors, fn which, doors ->
+          Doors.paced(doors, which, fn pace -> Pace.closed(pace, wait, now) end)
+        end)
+
+        %Limits{known | doors: doors}
+    end
+  end
+
+  # What it closes, and for how long if known. Without JSON it comes from the proxy, which blocks the whole address.
+  fn stop_of(response: HttpResponse) :: {:bucket | :door | :all, Int?} do
+    let header = Headers.seconds(Http.response_field(response, "retry-after"))
+
+    case Json.decode(Stop, response.body) do
+      {:ok, stop} ->
+        let told = Headers.nanoseconds(stop.retry_after)
+        let wait = if (told != nil and told > 0), do: told, else: header
+
+        {if (stop.global or Headers.scope(response.fields) == :global), do: :door, else: :bucket, wait}
+
+      {:error, _} -> {:all, header}
+    end
+  end
+
+  # 10015: Unknown Webhook.
+  fn without_webhook(sink limits: Limits, request: Request.Sent, response: HttpResponse) :: Limits do
+    if (webhook?(request) and Refusal.read(404, response.body).code == 10015) do
+      let full = Map.size(limits.gone) >= most_gone
+      let known = if (full), do: %Limits{limits | gone: Map.new()}, else: limits
+
+      %Limits{known | gone: Map.put(known.gone, Request.resource(request), true)}
+    else
+      limits
+    end
+  end
+
+  fn webhook?(request: Request.Sent) :: Bool, do: String.starts_with?(request.route, "/webhooks/")
+
+  pub fn all(limits: Limits) :: [Ask], do: List.flat_map(Map.values(limits.lanes), fn lane -> Line.all(lane.line) end)
+end

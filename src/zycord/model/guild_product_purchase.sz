@@ -1,0 +1,31 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod GuildProductPurchase do
+  pub struct
+    listing_id: Id(Entity),
+    product_name: String
+end
+
+impl Decode, for: GuildProductPurchase do
+  pub fn decode(inout d) do
+    var one = %GuildProductPurchase{listing_id: Id.of(0), product_name: ""}
+    var walk = Walk.start(&d, "GuildProductPurchase", ["listing_id", "product_name"], 3)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: GuildProductPurchase, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.listing_id = %Id{number: Walk.id(&walk, &d)}
+        _ -> one.product_name = Walk.text(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

@@ -1,0 +1,15 @@
+from std.codec import { Decode }
+from zycord.model import { Channel, Guild, Id }
+
+mod VoiceChannelStartTimeUpdate do
+  pub struct
+    id: Id(Channel),
+    guild_id: Id(Guild),
+    # Seconds since 1970. nil when the call ended.
+    voice_start_time: Int? = nil
+  derive Decode
+end
+
+impl GatewayEvent, for: VoiceChannelStartTimeUpdate do
+  pub fn name(type self), do: :voice_channel_start_time_update
+end

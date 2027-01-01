@@ -1,0 +1,77 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod PresetRule do
+  pub struct
+    id: Id(ModerationRule),
+    guild_id: Id(Guild),
+    creator_id: Id(User),
+    name: String,
+    event_type: RuleEventType,
+    actions: [RuleAction],
+    trigger_type: RuleTriggerType = :default_keyword_list,
+    enabled: Bool,
+    exempt_roles: [Id(Role)],
+    exempt_channels: [Id(Channel)],
+    trigger_metadata: PresetTrigger
+end
+
+impl Decode, for: PresetRule do
+  pub fn decode(inout d) do
+    var one = %PresetRule{
+      id: Id.of(0),
+      guild_id: Id.of(0),
+      creator_id: Id.of(0),
+      name: "",
+      event_type: {:unknown, 0},
+      actions: [],
+      enabled: false,
+      exempt_roles: [],
+      exempt_channels: [],
+      trigger_metadata: %PresetTrigger{allow_list: [], presets: []}
+    }
+    var walk = Walk.start(
+      &d,
+      "PresetRule",
+      [
+        "id",
+        "guild_id",
+        "creator_id",
+        "name",
+        "event_type",
+        "actions",
+        "trigger_type",
+        "enabled",
+        "exempt_roles",
+        "exempt_channels",
+        "trigger_metadata"
+      ],
+      1983
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: PresetRule, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.guild_id = %Id{number: Walk.id(&walk, &d)}
+        2 -> one.creator_id = %Id{number: Walk.id(&walk, &d)}
+        3 -> one.name = Walk.text(&walk, &d)
+        4 -> one.event_type = RuleEventType.of(Walk.int(&walk, &d))
+        5 -> one.actions = Walk.value(&walk, &d, one.actions)
+        6 -> one.trigger_type = RuleTriggerType.of(Walk.int(&walk, &d))
+        7 -> one.enabled = Walk.bool(&walk, &d)
+        8 -> one.exempt_roles = Walk.value(&walk, &d, one.exempt_roles)
+        9 -> one.exempt_channels = Walk.value(&walk, &d, one.exempt_channels)
+        _ -> one.trigger_metadata = Walk.value(&walk, &d, one.trigger_metadata)
+      end
+    end
+    :ok
+  end
+end

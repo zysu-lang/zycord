@@ -1,0 +1,4 @@
+# Implemented by the compiler for the module with @Bot.app.
+protocol Program do
+  fn open(type self) :: Result(App, [String])
+end

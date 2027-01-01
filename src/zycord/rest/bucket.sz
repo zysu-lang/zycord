@@ -1,0 +1,100 @@
+# One rate limit of Discord for one resource. Times are monotonic, in ns.
+mod Bucket do
+  # :asking: unknown, so one request goes and the others wait for what it learns. :free: two good answers in a row
+  # without limit headers, because a single one may come from a proxy.
+  pub type Kind = :asking | :free | :counted
+
+  pub struct
+    kind: Kind = :asking,
+    limit: Int = 1,
+    remaining: Int = 1,
+    # When the window resets, and its observed length.
+    reset_at: Int = 0,
+    length: Int = 0,
+    # Closed after a 429, and how many in a row.
+    closed_until: Int = 0,
+    refusals: Int = 0,
+    flying: Int = 0,
+    # Requests of this window without an answer. Kept apart, because it is unknown whether `remaining` counts them.
+    lost: Int = 0,
+    # Good answers without limit headers, while :asking.
+    silent: Int = 0
+
+  # nil: only an answer can tell.
+  pub fn opens_at(bucket: Bucket, now: Int) :: Int? do
+    let after_reset = now >= bucket.reset_at
+
+    cond do
+      now < bucket.closed_until -> bucket.closed_until
+      bucket.kind == :free -> now
+      bucket.kind == :asking -> if (bucket.flying == 0), do: now, else: nil
+      after_reset and bucket.flying < bucket.limit -> now
+      after_reset -> nil
+      bucket.flying + bucket.lost < bucket.remaining -> now
+      true -> bucket.reset_at
+    end
+  end
+
+  pub fn sent(bucket: Bucket) :: Bucket, do: %Bucket{bucket | flying: bucket.flying + 1}
+
+  pub fn landed(bucket: Bucket) :: Bucket, do: %Bucket{bucket | flying: Int.max(bucket.flying - 1, 0)}
+
+  # Sent without an answer. Discord may have counted it, maybe in a new window.
+  pub fn lost(bucket: Bucket, now: Int) :: Bucket do
+    let left = landed(bucket)
+    let same = now < bucket.reset_at
+
+    if (bucket.kind == :counted) do
+      %Bucket{
+        left | remaining: if (same), do: bucket.remaining, else: bucket.limit,
+        lost: if (same), do: bucket.lost + 1, else: 1,
+        reset_at: Int.max(bucket.reset_at, now + bucket.length)
+      }
+    else
+      left
+    end
+  end
+
+  # Updates from the headers. Answers may arrive out of order, so within a window the lowest `remaining` wins.
+  pub fn told(bucket: Bucket, word: Headers, now: Int) :: Bucket do
+    let reset_at = now + word.reset_after
+    let same = bucket.kind == :counted and now < bucket.reset_at
+
+    %Bucket{
+      bucket | kind: :counted,
+      limit: Int.max(word.limit, 1),
+      remaining: if (same), do: Int.min(bucket.remaining, word.remaining), else: word.remaining,
+      reset_at: if (same), do: Int.max(bucket.reset_at, reset_at), else: reset_at,
+      length: Int.max(bucket.length, word.reset_after),
+      lost: if (same), do: bucket.lost, else: 0
+    }
+  end
+
+  pub fn untold(bucket: Bucket) :: Bucket do
+    cond do
+      bucket.kind != :asking -> bucket
+      bucket.silent == 0 -> %Bucket{bucket | silent: 1}
+      true -> %Bucket{bucket | kind: :free}
+    end
+  end
+
+  pub fn calmed(bucket: Bucket) :: Bucket do
+    if (bucket.refusals == 0), do: bucket, else: %Bucket{bucket | refusals: 0}
+  end
+
+  # A 429. Those sent together count as one.
+  pub fn closed(bucket: Bucket, told: Int?, now: Int) :: Bucket do
+    let new = now >= bucket.closed_until
+    let before = if (new), do: bucket.refusals, else: Int.max(bucket.refusals - 1, 0)
+
+    %Bucket{
+      bucket | closed_until: Int.max(bucket.closed_until, now + Pause.after_429(told, before)),
+      refusals: before + 1
+    }
+  end
+
+  # Can be dropped: a new one would be the same.
+  pub fn idle?(bucket: Bucket, now: Int) :: Bool do
+    bucket.flying == 0 and now >= bucket.reset_at and now >= bucket.closed_until
+  end
+end

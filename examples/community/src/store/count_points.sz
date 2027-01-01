@@ -1,0 +1,8 @@
+from zypg import { Zypg }
+from std.codec import { Encode }
+
+mod CountPoints do
+  @Zypg.query("select count(*) as sum from points where sum >= :least")
+  pub struct least: Int
+  derive Encode
+end

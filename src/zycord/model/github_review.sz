@@ -1,0 +1,38 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod GithubReview do
+  pub struct
+    user: GithubUser,
+    @json(omit_nil: true)
+    body: String? = nil,
+    html_url: String,
+    state: String
+  derive Encode
+end
+
+impl Decode, for: GithubReview do
+  pub fn decode(inout d) do
+    var one = %GithubReview{user: %GithubUser{id: 0, login: "", html_url: "", avatar_url: ""}, html_url: "", state: ""}
+    var walk = Walk.start(&d, "GithubReview", ["user", "body", "html_url", "state"], 13)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: GithubReview, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.user = Walk.value(&walk, &d, one.user)
+        1 -> one.body = Walk.maybe_text(&walk, &d)
+        2 -> one.html_url = Walk.text(&walk, &d)
+        _ -> one.state = Walk.text(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

@@ -1,0 +1,82 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod Role do
+  pub struct
+    id: Id(Role),
+    name: String,
+    permissions: Flags(Permission),
+    position: Int,
+    color: Int,
+    colors: RoleColors,
+    hoist: Bool,
+    managed: Bool,
+    mentionable: Bool,
+    icon: String? = nil,
+    unicode_emoji: String? = nil,
+    tags: RoleTags? = nil,
+    flags: Flags(RoleFlag)? = nil
+end
+
+impl Decode, for: Role do
+  pub fn decode(inout d) do
+    var one = %Role{
+      id: Id.of(0),
+      name: "",
+      permissions: Flags.none(),
+      position: 0,
+      color: 0,
+      colors: %RoleColors{primary_color: 0, secondary_color: nil, tertiary_color: nil},
+      hoist: false,
+      managed: false,
+      mentionable: false
+    }
+    var walk = Walk.start(
+      &d,
+      "Role",
+      [
+        "id",
+        "name",
+        "permissions",
+        "position",
+        "color",
+        "colors",
+        "hoist",
+        "managed",
+        "mentionable",
+        "icon",
+        "unicode_emoji",
+        "tags",
+        "flags"
+      ],
+      511
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: Role, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.name = Walk.text(&walk, &d)
+        2 -> one.permissions = Walk.flags_of(Walk.flags(&walk, &d))
+        3 -> one.position = Walk.int(&walk, &d)
+        4 -> one.color = Walk.int(&walk, &d)
+        5 -> one.colors = Walk.value(&walk, &d, one.colors)
+        6 -> one.hoist = Walk.bool(&walk, &d)
+        7 -> one.managed = Walk.bool(&walk, &d)
+        8 -> one.mentionable = Walk.bool(&walk, &d)
+        9 -> one.icon = Walk.maybe_text(&walk, &d)
+        10 -> one.unicode_emoji = Walk.maybe_text(&walk, &d)
+        11 -> one.tags = Walk.maybe(&walk, &d)
+        _ -> one.flags = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

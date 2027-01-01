@@ -1,0 +1,76 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.time import { Timestamptz }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewRecurrence do
+  pub struct
+    start: Timestamptz,
+    @json(name: "end", omit_nil: true)
+    ends_at: Timestamptz? = nil,
+    frequency: RecurrenceFrequency,
+    # In units of `frequency`: 2 with :weekly is every other week.
+    @json(omit_nil: true)
+    interval: Int? = nil,
+    @json(omit_nil: true)
+    by_weekday: [RecurrenceWeekday]? = nil,
+    @json(omit_nil: true)
+    by_n_weekday: [NewRecurrenceNthWeekday]? = nil,
+    @json(omit_nil: true)
+    by_month: [RecurrenceMonth]? = nil,
+    @json(omit_nil: true)
+    by_month_day: [Int]? = nil,
+    # From 1 to 364.
+    @json(omit_nil: true)
+    by_year_day: [Int]? = nil,
+    @json(omit_nil: true)
+    count: Int? = nil
+  derive Encode
+end
+
+impl Decode, for: NewRecurrence do
+  pub fn decode(inout d) do
+    var one = %NewRecurrence{start: Timestamptz.from_unix_ms(0), frequency: {:unknown, 0}}
+    var walk = Walk.start(
+      &d,
+      "NewRecurrence",
+      [
+        "start",
+        "end",
+        "frequency",
+        "interval",
+        "by_weekday",
+        "by_n_weekday",
+        "by_month",
+        "by_month_day",
+        "by_year_day",
+        "count"
+      ],
+      5
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewRecurrence, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.start = Walk.value(&walk, &d, one.start)
+        1 -> one.ends_at = Walk.maybe(&walk, &d)
+        2 -> one.frequency = RecurrenceFrequency.of(Walk.int(&walk, &d))
+        3 -> one.interval = Walk.maybe_int(&walk, &d)
+        4 -> one.by_weekday = Walk.maybe(&walk, &d)
+        5 -> one.by_n_weekday = Walk.maybe(&walk, &d)
+        6 -> one.by_month = Walk.maybe(&walk, &d)
+        7 -> one.by_month_day = Walk.maybe(&walk, &d)
+        8 -> one.by_year_day = Walk.maybe(&walk, &d)
+        _ -> one.count = Walk.maybe_int(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

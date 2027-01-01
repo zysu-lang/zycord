@@ -1,0 +1,418 @@
+from std.io import { Log }
+from std.os.Processes import { ExitReason }
+from std.os import { Clock, GenServer, Mailbox, Processes }
+
+# One GenServer per key, created on first use: a song queue per server, or a game per channel.
+#
+# Keys are ids, `Rooms(Id(Guild), Msg)`, or pairs, `Rooms({Id(Guild), Id(User)}, Msg)`.
+#
+# - A room that fails restarts empty. After `restarts` times in `within_ms` it waits for the next request.
+# - After `idle_ms` without messages it ends with :shutdown. Save state in `terminate` and load it in `init`: a new room
+#   of the same key starts only after the old one ended. A `terminate` is killed after a minute.
+# - There are never more than `most`.
+#
+# Rooms end with the program, or with `Rooms.close`.
+mod Rooms do
+  pub type Ask(k, m) =
+    # Asks by mailbox, because a room may take long to start or save.
+    | {:room, k, Pid(Told(m))}
+    | {:made, String, Pid(GenServer.Message(m))}
+    | {:count, Pid(Told(m))}
+    | {:close, Pid(Told(m))}
+    | {:DOWN, AnyPid, ExitReason}
+
+  pub type Told(m) = {:here, Pid(GenServer.Message(m))} | {:none, Refused} | {:count, Int} | :closed
+
+  # :full: `most` was reached. :broken: its `init` failed.
+  pub type Refused = :full | :broken
+
+  # {:ended, why}: it failed while answering, or took too long.
+  pub type Gone = :full | :broken | {:ended, ExitReason}
+
+  pub struct Rooms(k, m) do
+    keeper: Pid(Ask(k, m))
+  end
+
+  pub struct Limits do
+    idle_ms: Int
+    most: Int
+    restarts: Int
+    within_ms: Int
+  end
+
+  # A room runs `init` while :begins and `terminate` while :leaves. No other one of the same key exists until then.
+  type Stage = :begins | :here | :leaves
+
+  struct Room(k, m) do
+    key: k
+    stage: Stage
+    pid: Pid(GenServer.Message(m))?
+    used: Int
+    broken: [Int]
+    askers: [Pid(Told(m))]
+  end
+
+  struct All(k, m) do
+    rooms: %{String => Room(k, m)}
+    keys: %{String => String}
+  end
+
+  pub fn start(
+    server: GenServer.Server(k, m, s),
+    idle_ms: Int = 1800000,
+    most: Int = 10000,
+    restarts: Int = 3,
+    within_ms: Int = 5000
+  ) :: Rooms(k, m) when k: RoomKey do
+    # Otherwise a room could end between being found and getting the message.
+    let limits = %Limits{idle_ms: Int.max(1000, idle_ms), most: most, restarts: restarts, within_ms: within_ms}
+    let keeper: Pid(Ask(k, m)) = spawn fn -> begun(server, limits) end
+
+    Processes.tie(keeper, self())
+    %Rooms{keeper: keeper}
+  end
+
+  # Sends without waiting, and starts the room if needed. Errors are logged.
+  pub fn cast(rooms: Rooms(k, m), key: k, msg: m) :: :ok when k: RoomKey do
+    case room(rooms, key, -1) do
+      {:ok, pid} -> GenServer.cast(pid, msg)
+      {:error, why} -> Log.error("a message to the room of #{RoomKey.text(key)} was lost: #{why}")
+    end
+  end
+
+  pub fn request(
+    rooms: Rooms(k, m),
+    key: k,
+    build: (Reply(t)) -> m,
+    timeout: Int = 5000
+  ) :: Result(t, Gone) when k: RoomKey do
+    let begun = now()
+
+    case room(rooms, key, timeout) do
+      {:error, why} -> {:error, why}
+
+      {:ok, pid} ->
+        # The time left after the room started.
+        let left = if (timeout < 0), do: -1, else: Int.max(0, timeout - (now() - begun))
+
+        case GenServer.try_request(pid, build, timeout: left) do
+          {:ok, value} -> {:ok, value}
+          {:error, why} -> {:error, {:ended, why}}
+        end
+    end
+  end
+
+  pub fn count(rooms: Rooms(k, m)) :: Int do
+    case asked(rooms, -1, fn box -> {:count, box} end) do
+      {:count, found} -> found
+      _ -> 0
+    end
+  end
+
+  pub fn close(rooms: Rooms(k, m)) :: :ok do
+    let _ = asked(rooms, -1, fn box -> {:close, box} end)
+
+    :ok
+  end
+
+  fn room(rooms: Rooms(k, m), key: k, ms: Int) :: Result(Pid(GenServer.Message(m)), Gone) do
+    case asked(rooms, ms, fn box -> {:room, key, box} end) do
+      {:here, pid} -> {:ok, pid}
+      {:none, :full} -> {:error, :full}
+      nil -> {:error, {:ended, :timeout}}
+      _ -> {:error, :broken}
+    end
+  end
+
+  # :closed when the keeper is gone, and nil on a timeout.
+  fn asked(rooms: Rooms(k, m), ms: Int, question: (Pid(Told(m))) -> Ask(k, m)) :: Told(m)? do
+    let box: Mailbox(Told(m)) = Mailbox.open()
+
+    Processes.post(rooms.keeper, question(Mailbox.pid(box)))
+    heard(rooms, box, if (ms < 0), do: nil, else: now() + ms)
+  end
+
+  # Checks every second that the keeper is alive.
+  fn heard(rooms: Rooms(k, m), box: Mailbox(Told(m)), until: Int?) :: Told(m)? do
+    let left = if (until == nil), do: 1000, else: Int.max(0, Int.min(1000, until - now()))
+
+    case Mailbox.take(box, left) do
+      {:value, told} -> told
+
+      :empty ->
+        cond do
+          Processes.exit_reason(rooms.keeper) != nil -> last(box)
+          until != nil and now() >= until -> nil
+          true -> heard(rooms, box, until)
+        end
+    end
+  end
+
+  fn last(box: Mailbox(Told(m))) :: Told(m)? do
+    case Mailbox.take(box, 0) do
+      {:value, told} -> told
+      :empty -> :closed
+    end
+  end
+
+  fn begun(server: GenServer.Server(k, m, s), limits: Limits) :: :ok receives Ask(k, m) when k: RoomKey do
+    let none: All(k, m) = %All{rooms: Map.new(), keys: Map.new()}
+
+    keeping(server, limits, none, now() + limits.idle_ms)
+  end
+
+  # `look_at`: when some room may be idle. Until then they are not scanned.
+  fn keeping(
+    server: GenServer.Server(k, m, s),
+    limits: Limits,
+    sink all: All(k, m),
+    look_at: Int
+  ) :: :ok receives Ask(k, m) when k: RoomKey do
+    receive do
+      {:room, key, asker} ->
+        keeping(server, limits, wanted(server, limits, all, key, asker), look_at)
+
+      {:made, name, pid} ->
+        keeping(server, limits, arrived(all, name, pid), look_at)
+
+      {:DOWN, who, why} ->
+        keeping(server, limits, ended(server, limits, all, who, why), look_at)
+
+      {:count, asker} ->
+        Processes.post(asker, {:count, List.count(Map.values(all.rooms), fn one -> one.stage != :leaves end)})
+        keeping(server, limits, all, look_at)
+
+      {:close, asker} ->
+        closing(all, now() + 5000)
+        Processes.post(asker, :closed)
+    after Int.max(0, look_at - now()) ->
+      let {left, next} = looked(limits, all)
+
+      keeping(server, limits, left, next)
+    end
+  end
+
+  fn wanted(
+    server: GenServer.Server(k, m, s),
+    limits: Limits,
+    sink all: All(k, m),
+    key: k,
+    asker: Pid(Told(m))
+  ) :: All(k, m) receives Ask(k, m) when k: RoomKey do
+    let name = RoomKey.text(key)
+    let %All{rooms: rooms, keys: keys} = all
+
+    case Map.get(rooms, name) do
+      nil when Map.size(rooms) >= limits.most ->
+        Processes.post(asker, {:none, :full})
+        %All{rooms: rooms, keys: keys}
+
+      nil ->
+        let room = begins(server, key, [], [asker])
+
+        %All{rooms: Map.put(rooms, name, room), keys: keys}
+
+      room ->
+        let pid = room.pid
+
+        if (room.stage == :here and pid != nil) do
+          Processes.post(asker, {:here, pid})
+          %All{rooms: Map.put(rooms, name, %Room{room | used: now()}), keys: keys}
+        else
+          %All{rooms: Map.put(rooms, name, %Room{room | askers: [asker | room.askers]}), keys: keys}
+        end
+    end
+  end
+
+  # `init` runs in the background, so a slow one delays only its key.
+  fn begins(
+    server: GenServer.Server(k, m, s),
+    key: k,
+    broken: [Int],
+    askers: [Pid(Told(m))]
+  ) :: Room(k, m) receives Ask(k, m) when k: RoomKey do
+    let me: Pid(Ask(k, m)) = self()
+    let name = RoomKey.text(key)
+    let _ = spawn fn ->
+      let pid = GenServer.start(server, key)
+
+      Processes.tie(pid, me)
+      Processes.post(me, {:made, name, pid})
+    end
+
+    %Room{key: key, stage: :begins, pid: nil, used: now(), broken: broken, askers: askers}
+  end
+
+  fn arrived(sink all: All(k, m), name: String, pid: Pid(GenServer.Message(m))) :: All(k, m) receives Ask(k, m) do
+    let %All{rooms: rooms, keys: keys} = all
+
+    Processes.monitor(pid)
+    case Map.get(rooms, name) do
+      nil -> %All{rooms: rooms, keys: keys}
+
+      room ->
+        let known = Map.put(keys, pid_name(pid), name)
+
+        if (Processes.exit_reason(pid) != nil) do
+          %All{rooms: Map.put(rooms, name, %Room{room | pid: pid}), keys: known}
+        else
+          told(room.askers, {:here, pid})
+          let here = %Room{room | stage: :here, pid: pid, used: now(), askers: []}
+
+          %All{rooms: Map.put(rooms, name, here), keys: known}
+        end
+    end
+  end
+
+  fn told(askers: [Pid(Told(m))], what: Told(m)) :: :ok do
+    for (asker in List.reverse(askers)) do
+      Processes.post(asker, copy what)
+    end
+    :ok
+  end
+
+  fn pid_name(pid: Pid(x)) :: String, do: "#{Processes.pid_key(pid)}"
+
+  fn ended(
+    server: GenServer.Server(k, m, s),
+    limits: Limits,
+    sink all: All(k, m),
+    who: AnyPid,
+    why: ExitReason
+  ) :: All(k, m) receives Ask(k, m) when k: RoomKey do
+    let %All{rooms: rooms, keys: keys} = all
+    let pid = pid_name(who)
+    let name = Map.get(keys, pid)
+    let room = if (name == nil), do: nil, else: Map.get(rooms, name)
+
+    if (name == nil or room == nil) do
+      %All{rooms: rooms, keys: Map.delete(keys, pid)}
+    else
+      let next = after_end(server, limits, room, why)
+      let key = copy name
+
+      %All{
+        rooms: if (next == nil), do: Map.delete(rooms, key), else: Map.put(rooms, key, next),
+        keys: Map.delete(keys, pid)
+      }
+    end
+  end
+
+  # The replacement, or nil to wait for the next request.
+  fn after_end(
+    server: GenServer.Server(k, m, s),
+    limits: Limits,
+    room: Room(k, m),
+    why: ExitReason
+  ) :: Room(k, m)? receives Ask(k, m) when k: RoomKey do
+    let name = RoomKey.text(room.key)
+    let recent = List.filter(room.broken, fn at -> at > now() - limits.within_ms end)
+    let good = why == :normal or why == :shutdown
+
+    cond do
+      room.stage == :begins ->
+        Log.error("the room of #{name} did not begin: #{why}")
+        told(room.askers, {:none, :broken})
+        nil
+
+      # Saved and ended: pending requests go to a new room.
+      good or room.stage == :leaves ->
+        if (not good), do: Log.error("the room of #{name} broke while it ended: #{why}")
+        if (room.askers == []), do: nil, else: begins(server, room.key, [], room.askers)
+
+      List.length(recent) >= limits.restarts ->
+        Log.error("the room of #{name} broke #{List.length(recent) + 1} times: #{why}; it waits for who asks")
+        nil
+
+      true ->
+        Log.error("the room of #{name} broke, and was made again, empty: #{why}")
+        begins(server, room.key, [now() | recent], [])
+    end
+  end
+
+  fn leave_ms() :: Int, do: 60000
+
+  fn looked(limits: Limits, sink all: All(k, m)) :: {All(k, m), Int} when k: RoomKey do
+    let %All{rooms: rooms, keys: keys} = all
+    let now = now()
+    let next = List.map(Map.values(rooms), fn room -> aged(limits, room, now) end)
+    let times = List.map(next, fn room ->
+      room.used + if (room.stage == :here), do: limits.idle_ms, else: leave_ms()
+    end)
+    let first = List.reduce(times, now + limits.idle_ms, fn one, least -> Int.min(one, least) end)
+    let left = Map.from_pairs(List.map(next, fn room -> {RoomKey.text(room.key), room} end))
+
+    {%All{rooms: left, keys: keys}, Int.max(now + 100, first)}
+  end
+
+  fn aged(limits: Limits, room: Room(k, m), now: Int) :: Room(k, m) when k: RoomKey do
+    let pid = room.pid
+
+    cond do
+      pid == nil -> room
+
+      room.stage == :here and room.used + limits.idle_ms <= now ->
+        GenServer.stop(pid)
+        %Room{room | stage: :leaves, used: now}
+
+      room.stage == :leaves and room.used + leave_ms() <= now ->
+        Log.error("the room of #{RoomKey.text(room.key)} did not end in #{leave_ms()} ms, and was ended")
+        Processes.kill(pid)
+        %Room{room | used: now}
+
+      true -> room
+    end
+  end
+
+  fn closing(sink all: All(k, m), until: Int) :: :ok receives Ask(k, m) do
+    for (room in Map.values(all.rooms)) do
+      let pid = room.pid
+
+      if (pid != nil and room.stage != :leaves), do: GenServer.stop(pid)
+      told(room.askers, {:none, :broken})
+    end
+    leaving(all, until)
+  end
+
+  fn leaving(sink all: All(k, m), until: Int) :: :ok receives Ask(k, m) do
+    let %All{rooms: rooms, keys: keys} = all
+
+    if (Map.size(rooms) == 0) do
+      :ok
+    else
+      receive do
+        {:made, name, pid} ->
+          Processes.monitor(pid)
+          GenServer.stop(pid)
+          leaving(%All{rooms: rooms, keys: Map.put(keys, pid_name(pid), name)}, until)
+
+        {:DOWN, who, _} ->
+          let name = Map.get(keys, pid_name(who))
+          let left = if (name == nil), do: rooms, else: Map.delete(rooms, name)
+
+          leaving(%All{rooms: left, keys: keys}, until)
+
+        {:room, _, asker} ->
+          Processes.post(asker, {:none, :broken})
+          leaving(%All{rooms: rooms, keys: keys}, until)
+
+        {:count, asker} ->
+          Processes.post(asker, {:count, Map.size(rooms)})
+          leaving(%All{rooms: rooms, keys: keys}, until)
+
+        {:close, asker} ->
+          Processes.post(asker, :closed)
+          leaving(%All{rooms: rooms, keys: keys}, until)
+      after Int.max(0, until - now()) ->
+        for (room in Map.values(rooms)) do
+          let pid = room.pid
+
+          if (pid != nil), do: Processes.kill(pid)
+        end
+        :ok
+      end
+    end
+  end
+
+  fn now() :: Int, do: Clock.monotonic_ns() / 1000000
+end

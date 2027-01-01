@@ -1,0 +1,56 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod FulfillmentStatus do
+  pub type FulfillmentStatus =
+    | :unknown_value
+    | :fulfillment_not_needed
+    | :fulfillment_needed
+    | :fulfilled
+    | :fulfillment_failed
+    | :unfulfillment_needed
+    | :unfulfilled
+    | :unfulfillment_failed
+    | {:unknown, Int}
+
+  pub fn code(value: FulfillmentStatus) :: Int do
+    case value do
+      :unknown_value -> 0
+      :fulfillment_not_needed -> 1
+      :fulfillment_needed -> 2
+      :fulfilled -> 3
+      :fulfillment_failed -> 4
+      :unfulfillment_needed -> 5
+      :unfulfilled -> 6
+      :unfulfillment_failed -> 7
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: FulfillmentStatus do
+    case code do
+      0 -> :unknown_value
+      1 -> :fulfillment_not_needed
+      2 -> :fulfillment_needed
+      3 -> :fulfilled
+      4 -> :fulfillment_failed
+      5 -> :unfulfillment_needed
+      6 -> :unfulfilled
+      7 -> :unfulfillment_failed
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: FulfillmentStatus do
+  pub fn encode(value, inout e), do: Encoder.int(&e, FulfillmentStatus.code(value))
+end
+
+impl Decode, for: FulfillmentStatus do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, FulfillmentStatus.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

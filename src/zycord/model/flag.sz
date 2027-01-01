@@ -1,0 +1,10 @@
+# Names for the bits of a number, as permissions.
+protocol Flag do
+  # From 0.
+  fn bit(flag: self) :: Int
+
+  fn all(type self) :: [self]
+
+  # Whether JSON has it as text, because it may exceed 53 bits.
+  fn text?(type self) :: Bool
+end

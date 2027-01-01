@@ -1,0 +1,40 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod ConnectionIntegration do
+  pub struct
+    id: String,
+    kind: IntegrationType,
+    account: Account,
+    guild: ConnectionGuild
+end
+
+impl Decode, for: ConnectionIntegration do
+  pub fn decode(inout d) do
+    var one = %ConnectionIntegration{
+      id: "",
+      kind: {:unknown, ""},
+      account: %Account{id: "", name: nil},
+      guild: %ConnectionGuild{id: Id.of(0), name: "", icon: nil}
+    }
+    var walk = Walk.start(&d, "ConnectionIntegration", ["id", "type", "account", "guild"], 15)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ConnectionIntegration, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = Walk.text(&walk, &d)
+        1 -> one.kind = IntegrationType.of(Walk.text(&walk, &d))
+        2 -> one.account = Walk.value(&walk, &d, one.account)
+        _ -> one.guild = Walk.value(&walk, &d, one.guild)
+      end
+    end
+    :ok
+  end
+end

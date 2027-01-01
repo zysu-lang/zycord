@@ -1,0 +1,34 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewBan do
+  pub struct @json(omit_nil: true)
+    delete_message_seconds: Int? = nil,
+    @json(omit_nil: true)
+    delete_message_days: Int? = nil
+  derive Encode
+end
+
+impl Decode, for: NewBan do
+  pub fn decode(inout d) do
+    var one = %NewBan{}
+    var walk = Walk.start(&d, "NewBan", ["delete_message_seconds", "delete_message_days"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewBan, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.delete_message_seconds = Walk.maybe_int(&walk, &d)
+        _ -> one.delete_message_days = Walk.maybe_int(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

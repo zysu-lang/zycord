@@ -1,0 +1,19 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+
+mod LobbyEdit do
+  pub struct @json(omit_nil: true)
+    idle_timeout_seconds: Change(Int)? = nil,
+    @json(omit_nil: true)
+    metadata: Change(%{String => String})? = nil,
+    @json(omit_nil: true)
+    members: Change([NewLobbyMember])? = nil,
+    @json(omit_nil: true)
+    flags: Change(Int)? = nil,
+    @json(omit_nil: true)
+    override_event_webhooks_url: Change(String)? = nil,
+    @json(omit_nil: true)
+    name: Change(String)? = nil
+  derive Encode
+end

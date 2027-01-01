@@ -1,0 +1,35 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod ScheduledEventInterest do
+  pub type ScheduledEventInterest = :uninterested | :interested | {:unknown, Int}
+
+  pub fn code(value: ScheduledEventInterest) :: Int do
+    case value do
+      :uninterested -> 0
+      :interested -> 1
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: ScheduledEventInterest do
+    case code do
+      0 -> :uninterested
+      1 -> :interested
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: ScheduledEventInterest do
+  pub fn encode(value, inout e), do: Encoder.int(&e, ScheduledEventInterest.code(value))
+end
+
+impl Decode, for: ScheduledEventInterest do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, ScheduledEventInterest.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

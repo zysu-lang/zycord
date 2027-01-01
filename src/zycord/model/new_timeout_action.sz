@@ -1,0 +1,33 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewTimeoutAction do
+  pub struct @json(name: "type")
+    kind: RuleActionType = :user_communication_disabled,
+    metadata: NewTimeoutDetail
+  derive Encode
+end
+
+impl Decode, for: NewTimeoutAction do
+  pub fn decode(inout d) do
+    var one = %NewTimeoutAction{metadata: %NewTimeoutDetail{}}
+    var walk = Walk.start(&d, "NewTimeoutAction", ["type", "metadata"], 2)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewTimeoutAction, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = RuleActionType.of(Walk.int(&walk, &d))
+        _ -> one.metadata = Walk.value(&walk, &d, one.metadata)
+      end
+    end
+    :ok
+  end
+end

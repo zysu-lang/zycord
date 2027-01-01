@@ -1,0 +1,93 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.time import { Timestamptz }
+from std.codec import { Decode, Decoder }
+
+mod GuildTemplate do
+  pub struct
+    code: String,
+    name: String,
+    description: String?,
+    usage_count: Int,
+    creator_id: Id(User),
+    creator: User?,
+    created_at: Timestamptz,
+    updated_at: Timestamptz,
+    source_guild_id: Id(Guild),
+    serialized_source_guild: GuildTemplateSnapshot,
+    is_dirty: Bool?
+end
+
+impl Decode, for: GuildTemplate do
+  pub fn decode(inout d) do
+    var one = %GuildTemplate{
+      code: "",
+      name: "",
+      description: nil,
+      usage_count: 0,
+      creator_id: Id.of(0),
+      creator: nil,
+      created_at: Timestamptz.from_unix_ms(0),
+      updated_at: Timestamptz.from_unix_ms(0),
+      source_guild_id: Id.of(0),
+      serialized_source_guild: %GuildTemplateSnapshot{
+        name: "",
+        description: nil,
+        region: nil,
+        verification_level: {:unknown, 0},
+        default_message_notifications: {:unknown, 0},
+        explicit_content_filter: {:unknown, 0},
+        preferred_locale: {:unknown, ""},
+        afk_channel_id: nil,
+        afk_timeout: {:unknown, 0},
+        system_channel_id: nil,
+        system_channel_flags: Flags.none(),
+        roles: [],
+        channels: []
+      },
+      is_dirty: nil
+    }
+    var walk = Walk.start(
+      &d,
+      "GuildTemplate",
+      [
+        "code",
+        "name",
+        "description",
+        "usage_count",
+        "creator_id",
+        "creator",
+        "created_at",
+        "updated_at",
+        "source_guild_id",
+        "serialized_source_guild",
+        "is_dirty"
+      ],
+      987
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: GuildTemplate, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.code = Walk.text(&walk, &d)
+        1 -> one.name = Walk.text(&walk, &d)
+        2 -> one.description = Walk.maybe_text(&walk, &d)
+        3 -> one.usage_count = Walk.int(&walk, &d)
+        4 -> one.creator_id = %Id{number: Walk.id(&walk, &d)}
+        5 -> one.creator = Walk.maybe(&walk, &d)
+        6 -> one.created_at = Walk.value(&walk, &d, one.created_at)
+        7 -> one.updated_at = Walk.value(&walk, &d, one.updated_at)
+        8 -> one.source_guild_id = %Id{number: Walk.id(&walk, &d)}
+        9 -> one.serialized_source_guild = Walk.value(&walk, &d, one.serialized_source_guild)
+        _ -> one.is_dirty = Walk.maybe_bool(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

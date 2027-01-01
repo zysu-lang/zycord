@@ -1,0 +1,37 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod KeywordPreset do
+  pub type KeywordPreset = :profanity | :sexual_content | :slurs | {:unknown, Int}
+
+  pub fn code(value: KeywordPreset) :: Int do
+    case value do
+      :profanity -> 1
+      :sexual_content -> 2
+      :slurs -> 3
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: KeywordPreset do
+    case code do
+      1 -> :profanity
+      2 -> :sexual_content
+      3 -> :slurs
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: KeywordPreset do
+  pub fn encode(value, inout e), do: Encoder.int(&e, KeywordPreset.code(value))
+end
+
+impl Decode, for: KeywordPreset do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, KeywordPreset.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

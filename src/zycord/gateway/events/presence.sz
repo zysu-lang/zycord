@@ -1,0 +1,68 @@
+from std.text import { Json }
+from zycord.model import { Guild, Id, User }
+from std.codec import { Decode, DecodeError, Decoder }
+
+# Discord does not validate presences: fields may be missing or have any type. Unreadable ones are nil; only the user is
+# required.
+mod Presence do
+  pub type Status = :online | :idle | :dnd | :offline | {:unknown, String}
+
+  pub struct
+    user_id: Id(User),
+    # Usually only the id.
+    user: %{String => Json.Value},
+    guild_id: Id(Guild)? = nil,
+    status: Status = :offline,
+    activities: [Activity] = [],
+    # By client: "desktop", "mobile", "web" or "vr".
+    client_status: %{String => Status} = %{}
+
+  pub fn of(fields: %{String => Json.Value}) :: Presence? do
+    let user = Loose.object(fields, "user")
+    let whose: Id(User)? = Loose.id(user, "id")
+
+    case whose do
+      nil -> nil
+
+      id ->
+        %Presence{
+          user_id: id,
+          user: user,
+          guild_id: Loose.id(fields, "guild_id"),
+          status: status(Loose.text(fields, "status")),
+          activities: List.map(Loose.objects(fields, "activities"), &Activity.of/1),
+          client_status: Map.map_values(Loose.object(fields, "client_status"), fn one -> status(Loose.as_text(one)) end)
+        }
+    end
+  end
+
+  fn status(text: String?) :: Status do
+    case text do
+      nil -> :offline
+      "online" -> :online
+      "idle" -> :idle
+      "dnd" -> :dnd
+      "offline" -> :offline
+      other -> {:unknown, other}
+    end
+  end
+end
+
+impl Decode, for: Presence do
+  pub fn decode(inout d) do
+    let got: Result(Json.Value, DecodeError) = Decode.decode(&d)
+
+    case got do
+      {:error, why} -> {:error, why}
+      {:ok, {:object, fields}} -> found(d, Presence.of(fields))
+      {:ok, _} -> {:error, Decoder.error_for(d, {:expected, "a presence", nil})}
+    end
+  end
+
+  fn found(d: dec, presence: Presence?) :: Result(Presence, DecodeError) when dec: Decoder do
+    case presence do
+      nil -> {:error, Decoder.error_for(d, {:expected, "a presence with the id of its user", nil})}
+      one -> {:ok, one}
+    end
+  end
+end

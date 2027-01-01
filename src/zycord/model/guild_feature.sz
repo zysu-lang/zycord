@@ -1,0 +1,102 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod GuildFeature do
+  pub type GuildFeature = :animated_banner | :animated_icon
+    # Uses the old permissions behavior.
+    | :application_command_permissions_v2 | :auto_moderation | :banner | :community | :creator_monetizable_provisional
+    | :creator_store_page
+    # The support server of an app in the App Directory.
+    | :developer_support_server | :discoverable | :featurable | :invites_disabled | :invite_splash
+    | :member_verification_gate_enabled | :more_stickers | :news | :partnered | :preview_enabled
+    # Activity alerts are off.
+    | :raid_alerts_disabled
+    # Only administrators and the owner can prune members.
+    | :prune_requires_admin | :role_icons | :role_subscriptions_available_for_purchase | :role_subscriptions_enabled
+    | :ticketed_events_enabled | :vanity_url | :verified
+    # Voice at 384 kbps.
+    | :vip_regions | :welcome_screen_enabled | :official_game_guild | {:unknown, String}
+
+  pub fn code(value: GuildFeature) :: String do
+    case value do
+      :animated_banner -> "ANIMATED_BANNER"
+      :animated_icon -> "ANIMATED_ICON"
+      :application_command_permissions_v2 -> "APPLICATION_COMMAND_PERMISSIONS_V2"
+      :auto_moderation -> "AUTO_MODERATION"
+      :banner -> "BANNER"
+      :community -> "COMMUNITY"
+      :creator_monetizable_provisional -> "CREATOR_MONETIZABLE_PROVISIONAL"
+      :creator_store_page -> "CREATOR_STORE_PAGE"
+      :developer_support_server -> "DEVELOPER_SUPPORT_SERVER"
+      :discoverable -> "DISCOVERABLE"
+      :featurable -> "FEATURABLE"
+      :invites_disabled -> "INVITES_DISABLED"
+      :invite_splash -> "INVITE_SPLASH"
+      :member_verification_gate_enabled -> "MEMBER_VERIFICATION_GATE_ENABLED"
+      :more_stickers -> "MORE_STICKERS"
+      :news -> "NEWS"
+      :partnered -> "PARTNERED"
+      :preview_enabled -> "PREVIEW_ENABLED"
+      :raid_alerts_disabled -> "RAID_ALERTS_DISABLED"
+      :prune_requires_admin -> "PRUNE_REQUIRES_ADMIN"
+      :role_icons -> "ROLE_ICONS"
+      :role_subscriptions_available_for_purchase -> "ROLE_SUBSCRIPTIONS_AVAILABLE_FOR_PURCHASE"
+      :role_subscriptions_enabled -> "ROLE_SUBSCRIPTIONS_ENABLED"
+      :ticketed_events_enabled -> "TICKETED_EVENTS_ENABLED"
+      :vanity_url -> "VANITY_URL"
+      :verified -> "VERIFIED"
+      :vip_regions -> "VIP_REGIONS"
+      :welcome_screen_enabled -> "WELCOME_SCREEN_ENABLED"
+      :official_game_guild -> "OFFICIAL_GAME_GUILD"
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: String) :: GuildFeature do
+    case code do
+      "ANIMATED_BANNER" -> :animated_banner
+      "ANIMATED_ICON" -> :animated_icon
+      "APPLICATION_COMMAND_PERMISSIONS_V2" -> :application_command_permissions_v2
+      "AUTO_MODERATION" -> :auto_moderation
+      "BANNER" -> :banner
+      "COMMUNITY" -> :community
+      "CREATOR_MONETIZABLE_PROVISIONAL" -> :creator_monetizable_provisional
+      "CREATOR_STORE_PAGE" -> :creator_store_page
+      "DEVELOPER_SUPPORT_SERVER" -> :developer_support_server
+      "DISCOVERABLE" -> :discoverable
+      "FEATURABLE" -> :featurable
+      "INVITES_DISABLED" -> :invites_disabled
+      "INVITE_SPLASH" -> :invite_splash
+      "MEMBER_VERIFICATION_GATE_ENABLED" -> :member_verification_gate_enabled
+      "MORE_STICKERS" -> :more_stickers
+      "NEWS" -> :news
+      "PARTNERED" -> :partnered
+      "PREVIEW_ENABLED" -> :preview_enabled
+      "RAID_ALERTS_DISABLED" -> :raid_alerts_disabled
+      "PRUNE_REQUIRES_ADMIN" -> :prune_requires_admin
+      "ROLE_ICONS" -> :role_icons
+      "ROLE_SUBSCRIPTIONS_AVAILABLE_FOR_PURCHASE" -> :role_subscriptions_available_for_purchase
+      "ROLE_SUBSCRIPTIONS_ENABLED" -> :role_subscriptions_enabled
+      "TICKETED_EVENTS_ENABLED" -> :ticketed_events_enabled
+      "VANITY_URL" -> :vanity_url
+      "VERIFIED" -> :verified
+      "VIP_REGIONS" -> :vip_regions
+      "WELCOME_SCREEN_ENABLED" -> :welcome_screen_enabled
+      "OFFICIAL_GAME_GUILD" -> :official_game_guild
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: GuildFeature do
+  pub fn encode(value, inout e), do: Encoder.string(&e, GuildFeature.code(value))
+end
+
+impl Decode, for: GuildFeature do
+  pub fn decode(inout d) do
+    case Decoder.string(&d) do
+      {:ok, code} -> {:ok, GuildFeature.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

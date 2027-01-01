@@ -1,0 +1,43 @@
+from zycord import { Bot }
+from std.os import { GenServer }
+from zycord.model import { Guild, Id }
+from zycord.processes import { Rooms }
+from std.os.GenServer import { Init, Step }
+from std.os.Processes import { ExitReason }
+
+# The song queue: one GenServer per server.
+mod Music do
+  pub type Msg = {:add, String, Reply(Int)} | {:skip, Reply(String?)} | {:all, Reply([String])}
+
+  @Bot.provides(once: :bot, close: Rooms.close)
+  pub fn rooms() :: Rooms(Id(Guild), Msg) do
+    Rooms.start(%GenServer.Server{init: &init/1, handle: &handle/2, terminate: &terminate/2}, idle_ms: 3600000)
+  end
+
+  fn init(_guild: Id(Guild)) :: Init([String]), do: {:ok, []}
+
+  fn handle(msg: Msg, queue: [String]) :: Step([String]) do
+    case msg do
+      {:add, song, asker} ->
+        reply asker, List.length(queue) + 1
+        {:cont, queue ++ [song]}
+
+      {:skip, asker} ->
+        case queue do
+          [] ->
+            reply asker, nil
+            {:cont, []}
+
+          [first | rest] ->
+            reply asker, copy first
+            {:cont, rest}
+        end
+
+      {:all, asker} ->
+        reply asker, copy queue
+        {:cont, queue}
+    end
+  end
+
+  fn terminate(_reason: ExitReason, _queue: [String]) :: :ok, do: :ok
+end

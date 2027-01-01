@@ -1,0 +1,18 @@
+from std.codec import { Decode }
+from zycord.model import { CommandPermissions, Tagged, Tagged }
+
+mod ApplicationCommandPermissionsUpdate do
+  pub struct permissions: CommandPermissions
+end
+
+impl Decode, for: ApplicationCommandPermissionsUpdate do
+  pub fn decode(inout d) do
+    Tagged.wrapped(&d, fn permissions: CommandPermissions ->
+      %ApplicationCommandPermissionsUpdate{permissions: permissions}
+    end)
+  end
+end
+
+impl GatewayEvent, for: ApplicationCommandPermissionsUpdate do
+  pub fn name(type self), do: :application_command_permissions_update
+end

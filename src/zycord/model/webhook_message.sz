@@ -1,0 +1,82 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod WebhookMessage do
+  pub struct @json(omit_nil: true)
+    content: String? = nil,
+    @json(omit_nil: true)
+    embeds: [Embed]? = nil,
+    @json(omit_nil: true)
+    allowed_mentions: AllowedMentions? = nil,
+    @json(omit_nil: true)
+    components: [Component]? = nil,
+    @json(omit_nil: true)
+    attachments: [AttachmentNote]? = nil,
+    @json(omit_nil: true)
+    poll: NewPoll? = nil,
+    @json(omit_nil: true)
+    tts: Bool? = nil,
+    @json(omit_nil: true)
+    flags: Flags(MessageFlag)? = nil,
+    @json(omit_nil: true)
+    username: String? = nil,
+    @json(omit_nil: true)
+    avatar_url: String? = nil,
+    @json(omit_nil: true)
+    thread_name: String? = nil,
+    @json(omit_nil: true)
+    applied_tags: [Id(ForumTag)]? = nil
+  derive Encode
+end
+
+impl Decode, for: WebhookMessage do
+  pub fn decode(inout d) do
+    var one = %WebhookMessage{}
+    var walk = Walk.start(
+      &d,
+      "WebhookMessage",
+      [
+        "content",
+        "embeds",
+        "allowed_mentions",
+        "components",
+        "attachments",
+        "poll",
+        "tts",
+        "flags",
+        "username",
+        "avatar_url",
+        "thread_name",
+        "applied_tags"
+      ],
+      0
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: WebhookMessage, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.content = Walk.maybe_text(&walk, &d)
+        1 -> one.embeds = Walk.maybe(&walk, &d)
+        2 -> one.allowed_mentions = Walk.maybe(&walk, &d)
+        3 -> one.components = Walk.maybe(&walk, &d)
+        4 -> one.attachments = Walk.maybe(&walk, &d)
+        5 -> one.poll = Walk.maybe(&walk, &d)
+        6 -> one.tts = Walk.maybe_bool(&walk, &d)
+        7 -> one.flags = Walk.maybe(&walk, &d)
+        8 -> one.username = Walk.maybe_text(&walk, &d)
+        9 -> one.avatar_url = Walk.maybe_text(&walk, &d)
+        10 -> one.thread_name = Walk.maybe_text(&walk, &d)
+        _ -> one.applied_tags = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

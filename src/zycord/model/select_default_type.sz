@@ -1,0 +1,37 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod SelectDefaultType do
+  pub type SelectDefaultType = :user | :role | :channel | {:unknown, String}
+
+  pub fn code(value: SelectDefaultType) :: String do
+    case value do
+      :user -> "user"
+      :role -> "role"
+      :channel -> "channel"
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: String) :: SelectDefaultType do
+    case code do
+      "user" -> :user
+      "role" -> :role
+      "channel" -> :channel
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: SelectDefaultType do
+  pub fn encode(value, inout e), do: Encoder.string(&e, SelectDefaultType.code(value))
+end
+
+impl Decode, for: SelectDefaultType do
+  pub fn decode(inout d) do
+    case Decoder.string(&d) do
+      {:ok, code} -> {:ok, SelectDefaultType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

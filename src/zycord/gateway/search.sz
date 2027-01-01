@@ -1,0 +1,18 @@
+# A member search, answered in parts.
+mod Search do
+  pub type Problem =
+    # Discord accepts it again after this many ms.
+    | {:limited, Int} | :session_lost | :failed
+
+  pub struct
+    each: (Dispatch) -> :ok,
+    tell: (Result(:ok, Problem)) -> :ok,
+    heard: Int = 0,
+    parts: Int = 1
+
+  pub fn over(search: Search, result: Result(:ok, Problem)) :: :ok do
+    let tell = search.tell
+
+    tell(result)
+  end
+end

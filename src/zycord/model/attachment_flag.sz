@@ -1,0 +1,36 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+mod AttachmentFlag do
+  pub type AttachmentFlag =
+    | :is_clip | :is_thumbnail | :is_remix | :is_spoiler | :contains_explicit_content | :is_animated
+    | :contains_gore_content | :contains_self_harm_content
+end
+
+impl Flag, for: AttachmentFlag do
+  pub fn bit(flag) do
+    case flag do
+      :is_clip -> 0
+      :is_thumbnail -> 1
+      :is_remix -> 2
+      :is_spoiler -> 3
+      :contains_explicit_content -> 4
+      :is_animated -> 5
+      :contains_gore_content -> 6
+      :contains_self_harm_content -> 7
+    end
+  end
+
+  pub fn all(type self) do
+    [
+      :is_clip,
+      :is_thumbnail,
+      :is_remix,
+      :is_spoiler,
+      :contains_explicit_content,
+      :is_animated,
+      :contains_gore_content,
+      :contains_self_harm_content
+    ]
+  end
+
+  pub fn text?(type self), do: false
+end

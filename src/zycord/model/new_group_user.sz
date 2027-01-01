@@ -1,0 +1,34 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewGroupUser do
+  pub struct @json(omit_nil: true)
+    hidden access_token: String? = nil,
+    @json(omit_nil: true)
+    nick: String? = nil
+  derive Encode
+end
+
+impl Decode, for: NewGroupUser do
+  pub fn decode(inout d) do
+    var one = %NewGroupUser{}
+    var walk = Walk.start(&d, "NewGroupUser", ["access_token", "nick"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewGroupUser, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.access_token = Walk.maybe_text(&walk, &d)
+        _ -> one.nick = Walk.maybe_text(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

@@ -1,0 +1,1206 @@
+from std.text import { Json }
+from std.time import { Timestamptz }
+from zycord.gateway import { Dispatch }
+from std.codec import { Decode, DecodeError }
+from std.os import { Counter, Process, Processes }
+from zycord.model import { Channel, Emoji, Guild, GuildSticker, Id, Member, Message, OwnUser, Role, Thread }
+from zycord.gateway.events import { EventName, GuildDelete, MessageDeleteBulk, ThreadDelete, ThreadMembersUpdate }
+
+# Applies events to the cache. Parses in the process of the event, and keepers only store the result. Readers see the
+# change once it returns.
+#
+# What a missing field means depends on the event:
+#
+#   GUILD_CREATE, GUILD_UPDATE                  whole server; lists missing in an update stay
+#   CHANNEL_*, THREAD_*, GUILD_ROLE_*           whole thing; who is in a private thread stays known
+#   GUILD_EMOJIS_UPDATE, GUILD_STICKERS_UPDATE  whole list
+#   GUILD_MEMBER_ADD, GUILD_MEMBERS_CHUNK       whole member
+#   MESSAGE_CREATE, MESSAGE_UPDATE              whole message
+#   VOICE_STATE_UPDATE                          whole state; false fields may be missing
+#   GUILD_MEMBER_UPDATE, PRESENCE_UPDATE        partial: other fields stay
+#   CHANNEL_PINS_UPDATE, THREAD_MEMBERS_UPDATE  only what they are about
+#
+# In a whole thing missing fields take their defaults. If a required one is missing, it was not whole, and the others
+# stay.
+mod Writer do
+  struct OfBot do
+    user: OwnUser
+    derive Decode
+  end
+
+  struct Hello do
+    guilds: [Named]
+    derive Decode
+  end
+
+  struct Named do
+    id: Id(Guild)
+    unavailable: Bool = false
+    derive Decode
+  end
+
+  struct Beside do
+    joined_at: Timestamptz? = nil
+    member_count: Int = 0
+    unavailable: Bool = false
+    derive Decode
+  end
+
+  struct OfUser do
+    user: OnlyId
+    derive Decode
+  end
+
+  struct OnlyId do
+    id: Id(Channel)
+    derive Decode
+  end
+
+  struct OfRole do
+    role_id: Id(Role)
+    derive Decode
+  end
+
+  # Members per batch: keepers answer others in between.
+  const step: Int = 500
+
+  pub fn change(keepers: Keepers, dispatch: Dispatch) :: Before do
+    let given = dispatch.guild_id
+    let guild = if (given == nil), do: 0, else: Key.of(given)
+
+    case dispatch.name do
+      :ready -> greeted(keepers, dispatch)
+      :user_update -> own(keepers, dispatch)
+      :guild_create -> arrived(keepers, dispatch, guild)
+      :guild_delete -> gone(keepers, dispatch, guild)
+      :guild_update -> renamed(keepers, dispatch, guild)
+      :channel_create -> channel(keepers, dispatch, guild)
+      :channel_update -> channel(keepers, dispatch, guild)
+      :channel_delete -> no_channel(keepers, dispatch, guild)
+      :channel_pins_update -> pins(keepers, dispatch, guild)
+      :thread_create -> thread(keepers, dispatch, guild)
+      :thread_update -> thread(keepers, dispatch, guild)
+      :thread_delete -> no_thread(keepers, dispatch, guild)
+      :thread_members_update -> in_thread(keepers, dispatch, guild)
+      :thread_list_sync -> threads(keepers, dispatch, guild)
+      :guild_role_create -> role(keepers, dispatch, guild)
+      :guild_role_update -> role(keepers, dispatch, guild)
+      :guild_role_delete -> no_role(keepers, dispatch, guild)
+      :guild_emojis_update -> emojis(keepers, dispatch, guild)
+      :guild_stickers_update -> stickers(keepers, dispatch, guild)
+      :guild_member_add -> joined(keepers, dispatch, guild)
+      :guild_member_update -> member(keepers, dispatch, guild)
+      :guild_member_remove -> left(keepers, dispatch, guild)
+      :guild_members_chunk -> chunk(keepers, dispatch, guild)
+      :presence_update -> presence(keepers, dispatch, guild)
+      :voice_state_update -> voice(keepers, dispatch, guild)
+      :message_create -> said(keepers, dispatch, guild)
+      :message_update -> reworded(keepers, dispatch, guild)
+      :message_delete -> unsaid(keepers, dispatch)
+      :message_delete_bulk -> all_unsaid(keepers, dispatch)
+      _ -> :nothing
+    end
+  end
+
+  fn read(type t, keepers: Keepers, dispatch: Dispatch) :: t? when t: Decode do
+    let got: Result(t, DecodeError) = Json.decode(t, dispatch.data)
+
+    case got do
+      {:ok, value} -> value
+
+      {:error, _} ->
+        case Packer.read(dispatch.data, 0, false, nil, []) do
+          nil ->
+            unread(keepers, dispatch, "it is no JSON")
+            nil
+
+          {_, text} ->
+            let mended = Mended.of(t, %Thing{key: 0, guild: 0, text: text})
+
+            left_out(keepers, dispatch, "", mended.left)
+            if (mended.lacks != nil), do: unread(keepers, dispatch, "it has no #{mended.lacks}")
+            case Thing.read(t, %Thing{key: 0, guild: 0, text: mended.text}) do
+              {:ok, value} -> value
+              {:error, _} -> nil
+            end
+        end
+    end
+  end
+
+  # Each thing is logged once, with names of fields and never values.
+
+  fn unread(keepers: Keepers, dispatch: Dispatch, why: String) :: :ok do
+    Keepers.tell_once(
+      keepers,
+      "cache: a #{EventName.text(dispatch.name)} cannot be read, and what it changes stays as it was: #{why}"
+    )
+  end
+
+  fn left_out(keepers: Keepers, dispatch: Dispatch, list: String, fields: [String]) :: :ok do
+    Keepers.left_out(keepers, EventName.text(dispatch.name), list, fields)
+  end
+
+  fn changed(keepers: Keepers, dispatch: Dispatch, guild: Int, edit: Edit) :: {Before, [Int]}? do
+    let stamp = stamp(dispatch)
+    let kind: Loads.Limited = case edit do
+      {:presence, _, _} -> :presences
+      _ -> :members
+    end
+    let likely = case edit do
+      {:joined, _, _} -> {1, 0}
+      {:presence, _, text} -> {1, Pages.load_of(text)}
+      {:found, all} -> {List.length(all), 0}
+      _ -> {0, 0}
+    end
+    let {count, octets} = likely
+
+    # A known thing needs no room, so missing room is an error only if the keeper says so.
+    let room = if (count > 0 and Loads.take?(keepers.loads, kind, count, octets)), do: likely, else: {0, 0}
+    var done = Keepers.order(keepers, guild, {:edit, guild, edit, stamp, room})
+    var trying = true
+
+    while (trying) do
+      case done do
+        {:short, people, others, load} ->
+          let more = people + others
+
+          trying = Room.made?(keepers, kind, more, load)
+          if (trying) do
+            done = Keepers.order(keepers, guild, {:edit, guild, edit, stamp, {more, load}})
+          end
+          :ok
+
+        _ ->
+          trying = false
+          :ok
+      end
+    end
+    case {done, edit} do
+      {{:before, was, lost}, _} -> {was, lost}
+
+      # No room for the new presence, and the old one is wrong now.
+      {{:short, _, _, _}, {:presence, key, _}} -> changed(keepers, dispatch, guild, {:no_presence, key})
+
+      _ -> nil
+    end
+  end
+
+  fn edited(keepers: Keepers, dispatch: Dispatch, guild: Int, edit: Edit) :: Before do
+    case changed(keepers, dispatch, guild, edit) do
+      nil -> :nothing
+
+      {was, lost} ->
+        point(keepers, guild, [], lost)
+        was
+    end
+  end
+
+  fn put(keepers: Keepers, dispatch: Dispatch, guild: Int, kind: Edit.Kind, thing: {Int, String}) :: Before do
+    let {key, text} = thing
+
+    if (key != guild), do: point(keepers, guild, [key], [])
+    case changed(keepers, dispatch, guild, {:put, kind, key, text}) do
+      nil ->
+        if (not there?(keepers, guild, kind, key)), do: point(keepers, guild, [], [key])
+        :nothing
+
+      {was, lost} ->
+        point(keepers, guild, [], lost)
+        was
+    end
+  end
+
+  fn there?(keepers: Keepers, guild: Int, kind: Edit.Kind, key: Int) :: Bool do
+    case Keepers.ask(keepers, Key.keeper(guild, Keepers.count(keepers)), {:view, guild}) do
+      {:view, [view | _]} ->
+        case kind do
+          :channels -> Pages.has?(view.channels, key)
+          :threads -> Pages.has?(view.threads, key)
+          :roles -> Pages.has?(view.roles, key)
+        end
+
+      _ -> false
+    end
+  end
+
+  fn thing(keepers: Keepers, dispatch: Dispatch, guild: Int, name: String, own: Packer.Own) :: {Int, String}? do
+    case Packer.read(dispatch.data, guild, false, own, ServerParts.without(name)) do
+      {key, text} when key != 0 -> {key, text}
+
+      _ ->
+        unread(keepers, dispatch, "it has no id, or is no JSON")
+        nil
+    end
+  end
+
+  # Mends a whole thing. Where it could not be understood the old value stays, and all of it if a required field is
+  # missing. nil when it cannot be read at all.
+  fn whole(
+    type t,
+    keepers: Keepers,
+    dispatch: Dispatch,
+    list: String,
+    thing: Thing,
+    old: () -> String?
+  ) :: {Int, String}? when t: Decode do
+    let read: Result(t, DecodeError) = Thing.read(t, thing)
+
+    case read do
+      {:ok, _} -> {thing.key, thing.text}
+
+      {:error, _} ->
+        let mended = Mended.of(t, thing)
+        let was = old()
+
+        left_out(keepers, dispatch, list, mended.left)
+        settled_text(t, keepers, dispatch, list, %Thing{thing | text: mended.text}, mended, was)
+    end
+  end
+
+  fn settled_text(
+    type t,
+    keepers: Keepers,
+    dispatch: Dispatch,
+    list: String,
+    thing: Thing,
+    mended: Mended,
+    was: String?
+  ) :: {Int, String}? when t: Decode do
+    let filled = cond do
+      was == nil -> thing.text
+      mended.lacks != nil -> Packed.merged(was, thing.text)
+      true -> with_old(was, thing.text, mended.fields)
+    end
+    let again: Result(t, DecodeError) = Thing.read(t, %Thing{thing | text: filled})
+
+    case again do
+      {:ok, _} ->
+        {thing.key, doubted(filled, mended.fields)}
+
+      {:error, _} ->
+        let what = if (list == ""), do: "it", else: "one of its #{list}"
+
+        unread(keepers, dispatch, "#{what} has no #{mended.lacks} that is understood")
+        nil
+    end
+  end
+
+  # Restores these fields when the new text lacks them.
+  fn with_old(was: String, text: String, fields: [String]) :: String do
+    List.reduce(fields, text, fn name, all ->
+      let key = Words.key(name, 0, String.byte_size(name))
+      let at = if (key == Words.none), do: -1, else: Packed.find(was, key)
+
+      if (at < 0 or Packed.find(all, key) >= 0) do
+        all
+      else
+        Packed.with_value(all, key, String.slice(was, at, Packed.past(was, at) - at))
+      end
+    end)
+  end
+
+  # Permissions must not be computed from partial data.
+  fn doubted(text: String, fields: [String]) :: String do
+    let yes = String.from_byte(Tag.yes)
+    let unsure = List.member?(fields, "roles") or List.member?(fields, "permission_overwrites")
+    let marked = if (unsure), do: Packed.with_value(text, Fields.doubt, yes), else: text
+
+    if (List.member?(fields, "communication_disabled_until")) do
+      Packed.with_value(marked, Fields.doubt_until, yes)
+    else
+      marked
+    end
+  end
+
+  # A GUILD_MEMBER_UPDATE is partial: missing fields stay. A field that comes well ends the doubt about it.
+  fn partial(keepers: Keepers, dispatch: Dispatch, thing: Thing) :: String do
+    let mended = Mended.of(Member, thing)
+    let null = String.from_byte(Tag.null)
+    let sure = List.reduce(
+      [{Fields.roles, Fields.doubt}, {Fields.communication_disabled_until, Fields.doubt_until}],
+      mended.text,
+      fn pair, all ->
+        let {field, doubt} = pair
+
+        if (Packed.find(all, field) < 0), do: all, else: Packed.with_value(all, doubt, null)
+      end
+    )
+
+    left_out(keepers, dispatch, "", mended.left)
+    doubted(sure, mended.fields)
+  end
+
+  fn known(keepers: Keepers, guild: Int, list: String, key: Int) :: String? do
+    let at = Key.keeper(guild, Keepers.count(keepers))
+    let question: Question = if (list == "members"), do: {:member, guild, key}, else: {:view, guild}
+
+    case Keepers.ask(keepers, at, question) do
+      {:member, _, thing} -> thing.text
+
+      {:view, [view | _]} ->
+        case list do
+          "channels" -> Pages.get(view.channels, key)
+          "threads" -> Pages.get(view.threads, key)
+          "roles" -> Pages.get(view.roles, key)
+          "emojis" -> Pages.get(view.emojis, key)
+          "stickers" -> Pages.get(view.stickers, key)
+          "voice_states" -> Pages.get(view.voice, key)
+          "" -> view.info
+          _ -> nil
+        end
+
+      _ -> nil
+    end
+  end
+
+  fn stamp(dispatch: Dispatch) :: Stamp do
+    %Stamp{count: dispatch.count, shard: dispatch.shard, session: dispatch.session}
+  end
+
+  fn greeted(keepers: Keepers, dispatch: Dispatch) :: Before do
+    let bot = read(OfBot, keepers, dispatch)
+    let hello = read(Hello, keepers, dispatch)
+
+    if (bot != nil), do: named(keepers, bot.user)
+
+    if (hello != nil) do
+      let live = set(List.map(hello.guilds, fn one -> Key.of(one.id) end))
+
+      for (at in List.range(0, Keepers.count(keepers))) do
+        case Keepers.order_at(keepers, at, {:session, stamp(dispatch), live}) do
+          {:gone, homes} ->
+            for (home in homes) do
+              forgotten(keepers, home)
+            end
+
+          _ -> :ok
+        end
+      end
+    end
+    :nothing
+  end
+
+  fn set(keys: [Int]) :: Table(Bool) do
+    var all: Table(Bool) = Table.new()
+
+    for (key in keys) do
+      Table.put(&all, key, true)
+    end
+    all
+  end
+
+  fn named(keepers: Keepers, user: OwnUser) :: :ok do
+    let _ = Keepers.order_at(keepers, 0, {:own, user})
+    let _ = Counter.add(keepers.me, Key.of(user.id) - Counter.value(keepers.me))
+
+    :ok
+  end
+
+  fn own(keepers: Keepers, dispatch: Dispatch) :: Before do
+    let user = read(OwnUser, keepers, dispatch)
+
+    if (user != nil), do: named(keepers, user)
+    :nothing
+  end
+
+  fn arrived(keepers: Keepers, dispatch: Dispatch, given: Int) :: Before do
+    # Outside of the gateway the guild may only be in the text.
+    let named = if (given == 0), do: read(Named, keepers, dispatch), else: nil
+    let guild = if (named == nil), do: given, else: Key.of(named.id)
+    let parts = ServerParts.read(dispatch.data, guild, true, wanted(keepers))
+    let whose = Packed.id(parts.info, Packed.find(parts.info, Fields.id), 0, guild)
+    let info = %Thing{key: guild, guild: guild, text: parts.info}
+    let beside: Result(Beside, DecodeError) = Thing.read(Beside, %Thing{info | text: Mended.of(Beside, info).text})
+
+    case beside do
+      {:ok, one} when whose != 0 and not parts.broken ->
+        if (one.unavailable), do: out(keepers, whose, true), else: settled(keepers, dispatch, {whose, one}, parts)
+
+      _ ->
+        unread(keepers, dispatch, "it has no id, or is no JSON")
+        :nothing
+    end
+  end
+
+  fn wanted(keepers: Keepers) :: [String] do
+    let all: [{Kinds.Kind, String}] = [
+      {:channels, "channels"},
+      {:threads, "threads"},
+      {:roles, "roles"},
+      {:emojis, "emojis"},
+      {:stickers, "stickers"},
+      {:voice, "voice_states"},
+      {:presences, "presences"}
+    ]
+
+    ["members" | List.flat_map(all, fn one ->
+      let {kind, name} = one
+
+      if (Keepers.keeps?(keepers, kind)), do: [name], else: []
+    end)]
+  end
+
+  fn out(keepers: Keepers, guild: Int, away: Bool) :: Before do
+    for (at in List.range(0, Keepers.count(keepers))) do
+      Processes.post(Array.at(keepers.pids, at), {:out, guild, away})
+    end
+    :nothing
+  end
+
+  fn settled(keepers: Keepers, dispatch: Dispatch, whose: {Int, Beside}, parts: ServerParts) :: Before do
+    let {key, beside} = whose
+
+    # Without the lists that every server has it is not a whole server: the old one stays, as stale.
+    let whole_one = ServerParts.has?(parts, "members") or not List.any?(["channels", "roles"], fn name ->
+      List.member?(wanted(keepers), name) and not ServerParts.has?(parts, name)
+    end)
+    let info = whole(Guild, keepers, dispatch, "", %Thing{key: key, guild: key, text: parts.info}, fn ->
+      if (whole_one), do: known(keepers, key, "", key), else: nil
+    end)
+
+    if (info == nil) do
+      :nothing
+    else
+      let {_, text} = info
+      let home = built(keepers, dispatch, key, beside, %ServerParts{parts | info: text})
+      let places = List.flat_map(home.view, fn view -> View.places(view) end)
+      let members = Pages.keys(home.members)
+
+      let had = here(keepers, key)
+      let known = people(keepers, key)
+
+      # Links ids first: one that leads nowhere is just not found.
+      point(keepers, key, missing(places, had), [])
+      know(keepers, key, missing(members, known), [])
+      case settled_in(keepers, key, home) do
+        {:settled, was, away} ->
+          let old = List.flat_map(was, fn one -> List.flat_map(one.view, fn view -> View.places(view) end) end)
+          let before = List.flat_map(was, fn one -> Pages.keys(one.members) end)
+
+          point(keepers, key, [], missing(old, places))
+          # Some may have been evicted since we asked, with their links.
+          let gone = missing(known, before)
+          let back = missing(gone, missing(gone, members))
+
+          know(keepers, key, back, missing(before, members))
+          if (away) do
+            let _ = out(keepers, key, false)
+          end
+          server(was)
+
+        _ ->
+          # It was of a lost session, and the bot may have left the server since.
+          point(keepers, key, [], missing(places, had))
+          know(keepers, key, [], missing(members, known))
+          :nothing
+      end
+    end
+  end
+
+  fn here(keepers: Keepers, guild: Int) :: [Int] do
+    case Keepers.ask(keepers, Key.keeper(guild, Keepers.count(keepers)), {:view, guild}) do
+      {:view, [view | _]} -> View.places(view)
+      _ -> []
+    end
+  end
+
+  fn people(keepers: Keepers, guild: Int) :: [Int] do
+    case Keepers.ask(keepers, Key.keeper(guild, Keepers.count(keepers)), {:members, guild}) do
+      {:members, _, all} -> Pages.keys(all)
+      _ -> []
+    end
+  end
+
+  fn settled_in(keepers: Keepers, key: Int, home: Home) :: Order.Done do
+    var done = Keepers.order(keepers, key, {:settle, key, home, 0, {0, 0}})
+    var trying = true
+
+    while (trying) do
+      case done do
+        {:short, people, present, load} ->
+          trying = Room.made?(keepers, :members, people, 0)
+          if (trying and not Room.made?(keepers, :presences, present, load)) do
+            Loads.give(keepers.loads, :members, people, 0)
+            trying = false
+          end
+          if (trying) do
+            done = Keepers.order(keepers, key, {:settle, key, home, people, {present, load}})
+          end
+          :ok
+
+        _ ->
+          trying = false
+          :ok
+      end
+    end
+    done
+  end
+
+  fn server(was: [Home]) :: Before do
+    case List.flat_map(was, fn home -> home.view end) do
+      [] -> :nothing
+      [view | _] -> {:server, view}
+    end
+  end
+
+  fn missing(all: [Int], others: [Int]) :: [Int] do
+    var there: Table(Bool) = Table.new()
+
+    for (key in others) do
+      Table.put(&there, key, true)
+    end
+    let known = there
+
+    List.filter(all, fn key -> not Table.has?(known, key) end)
+  end
+
+  fn built(keepers: Keepers, dispatch: Dispatch, key: Int, beside: Beside, parts: ServerParts) :: Home do
+    let me = Counter.value(keepers.me)
+    let members = sound(Member, keepers, dispatch, key, parts, "members")
+    let bots = List.filter(members, fn one ->
+      let {id, text} = one
+
+      if (me == 0), do: bot?(text), else: id == me
+    end)
+    let view = %View{
+      View.empty(key, stamp(dispatch)) | info: if (Keepers.keeps?(keepers, :servers)), do: parts.info, else: nil,
+      joined_at: beside.joined_at,
+      member_count: beside.member_count,
+      me: me,
+      bots: Pages.of(bots),
+      channels: Pages.of(channels(keepers, dispatch, key, parts)),
+      threads: Pages.of(sound(Thread, keepers, dispatch, key, parts, "threads")),
+      roles: Pages.of(sound(Role, keepers, dispatch, key, parts, "roles")),
+      emojis: Pages.of(sound(Emoji, keepers, dispatch, key, parts, "emojis")),
+      stickers: Pages.of(sound(GuildSticker, keepers, dispatch, key, parts, "stickers")),
+      voice: Pages.of(List.filter(sound(Thing.Heard, keepers, dispatch, key, parts, "voice_states"), fn one ->
+        let {_, text} = one
+
+        speaking?(text)
+      end))
+    }
+    let some = if (Keepers.keeps?(keepers, :members)), do: members, else: []
+    let present = List.filter(ServerParts.list(parts, "presences"), fn one ->
+      let {id, text} = one
+
+      id != 0 and not Change.offline?(text)
+    end)
+
+    # More than the limit would only evict each other.
+    %Home{
+      view: [view],
+      members: Pages.of(List.take(some, keepers.options.most_members), timed: true),
+      presences: Pages.of(fitting(present, keepers.options), timed: true)
+    }
+  end
+
+  fn fitting(all: [{Int, String}], options: CacheOptions) :: [{Int, String}] do
+    let {some, _} = List.reduce(List.take(all, options.most_presences), {[], 0}, fn one, state ->
+      let {kept, load} = state
+      let {_, text} = one
+      let more = load + Pages.load_of(text)
+
+      if (more > options.most_presence_octets), do: state, else: {[one | kept], more}
+    end)
+
+    some
+  end
+
+  fn bot?(member: String) :: Bool do
+    let at = Packed.find(member, Fields.user)
+
+    Packed.object?(member, at) and
+      Packed.true?(member, Packed.find(member, Packed.inside(member, at), Packed.past(member, at), Fields.bot))
+  end
+
+  fn speaking?(voice: String) :: Bool, do: Packed.present?(voice, Packed.find(voice, Fields.channel_id))
+
+  fn sound(
+    type t,
+    keepers: Keepers,
+    dispatch: Dispatch,
+    guild: Int,
+    parts: ServerParts,
+    name: String
+  ) :: [{Int, String}] when t: Decode do
+    List.flat_map(ServerParts.list(parts, name), fn one ->
+      let {key, text} = one
+
+      cond do
+        key == 0 ->
+          Keepers.tell_once(keepers, "cache: one of the #{name} of a server cannot be read: it has no id")
+          []
+
+        Plain.thing?(name, text) ->
+          [one]
+
+        true ->
+          let good = whole(t, keepers, dispatch, name, %Thing{key: key, guild: guild, text: text}, fn ->
+            known(keepers, guild, name, key)
+          end)
+
+          if (good == nil), do: [], else: [good]
+      end
+    end)
+  end
+
+  fn channels(keepers: Keepers, dispatch: Dispatch, guild: Int, parts: ServerParts) :: [{Int, String}] do
+    let all = sound(Channel, keepers, dispatch, guild, parts, "channels")
+    let some = List.filter(all, fn one ->
+      let {_, text} = one
+
+      of_guild?(text)
+    end)
+    let strange = List.length(all) - List.length(some)
+
+    if (strange > 0), do: Keepers.tell_once(keepers, "cache: channels of a kind that is not known here are not kept")
+    some
+  end
+
+  fn of_guild?(channel: String) :: Bool do
+    List.member?([0, 2, 4, 5, 13, 14, 15, 16], Packed.int(channel, Packed.find(channel, Fields.kind), -1))
+  end
+
+  fn forgotten(keepers: Keepers, was: Home) :: :ok do
+    for (view in was.view) do
+      point(keepers, view.key, [], View.places(view))
+      know(keepers, view.key, [], Pages.keys(was.members))
+      hush(keepers, :servers, [view.key])
+    end
+    :ok
+  end
+
+  fn hush(keepers: Keepers, what: :channels | :servers, ids: [Int]) :: :ok do
+    if (Keepers.keeps?(keepers, :messages)) do
+      Array.each(keepers.pids, fn pid -> Processes.post(pid, {:hush, what, ids}) end)
+    end
+    :ok
+  end
+
+  fn shared(keepers: Keepers, keys: [Int]) :: Array([Int]) do
+    let many = Keepers.count(keepers)
+    let none: [Int] = []
+    var parts = Array.fill(many, none)
+
+    for (key in keys) do
+      let at = Key.keeper(key, many)
+
+      parts = Array.set(parts, at, [key | Array.at(parts, at)])
+    end
+    parts
+  end
+
+  fn point(keepers: Keepers, guild: Int, added: [Int], lost: [Int]) :: :ok do
+    linked(keepers, added, lost, fn more, less -> {:link, :places, guild, more, less} end)
+  end
+
+  fn know(keepers: Keepers, guild: Int, added: [Int], lost: [Int]) :: :ok do
+    linked(keepers, added, lost, fn more, less -> {:link, :people, guild, more, less} end)
+  end
+
+  fn linked(keepers: Keepers, added: [Int], lost: [Int], made: ([Int], [Int]) -> Keeper.Message) :: :ok do
+    if (added != [] or lost != []) do
+      let more = shared(keepers, added)
+      let less = shared(keepers, lost)
+
+      for (at in List.range(0, Keepers.count(keepers))) do
+        if (Array.at(more, at) != [] or Array.at(less, at) != []) do
+          Processes.post(Array.at(keepers.pids, at), made(Array.at(more, at), Array.at(less, at)))
+        end
+      end
+    end
+    :ok
+  end
+
+  fn gone(keepers: Keepers, dispatch: Dispatch, guild: Int) :: Before do
+    let event = read(GuildDelete, keepers, dispatch)
+
+    cond do
+      event == nil ->
+        :nothing
+
+      event.unavailable ->
+        out(keepers, guild, true)
+
+      true ->
+        # Messages can be here without the server, and it may have been reported as out.
+        let _ = out(keepers, guild, false)
+
+        hush(keepers, :servers, [guild])
+        case Keepers.order(keepers, guild, {:leave, guild}) do
+          {:gone, [was | _]} ->
+            forgotten(keepers, was)
+            server([was])
+
+          _ -> :nothing
+        end
+    end
+  end
+
+  fn renamed(keepers: Keepers, dispatch: Dispatch, key: Int) :: Before do
+    let parts = ServerParts.read(dispatch.data, key, false, wanted(keepers))
+    let id = Packed.id(parts.info, Packed.find(parts.info, Fields.id), 0, key)
+
+    if (parts.broken or id != key) do
+      unread(keepers, dispatch, "it has no id, or is no JSON")
+      :nothing
+    else
+      let roles = listed(ServerParts.has?(parts, "roles"), sound(Role, keepers, dispatch, key, parts, "roles"))
+      let emojis = listed(ServerParts.has?(parts, "emojis"), sound(Emoji, keepers, dispatch, key, parts, "emojis"))
+      let stickers = listed(
+        ServerParts.has?(parts, "stickers"),
+        sound(GuildSticker, keepers, dispatch, key, parts, "stickers")
+      )
+      let info = whole(Guild, keepers, dispatch, "", %Thing{key: key, guild: key, text: parts.info}, fn ->
+        known(keepers, key, "", key)
+      end)
+      let text: String? = case info do
+        {_, one} when Keepers.keeps?(keepers, :servers) -> one
+        _ -> nil
+      end
+      let places = List.filter(keys(roles) ++ keys(emojis) ++ keys(stickers), fn one -> one != key end)
+
+      point(keepers, key, missing(places, here(keepers, key)), [])
+      case changed(keepers, dispatch, key, {:info, text, roles, emojis, stickers}) do
+        nil -> :nothing
+
+        {was, lost} ->
+          point(keepers, key, [], lost)
+          was
+      end
+    end
+  end
+
+  fn listed(there: Bool, all: [{Int, String}]) :: Pages?, do: if (there), do: Pages.of(all), else: nil
+
+  fn keys(all: Pages?) :: [Int], do: if (all == nil), do: [], else: Pages.keys(all)
+
+  fn channel(keepers: Keepers, dispatch: Dispatch, guild: Int) :: Before do
+    if (not Keepers.keeps?(keepers, :channels) or guild == 0) do
+      :nothing
+    else
+      case one(Channel, keepers, dispatch, guild, "channels", thing(keepers, dispatch, guild, "channels", :id)) do
+        nil -> :nothing
+
+        good ->
+          let {_, text} = good
+
+          if (of_guild?(text)), do: put(keepers, dispatch, guild, :channels, good), else: :nothing
+      end
+    end
+  end
+
+  fn one(
+    type t,
+    keepers: Keepers,
+    dispatch: Dispatch,
+    guild: Int,
+    list: String,
+    found: {Int, String}?
+  ) :: {Int, String}? when t: Decode do
+    case found do
+      nil -> nil
+
+      {key, text} ->
+        whole(t, keepers, dispatch, "", %Thing{key: key, guild: guild, text: text}, fn ->
+          known(keepers, guild, list, key)
+        end)
+    end
+  end
+
+  fn no_channel(keepers: Keepers, dispatch: Dispatch, guild: Int) :: Before do
+    let one = read(OnlyId, keepers, dispatch)
+
+    if (one == nil or guild == 0), do: :nothing, else: ended(keepers, dispatch, guild, :channels, Key.of(one.id))
+  end
+
+  # Also its threads, and the messages of all of them.
+  fn ended(keepers: Keepers, dispatch: Dispatch, guild: Int, kind: Edit.Kind, key: Int) :: Before do
+    case changed(keepers, dispatch, guild, {:gone, kind, key}) do
+      nil ->
+        hush(keepers, :channels, [key])
+        :nothing
+
+      {was, lost} ->
+        point(keepers, guild, [], lost)
+        hush(keepers, :channels, [key | lost])
+        was
+    end
+  end
+
+  fn pins(keepers: Keepers, dispatch: Dispatch, guild: Int) :: Before do
+    # The packed timestamp is used as it is.
+    let one = if (guild == 0), do: nil, else: Packer.read(dispatch.data, guild, false, nil, [])
+
+    if (one == nil) do
+      :nothing
+    else
+      let {_, text} = one
+      let key = Packed.id(text, Packed.find(text, Fields.channel_id), 0, guild)
+      let at = Packed.find(text, Fields.last_pin_timestamp)
+      let moment = if (Packed.present?(text, at)), do: String.slice(text, at, Packed.past(text, at) - at), else: ""
+
+      if (key == 0), do: :nothing, else: edited(keepers, dispatch, guild, {:pins, key, moment})
+    end
+  end
+
+  # Archived threads are dropped: there is no limit to them, and Discord sends them again when reopened.
+  fn thread(keepers: Keepers, dispatch: Dispatch, guild: Int) :: Before do
+    if (not Keepers.keeps?(keepers, :threads)) do
+      :nothing
+    else
+      case one(Thread, keepers, dispatch, guild, "threads", thing(keepers, dispatch, guild, "threads", :id)) do
+        nil -> :nothing
+
+        good ->
+          let {key, text} = good
+
+          if (archived?(text)) do
+            edited(keepers, dispatch, guild, {:gone, :threads, key})
+          else
+            put(keepers, dispatch, guild, :threads, good)
+          end
+      end
+    end
+  end
+
+  fn archived?(thread: String) :: Bool do
+    let at = Packed.find(thread, Fields.thread_metadata)
+
+    Packed.object?(thread, at) and
+      Packed.true?(thread, Packed.find(thread, Packed.inside(thread, at), Packed.past(thread, at), Fields.archived))
+  end
+
+  fn no_thread(keepers: Keepers, dispatch: Dispatch, guild: Int) :: Before do
+    let event = read(ThreadDelete, keepers, dispatch)
+
+    if (event == nil), do: :nothing, else: ended(keepers, dispatch, guild, :threads, Key.of(event.id))
+  end
+
+  fn in_thread(keepers: Keepers, dispatch: Dispatch, guild: Int) :: Before do
+    let event = if (Keepers.keeps?(keepers, :threads)), do: read(ThreadMembersUpdate, keepers, dispatch), else: nil
+
+    if (event == nil) do
+      :nothing
+    else
+      let added = event.added_members
+      let removed = event.removed_member_ids
+      let came = if (added == nil), do: [], else: List.flat_map(added, fn one ->
+        let who = one.member.user_id
+
+        if (who == nil), do: [], else: [Key.of(who)]
+      end)
+      let left = if (removed == nil), do: [], else: List.map(removed, fn id -> Key.of(id) end)
+
+      edited(keepers, dispatch, guild, {:in_thread, Key.of(event.id), event.member_count, came, left})
+    end
+  end
+
+  fn threads(keepers: Keepers, dispatch: Dispatch, guild: Int) :: Before do
+    if (not Keepers.keeps?(keepers, :threads)) do
+      :nothing
+    else
+      let parts = ServerParts.read(dispatch.data, guild, true, ["threads"])
+      let ids = Packed.find(parts.info, Fields.channel_ids)
+      let parents: [Int]? = if (Packed.list?(parts.info, ids)), do: Packed.ids(parts.info, ids, 0, guild), else: nil
+
+      if (parts.broken) do
+        unread(keepers, dispatch, "it is no JSON")
+        :nothing
+      else
+        let all = Pages.of(sound(Thread, keepers, dispatch, guild, parts, "threads"))
+
+        point(keepers, guild, missing(Pages.keys(all), here(keepers, guild)), [])
+        edited(keepers, dispatch, guild, {:threads, parents, all})
+      end
+    end
+  end
+
+  fn role(keepers: Keepers, dispatch: Dispatch, guild: Int) :: Before do
+    if (not Keepers.keeps?(keepers, :roles)) do
+      :nothing
+    else
+      let found = Packer.inside(dispatch.data, guild, "role")
+
+      if (found == nil), do: unread(keepers, dispatch, "it has no role, or is no JSON")
+      case one(Role, keepers, dispatch, guild, "roles", found) do
+        nil -> :nothing
+        good -> put(keepers, dispatch, guild, :roles, good)
+      end
+    end
+  end
+
+  fn no_role(keepers: Keepers, dispatch: Dispatch, guild: Int) :: Before do
+    let event = read(OfRole, keepers, dispatch)
+
+    if (event == nil), do: :nothing, else: edited(keepers, dispatch, guild, {:gone, :roles, Key.of(event.role_id)})
+  end
+
+  fn emojis(keepers: Keepers, dispatch: Dispatch, guild: Int) :: Before do
+    if (not Keepers.keeps?(keepers, :emojis)) do
+      :nothing
+    else
+      let parts = ServerParts.read(dispatch.data, guild, true, ["emojis"])
+
+      if (parts.broken or not ServerParts.has?(parts, "emojis")) do
+        unread(keepers, dispatch, "it has no emojis, or is no JSON")
+        :nothing
+      else
+        let all = Pages.of(sound(Emoji, keepers, dispatch, guild, parts, "emojis"))
+
+        point(keepers, guild, missing(Pages.keys(all), here(keepers, guild)), [])
+        edited(keepers, dispatch, guild, {:emojis, all})
+      end
+    end
+  end
+
+  fn stickers(keepers: Keepers, dispatch: Dispatch, guild: Int) :: Before do
+    if (not Keepers.keeps?(keepers, :stickers)) do
+      :nothing
+    else
+      let parts = ServerParts.read(dispatch.data, guild, true, ["stickers"])
+
+      if (parts.broken or not ServerParts.has?(parts, "stickers")) do
+        unread(keepers, dispatch, "it has no stickers, or is no JSON")
+        :nothing
+      else
+        let all = Pages.of(sound(GuildSticker, keepers, dispatch, guild, parts, "stickers"))
+
+        point(keepers, guild, missing(Pages.keys(all), here(keepers, guild)), [])
+        edited(keepers, dispatch, guild, {:stickers, all})
+      end
+    end
+  end
+
+  # The bot itself is kept even without `:members`.
+  fn joined(keepers: Keepers, dispatch: Dispatch, guild: Int) :: Before do
+    if (not Keepers.keeps?(keepers, :members)) do
+      edited(keepers, dispatch, guild, {:counted, 1})
+    else
+      let found = thing(keepers, dispatch, guild, "members", :user)
+
+      case one(Member, keepers, dispatch, guild, "members", found) do
+        nil -> :nothing
+
+        {key, all} ->
+          let text = Packed.merged("", all)
+
+          know(keepers, guild, [key], [])
+          case changed(keepers, dispatch, guild, {:joined, key, text}) do
+            nil ->
+              know(keepers, guild, [], [key])
+              :nothing
+
+            {was, _} -> was
+          end
+      end
+    end
+  end
+
+  # The bot itself is kept even without `:members`.
+  fn member(keepers: Keepers, dispatch: Dispatch, guild: Int) :: Before do
+    case thing(keepers, dispatch, guild, "members", :user) do
+      nil -> :nothing
+
+      {key, text} ->
+        let news = partial(keepers, dispatch, %Thing{key: key, guild: guild, text: text})
+
+        edited(keepers, dispatch, guild, {:changed, key, news})
+    end
+  end
+
+  fn left(keepers: Keepers, dispatch: Dispatch, guild: Int) :: Before do
+    let event = read(OfUser, keepers, dispatch)
+
+    if (event == nil) do
+      :nothing
+    else
+      let was = edited(keepers, dispatch, guild, {:left, Key.of(event.user.id)})
+
+      know(keepers, guild, [], [Key.of(event.user.id)])
+      was
+    end
+  end
+
+  fn chunk(keepers: Keepers, dispatch: Dispatch, guild: Int) :: Before do
+    if (Keepers.keeps?(keepers, :members)) do
+      let parts = ServerParts.read(dispatch.data, guild, true, ["members"])
+
+      came(keepers, dispatch, guild, sound(Member, keepers, dispatch, guild, parts, "members"))
+    end
+    :nothing
+  end
+
+  # In batches, so that the keeper answers others in between.
+  fn came(keepers: Keepers, dispatch: Dispatch, guild: Int, members: [{Int, String}]) :: :ok do
+    for (some in List.chunk(members, Int.min(step, keepers.options.most_members))) do
+      let keys = List.map(some, fn one ->
+        let {key, _} = one
+
+        key
+      end)
+
+      know(keepers, guild, keys, [])
+      if (changed(keepers, dispatch, guild, {:found, some}) == nil), do: know(keepers, guild, [], keys)
+    end
+    :ok
+  end
+
+  fn presence(keepers: Keepers, dispatch: Dispatch, guild: Int) :: Before do
+    let one = if (Keepers.keeps?(keepers, :presences)) do
+      Packer.read(dispatch.data, guild, false, :user, [])
+    else
+      nil
+    end
+
+    case one do
+      {key, text} when key != 0 -> edited(keepers, dispatch, guild, {:presence, key, text})
+      _ -> :nothing
+    end
+  end
+
+  fn voice(keepers: Keepers, dispatch: Dispatch, guild: Int) :: Before do
+    if (not Keepers.keeps?(keepers, :voice) or guild == 0) do
+      :nothing
+    else
+      case Packer.read(dispatch.data, guild, true, :user_id, ServerParts.without("voice_states")) do
+        {key, text} when key != 0 ->
+          if (speaking?(text)) do
+            case one(Thing.Heard, keepers, dispatch, guild, "voice_states", {key, text}) do
+              nil -> :nothing
+              {_, good} -> edited(keepers, dispatch, guild, {:voice, key, good})
+            end
+          else
+            edited(keepers, dispatch, guild, {:no_voice, key})
+          end
+
+        _ ->
+          unread(keepers, dispatch, "it has no user_id, or is no JSON")
+          :nothing
+      end
+    end
+  end
+
+  # Without reactions, which are not tracked. Checked only when read, because checking costs as much as all the rest.
+  fn said(keepers: Keepers, dispatch: Dispatch, guild: Int) :: Before do
+    let found = if (Keepers.keeps?(keepers, :messages)) do
+      Packer.grown(dispatch.data, guild, true, :id, [Fields.reactions])
+    else
+      nil
+    end
+
+    case found do
+      {key, text} ->
+        let one = Said.made(key, guild, stamp(dispatch), text)
+        let octets = Said.weight(one.record)
+
+        if (Room.made?(keepers, :messages, 1, octets)) do
+          let _ = Keepers.order(keepers, one.key, {:say, one, octets})
+        end
+        :nothing
+
+      nil -> :nothing
+    end
+  end
+
+  # Checked now, because it replaces a good one.
+  fn heard(keepers: Keepers, dispatch: Dispatch, guild: Int) :: Said? do
+    let found = if (Keepers.keeps?(keepers, :messages)) do
+      Packer.read(dispatch.data, guild, false, :id, [Fields.reactions])
+    else
+      nil
+    end
+
+    case found do
+      {key, text} when key != 0 ->
+        let good = Process.deep(1048576, 8388608, %Thing{key: key, guild: guild, text: text}, fn thing ->
+          whole(Message, keepers, dispatch, "", thing, fn ->
+            case Keepers.ask(keepers, Key.keeper(key, Keepers.count(keepers)), {:message, key}) do
+              {:message, was, _} -> was.text
+              _ -> nil
+            end
+          end)
+        end)
+
+        case good do
+          nil -> nil
+          {_, all} -> Said.made(key, guild, stamp(dispatch), Packed.merged("", all))
+        end
+
+      _ -> nil
+    end
+  end
+
+  # Takes room for the whole new text; that of the old one is returned.
+  fn reworded(keepers: Keepers, dispatch: Dispatch, guild: Int) :: Before do
+    let one = heard(keepers, dispatch, guild)
+
+    if (one == nil) do
+      :nothing
+    else
+      # One larger than the whole limit evicts nobody.
+      let fits = Said.weight(one.record) <= keepers.options.most_message_octets
+      var done = if (fits) do
+        Keepers.order(keepers, one.key, {:reword, one, 0, 0})
+      else
+        {:short, 0, 0, Said.weight(one.record)}
+      end
+      var trying = true
+
+      while (trying) do
+        case done do
+          {:short, _, count, octets} ->
+            trying = Room.made?(keepers, :messages, count, octets)
+            if (trying) do
+              done = Keepers.order(keepers, one.key, {:reword, one, count, octets})
+            end
+            :ok
+
+          _ ->
+            trying = false
+            :ok
+        end
+      end
+      # No room for the new text, and the old one is wrong now.
+      case done do
+        {:short, _, _, _} -> before(Keepers.order(keepers, one.key, {:unsay, [one.key]}))
+        _ -> before(done)
+      end
+    end
+  end
+
+  fn before(done: Order.Done) :: Before do
+    case done do
+      {:before, was, _} -> was
+      _ -> :nothing
+    end
+  end
+
+  fn unsaid(keepers: Keepers, dispatch: Dispatch) :: Before do
+    let event = if (Keepers.keeps?(keepers, :messages)), do: read(OnlyId, keepers, dispatch), else: nil
+
+    if (event == nil) do
+      :nothing
+    else
+      before(Keepers.order(keepers, Key.of(event.id), {:unsay, [Key.of(event.id)]}))
+    end
+  end
+
+  fn all_unsaid(keepers: Keepers, dispatch: Dispatch) :: Before do
+    let event = if (Keepers.keeps?(keepers, :messages)), do: read(MessageDeleteBulk, keepers, dispatch), else: nil
+
+    if (event == nil) do
+      :nothing
+    else
+      let parts = shared(keepers, List.map(event.ids, fn id -> Key.of(id) end))
+      let had = List.flat_map(List.range(0, Keepers.count(keepers)), fn at ->
+        case before(Keepers.order_at(keepers, at, {:unsay, Array.at(parts, at)})) do
+          {:messages, some} -> some
+          _ -> []
+        end
+      end)
+
+      if (had == []), do: :nothing, else: {:messages, had}
+    end
+  end
+end

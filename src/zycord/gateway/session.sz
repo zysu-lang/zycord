@@ -1,0 +1,17 @@
+from std.codec import { Decode, Encode }
+
+# What a shard needs to resume, also in a later run, within a few minutes: from `Shards.close` to
+# `GatewayConfig.sessions`.
+mod Session do
+  pub struct
+    shard: Int,
+    # Only valid with the same number of shards.
+    count: Int,
+    hidden id: String,
+    url: String,
+    # Everything up to here was delivered.
+    seq: Int,
+    # Otherwise a guild that is back would look new.
+    guilds: %{String => Bool} = %{}
+  derive Encode, Decode
+end

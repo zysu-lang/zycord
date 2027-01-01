@@ -1,0 +1,23 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+
+mod RoleEdit do
+  pub struct @json(omit_nil: true)
+    name: Change(String)? = nil,
+    @json(omit_nil: true)
+    permissions: Change(Flags(Permission))? = nil,
+    @json(omit_nil: true)
+    color: Change(Int)? = nil,
+    @json(omit_nil: true)
+    colors: Change(NewRoleColors)? = nil,
+    @json(omit_nil: true)
+    hoist: Change(Bool)? = nil,
+    @json(omit_nil: true)
+    mentionable: Change(Bool)? = nil,
+    @json(omit_nil: true)
+    icon: Change(DataUri)? = nil,
+    @json(omit_nil: true)
+    unicode_emoji: Change(String)? = nil
+  derive Encode
+end

@@ -1,0 +1,35 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod NotificationLevel do
+  pub type NotificationLevel = :all_messages | :only_mentions | {:unknown, Int}
+
+  pub fn code(value: NotificationLevel) :: Int do
+    case value do
+      :all_messages -> 0
+      :only_mentions -> 1
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: NotificationLevel do
+    case code do
+      0 -> :all_messages
+      1 -> :only_mentions
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: NotificationLevel do
+  pub fn encode(value, inout e), do: Encoder.int(&e, NotificationLevel.code(value))
+end
+
+impl Decode, for: NotificationLevel do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, NotificationLevel.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

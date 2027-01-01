@@ -1,0 +1,60 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod SentChannelSelect do
+  pub struct
+    kind: ComponentType = :channel_select,
+    id: Int? = nil,
+    custom_id: String,
+    placeholder: String? = nil,
+    min_values: Int? = nil,
+    max_values: Int? = nil,
+    disabled: Bool? = nil,
+    channel_types: [ChannelType]? = nil,
+    default_values: [SentChannelSelectDefault]? = nil
+end
+
+impl Decode, for: SentChannelSelect do
+  pub fn decode(inout d) do
+    var one = %SentChannelSelect{custom_id: ""}
+    var walk = Walk.start(
+      &d,
+      "SentChannelSelect",
+      [
+        "type",
+        "id",
+        "custom_id",
+        "placeholder",
+        "min_values",
+        "max_values",
+        "disabled",
+        "channel_types",
+        "default_values"
+      ],
+      4
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: SentChannelSelect, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = ComponentType.of(Walk.int(&walk, &d))
+        1 -> one.id = Walk.maybe_int(&walk, &d)
+        2 -> one.custom_id = Walk.text(&walk, &d)
+        3 -> one.placeholder = Walk.maybe_text(&walk, &d)
+        4 -> one.min_values = Walk.maybe_int(&walk, &d)
+        5 -> one.max_values = Walk.maybe_int(&walk, &d)
+        6 -> one.disabled = Walk.maybe_bool(&walk, &d)
+        7 -> one.channel_types = Walk.maybe(&walk, &d)
+        _ -> one.default_values = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

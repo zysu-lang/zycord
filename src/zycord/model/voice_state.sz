@@ -1,0 +1,83 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.time import { Timestamptz }
+from std.codec import { Decode, Decoder }
+
+mod VoiceState do
+  pub struct
+    channel_id: Id(Channel)?,
+    deaf: Bool,
+    guild_id: Id(Guild)? = nil,
+    member: Member? = nil,
+    mute: Bool,
+    request_to_speak_timestamp: Timestamptz?,
+    suppress: Bool,
+    self_stream: Bool? = nil,
+    self_deaf: Bool,
+    self_mute: Bool,
+    self_video: Bool? = nil,
+    session_id: String,
+    user_id: Id(User)
+end
+
+impl Decode, for: VoiceState do
+  pub fn decode(inout d) do
+    var one = %VoiceState{
+      channel_id: nil,
+      deaf: false,
+      mute: false,
+      request_to_speak_timestamp: nil,
+      suppress: false,
+      self_deaf: false,
+      self_mute: false,
+      session_id: "",
+      user_id: Id.of(0)
+    }
+    var walk = Walk.start(
+      &d,
+      "VoiceState",
+      [
+        "channel_id",
+        "deaf",
+        "guild_id",
+        "member",
+        "mute",
+        "request_to_speak_timestamp",
+        "suppress",
+        "self_stream",
+        "self_deaf",
+        "self_mute",
+        "self_video",
+        "session_id",
+        "user_id"
+      ],
+      6994
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: VoiceState, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.channel_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        1 -> one.deaf = Walk.bool(&walk, &d)
+        2 -> one.guild_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        3 -> one.member = Walk.maybe(&walk, &d)
+        4 -> one.mute = Walk.bool(&walk, &d)
+        5 -> one.request_to_speak_timestamp = Walk.maybe(&walk, &d)
+        6 -> one.suppress = Walk.bool(&walk, &d)
+        7 -> one.self_stream = Walk.maybe_bool(&walk, &d)
+        8 -> one.self_deaf = Walk.bool(&walk, &d)
+        9 -> one.self_mute = Walk.bool(&walk, &d)
+        10 -> one.self_video = Walk.maybe_bool(&walk, &d)
+        11 -> one.session_id = Walk.text(&walk, &d)
+        _ -> one.user_id = %Id{number: Walk.id(&walk, &d)}
+      end
+    end
+    :ok
+  end
+end

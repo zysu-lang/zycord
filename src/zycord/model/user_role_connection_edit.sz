@@ -1,0 +1,37 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod UserRoleConnectionEdit do
+  pub struct @json(omit_nil: true)
+    platform_name: String? = nil,
+    @json(omit_nil: true)
+    platform_username: String? = nil,
+    @json(omit_nil: true)
+    metadata: %{String => String}? = nil
+  derive Encode
+end
+
+impl Decode, for: UserRoleConnectionEdit do
+  pub fn decode(inout d) do
+    var one = %UserRoleConnectionEdit{}
+    var walk = Walk.start(&d, "UserRoleConnectionEdit", ["platform_name", "platform_username", "metadata"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: UserRoleConnectionEdit, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.platform_name = Walk.maybe_text(&walk, &d)
+        1 -> one.platform_username = Walk.maybe_text(&walk, &d)
+        _ -> one.metadata = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

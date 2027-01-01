@@ -1,0 +1,35 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod RuleEventType do
+  pub type RuleEventType = :message_send | :guild_member_join_or_update | {:unknown, Int}
+
+  pub fn code(value: RuleEventType) :: Int do
+    case value do
+      :message_send -> 1
+      :guild_member_join_or_update -> 2
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: RuleEventType do
+    case code do
+      1 -> :message_send
+      2 -> :guild_member_join_or_update
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: RuleEventType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, RuleEventType.code(value))
+end
+
+impl Decode, for: RuleEventType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, RuleEventType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

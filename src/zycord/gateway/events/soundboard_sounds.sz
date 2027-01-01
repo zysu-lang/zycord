@@ -1,0 +1,13 @@
+from std.codec import { Decode }
+from zycord.model import { Guild, Id, SoundboardSound }
+
+mod SoundboardSounds do
+  pub struct
+    guild_id: Id(Guild),
+    soundboard_sounds: [SoundboardSound]
+  derive Decode
+end
+
+impl GatewayEvent, for: SoundboardSounds do
+  pub fn name(type self), do: :soundboard_sounds
+end

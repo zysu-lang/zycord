@@ -1,0 +1,29 @@
+from std.codec import { Decode }
+from zycord.model import { BasicMember, ChannelType, Guild, Id, Message }
+
+mod MessageUpdate do
+  pub struct
+    message: Message,
+    guild_id: Id(Guild)? = nil,
+    member: BasicMember? = nil,
+    channel_type: ChannelType? = nil
+
+  pub struct Extra do
+    guild_id: Id(Guild)? = nil
+    member: BasicMember? = nil
+    channel_type: ChannelType? = nil
+    derive Decode
+  end
+end
+
+impl Decode, for: MessageUpdate do
+  pub fn decode(inout d) do
+    Both.read(&d, fn message: Message, extra: MessageUpdate.Extra ->
+      %MessageUpdate{message: message, guild_id: extra.guild_id, member: extra.member, channel_type: extra.channel_type}
+    end)
+  end
+end
+
+impl GatewayEvent, for: MessageUpdate do
+  pub fn name(type self), do: :message_update
+end

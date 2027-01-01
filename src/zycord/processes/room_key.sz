@@ -1,0 +1,20 @@
+from zycord.model import { Id }
+
+# The key of a room, typed so that different kinds of id do not mix.
+protocol RoomKey do
+  # Must be unique per key. It is logged.
+  fn text(value: self) :: String
+end
+
+impl RoomKey, for: Id(t) do
+  fn text(value), do: Id.show(value)
+end
+
+# As a person in a server: {guild, user}.
+impl RoomKey, for: {Id(a), Id(b)} do
+  fn text(value) do
+    let {one, other} = value
+
+    "#{Id.show(one)}/#{Id.show(other)}"
+  end
+end

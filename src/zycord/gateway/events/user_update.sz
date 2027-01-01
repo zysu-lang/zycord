@@ -1,0 +1,14 @@
+from std.codec import { Decode }
+from zycord.model import { OwnUser, Tagged, Tagged }
+
+mod UserUpdate do
+  pub struct user: OwnUser
+end
+
+impl Decode, for: UserUpdate do
+  pub fn decode(inout d), do: Tagged.wrapped(&d, fn user: OwnUser -> %UserUpdate{user: user} end)
+end
+
+impl GatewayEvent, for: UserUpdate do
+  pub fn name(type self), do: :user_update
+end

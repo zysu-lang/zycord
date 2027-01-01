@@ -1,0 +1,26 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod PollAnswerDetails do
+  pub struct users: [User]
+end
+
+impl Decode, for: PollAnswerDetails do
+  pub fn decode(inout d) do
+    var one = %PollAnswerDetails{users: []}
+    var walk = Walk.start(&d, "PollAnswerDetails", ["users"], 1)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: PollAnswerDetails, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.users = Walk.value(&walk, &d, one.users)
+    end
+    :ok
+  end
+end

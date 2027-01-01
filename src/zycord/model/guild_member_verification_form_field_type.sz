@@ -1,0 +1,44 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod GuildMemberVerificationFormFieldType do
+  pub type GuildMemberVerificationFormFieldType =
+    | :terms
+    | :text_input
+    | :paragraph
+    | :multiple_choice
+    | {:unknown, String}
+
+  pub fn code(value: GuildMemberVerificationFormFieldType) :: String do
+    case value do
+      :terms -> "TERMS"
+      :text_input -> "TEXT_INPUT"
+      :paragraph -> "PARAGRAPH"
+      :multiple_choice -> "MULTIPLE_CHOICE"
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: String) :: GuildMemberVerificationFormFieldType do
+    case code do
+      "TERMS" -> :terms
+      "TEXT_INPUT" -> :text_input
+      "PARAGRAPH" -> :paragraph
+      "MULTIPLE_CHOICE" -> :multiple_choice
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: GuildMemberVerificationFormFieldType do
+  pub fn encode(value, inout e), do: Encoder.string(&e, GuildMemberVerificationFormFieldType.code(value))
+end
+
+impl Decode, for: GuildMemberVerificationFormFieldType do
+  pub fn decode(inout d) do
+    case Decoder.string(&d) do
+      {:ok, code} -> {:ok, GuildMemberVerificationFormFieldType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

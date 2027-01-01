@@ -1,0 +1,26 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod OAuth2Keys do
+  pub struct keys: [OAuth2Key]
+end
+
+impl Decode, for: OAuth2Keys do
+  pub fn decode(inout d) do
+    var one = %OAuth2Keys{keys: []}
+    var walk = Walk.start(&d, "OAuth2Keys", ["keys"], 1)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: OAuth2Keys, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.keys = Walk.value(&walk, &d, one.keys)
+    end
+    :ok
+  end
+end

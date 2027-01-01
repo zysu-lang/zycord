@@ -1,0 +1,22 @@
+from std.codec import { Decode }
+from zycord.model import { ThreadMember }
+
+# Someone added to a thread. The guild member is in `member.member`.
+mod ThreadJoin do
+  pub struct
+    member: ThreadMember,
+    presence: Presence? = nil
+
+  pub struct Extra do
+    presence: Presence? = nil
+    derive Decode
+  end
+end
+
+impl Decode, for: ThreadJoin do
+  pub fn decode(inout d) do
+    Both.read(&d, fn member: ThreadMember, extra: ThreadJoin.Extra ->
+      %ThreadJoin{member: member, presence: extra.presence}
+    end)
+  end
+end

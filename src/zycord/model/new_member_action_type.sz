@@ -1,0 +1,35 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod NewMemberActionType do
+  pub type NewMemberActionType = :view | :talk | {:unknown, Int}
+
+  pub fn code(value: NewMemberActionType) :: Int do
+    case value do
+      :view -> 0
+      :talk -> 1
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: NewMemberActionType do
+    case code do
+      0 -> :view
+      1 -> :talk
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: NewMemberActionType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, NewMemberActionType.code(value))
+end
+
+impl Decode, for: NewMemberActionType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, NewMemberActionType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

@@ -1,0 +1,29 @@
+# What to do when a connection ends.
+mod Ending do
+  # :fresh starts a new session.
+  pub type Ending = :resume | :fresh | {:stop, GatewayError}
+
+  # Codes from 4000 are Discord's. After any other, or none, try to resume: Discord says if the session is over.
+  pub fn of(code: Int, reason: String, fatal: [Int]) :: Ending do
+    cond do
+      List.member?(fatal, code) -> {:stop, {:closed, code, reason}}
+
+      code == 4004 -> {:stop, :token_refused}
+
+      code == 4010 -> {:stop, {:invalid_shard, nil}}
+
+      code == 4011 -> {:stop, {:sharding_required, nil}}
+
+      code == 4012 -> {:stop, :invalid_version}
+
+      code == 4013 -> {:stop, :invalid_intents}
+
+      code == 4014 -> {:stop, :disallowed_intents}
+
+      # Session or sequence not valid, or too old.
+      code == 4003 or code == 4007 or code == 4009 -> :fresh
+
+      true -> :resume
+    end
+  end
+end

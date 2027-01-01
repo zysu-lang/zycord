@@ -1,0 +1,37 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod SentSelectOption do
+  pub struct
+    label: String,
+    value: String,
+    description: String? = nil,
+    emoji: SentButtonEmoji? = nil,
+    default: Bool? = nil
+end
+
+impl Decode, for: SentSelectOption do
+  pub fn decode(inout d) do
+    var one = %SentSelectOption{label: "", value: ""}
+    var walk = Walk.start(&d, "SentSelectOption", ["label", "value", "description", "emoji", "default"], 3)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: SentSelectOption, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.label = Walk.text(&walk, &d)
+        1 -> one.value = Walk.text(&walk, &d)
+        2 -> one.description = Walk.maybe_text(&walk, &d)
+        3 -> one.emoji = Walk.maybe(&walk, &d)
+        _ -> one.default = Walk.maybe_bool(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

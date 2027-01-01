@@ -1,0 +1,48 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod SentStringSelect do
+  pub struct
+    kind: ComponentType = :string_select,
+    id: Int? = nil,
+    custom_id: String,
+    placeholder: String? = nil,
+    min_values: Int? = nil,
+    max_values: Int? = nil,
+    disabled: Bool? = nil,
+    options: [SentSelectOption]
+end
+
+impl Decode, for: SentStringSelect do
+  pub fn decode(inout d) do
+    var one = %SentStringSelect{custom_id: "", options: []}
+    var walk = Walk.start(
+      &d,
+      "SentStringSelect",
+      ["type", "id", "custom_id", "placeholder", "min_values", "max_values", "disabled", "options"],
+      132
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: SentStringSelect, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = ComponentType.of(Walk.int(&walk, &d))
+        1 -> one.id = Walk.maybe_int(&walk, &d)
+        2 -> one.custom_id = Walk.text(&walk, &d)
+        3 -> one.placeholder = Walk.maybe_text(&walk, &d)
+        4 -> one.min_values = Walk.maybe_int(&walk, &d)
+        5 -> one.max_values = Walk.maybe_int(&walk, &d)
+        6 -> one.disabled = Walk.maybe_bool(&walk, &d)
+        _ -> one.options = Walk.value(&walk, &d, one.options)
+      end
+    end
+    :ok
+  end
+end

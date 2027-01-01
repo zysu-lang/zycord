@@ -1,0 +1,37 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod UserNameplate do
+  pub struct
+    sku_id: Id(Sku)?,
+    # A path, not a hash.
+    asset: String,
+    # Not used by Discord yet.
+    label: String,
+    palette: NameplatePalette
+end
+
+impl Decode, for: UserNameplate do
+  pub fn decode(inout d) do
+    var one = %UserNameplate{sku_id: nil, asset: "", label: "", palette: {:unknown, ""}}
+    var walk = Walk.start(&d, "UserNameplate", ["sku_id", "asset", "label", "palette"], 14)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: UserNameplate, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.sku_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        1 -> one.asset = Walk.text(&walk, &d)
+        2 -> one.label = Walk.text(&walk, &d)
+        _ -> one.palette = NameplatePalette.of(Walk.text(&walk, &d))
+      end
+    end
+    :ok
+  end
+end

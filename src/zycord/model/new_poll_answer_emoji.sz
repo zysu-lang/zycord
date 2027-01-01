@@ -1,0 +1,38 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewPollAnswerEmoji do
+  pub struct @json(omit_nil: true)
+    id: Id(Emoji)? = nil,
+    # The name, or the Unicode emoji itself.
+    @json(omit_nil: true)
+    name: String? = nil,
+    @json(omit_nil: true)
+    animated: Bool? = nil
+  derive Encode
+end
+
+impl Decode, for: NewPollAnswerEmoji do
+  pub fn decode(inout d) do
+    var one = %NewPollAnswerEmoji{}
+    var walk = Walk.start(&d, "NewPollAnswerEmoji", ["id", "name", "animated"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewPollAnswerEmoji, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        1 -> one.name = Walk.maybe_text(&walk, &d)
+        _ -> one.animated = Walk.maybe_bool(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

@@ -1,0 +1,108 @@
+from std.io import { Log }
+from std.text import { Json }
+from std.os import { Counter }
+from zycord.model import { Id }
+from zycord.rest import { Done, Payload, Request, Rest, RestError, Upload }
+
+# Where answers go: `Outlet.rest` to Discord, or a recorder in tests.
+mod Outlet do
+  pub type Out =
+    # The first answer, within 3 seconds.
+    | {:first, Json.Value, [Upload]} | {:edit, Json.Value, [Upload]} | {:follow, Json.Value, [Upload]} | :delete
+
+  pub type Sent = Result(:ok, String)
+
+  pub struct tell: (Ticket, Out) -> Sent
+
+  pub fn tell(outlet: Outlet, ticket: Ticket, out: Out) :: Sent do
+    let told = outlet.tell
+
+    told(ticket, out)
+  end
+
+  # In the background, for callers that cannot wait. `going` counts those in progress. Errors are logged.
+  pub fn unwaited(outlet: Outlet, going: Counter) :: Outlet do
+    %Outlet{tell: fn ticket, out ->
+      let _ = Counter.add(going, 1)
+      let _ = spawn fn ->
+        case tell(outlet, ticket, out) do
+          {:ok, _} -> :ok
+          {:error, why} -> Log.error("the person was not told: #{why}")
+        end
+        let _ = Counter.add(going, -1)
+
+        :ok
+      end
+
+      {:ok, :ok}
+    end}
+  end
+
+  pub fn rest(rest: Rest) :: Outlet do
+    %Outlet{tell: fn ticket, out -> known(Rest.ask(rest, request(ticket, out))) end}
+  end
+
+  fn known(answer: Rest.Answer(t)) :: Sent do
+    case answer do
+      {:ok, _} -> {:ok, :ok}
+      {:error, why} -> {:error, RestError.show(why)}
+    end
+  end
+
+  # Marked as interactions, because Discord counts them apart.
+  fn request(ticket: Ticket, out: Out) :: Request(Done) do
+    case out do
+      {:first, body, files} -> first(ticket, body, files)
+      {:edit, body, files} -> edit(ticket, body, files)
+      {:follow, body, files} -> follow(ticket, body, files)
+      :delete -> delete(ticket)
+    end
+  end
+
+  # Built by hand: the body is already sealed JSON, and the reply does not matter.
+  fn first(ticket: Ticket, body: Json.Value, files: [Upload]) :: Request(Done) do
+    %Request{
+      method: "POST",
+      route: "/interactions/{interaction_id}/{interaction_token}/callback",
+      path: "/interactions/#{Id.show(ticket.id)}/#{ticket.token}/callback",
+      body: Payload.with_files(body, files),
+      open: true
+    }
+  end
+
+  fn edit(ticket: Ticket, body: Json.Value, files: [Upload]) :: Request(Done) do
+    %Request{
+      method: "PATCH",
+      route: "/webhooks/{webhook_id}/{webhook_token}/messages/@original",
+      path: webhook(ticket) <> "/messages/@original",
+      body: Payload.with_files(body, files),
+      open: true,
+      of_interaction: true
+    }
+  end
+
+  fn follow(ticket: Ticket, body: Json.Value, files: [Upload]) :: Request(Done) do
+    %Request{
+      method: "POST",
+      route: "/webhooks/{webhook_id}/{webhook_token}",
+      path: webhook(ticket),
+      body: Payload.with_files(body, files),
+      open: true,
+      of_interaction: true
+    }
+  end
+
+  fn delete(ticket: Ticket) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/webhooks/{webhook_id}/{webhook_token}/messages/@original",
+      path: webhook(ticket) <> "/messages/@original",
+      open: true,
+      of_interaction: true
+    }
+  end
+
+  fn webhook(ticket: Ticket) :: String do
+    "/webhooks/#{Id.show(ticket.application_id)}/#{ticket.token}"
+  end
+end

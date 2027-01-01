@@ -1,0 +1,43 @@
+mod Fields do
+  pub const allow: Int = Words.of("allow")
+  pub const archived: Int = Words.of("archived")
+  pub const bot: Int = Words.of("bot")
+  pub const channel_ids: Int = Words.of("channel_ids")
+  pub const channel_id: Int = Words.of("channel_id")
+  pub const communication_disabled_until: Int = Words.of("communication_disabled_until")
+  pub const deny: Int = Words.of("deny")
+  pub const flags: Int = Words.of("flags")
+  pub const guild_id: Int = Words.of("guild_id")
+  pub const id: Int = Words.of("id")
+  pub const last_message_id: Int = Words.of("last_message_id")
+  pub const last_pin_timestamp: Int = Words.of("last_pin_timestamp")
+  pub const member: Int = Words.of("member")
+  pub const member_count: Int = Words.of("member_count")
+  pub const message_count: Int = Words.of("message_count")
+  pub const name: Int = Words.of("name")
+  pub const nick: Int = Words.of("nick")
+  pub const owner_id: Int = Words.of("owner_id")
+  pub const parent_id: Int = Words.of("parent_id")
+  pub const permission_overwrites: Int = Words.of("permission_overwrites")
+  pub const permissions: Int = Words.of("permissions")
+  pub const reactions: Int = Words.of("reactions")
+  pub const roles: Int = Words.of("roles")
+  pub const status: Int = Words.of("status")
+  pub const thread_metadata: Int = Words.of("thread_metadata")
+  pub const total_message_sent: Int = Words.of("total_message_sent")
+  pub const kind: Int = Words.of("type")
+  pub const user: Int = Words.of("user")
+  pub const user_id: Int = Words.of("user_id")
+  pub const joined_at: Int = Words.of("joined_at")
+
+  pub const colors: Int = Words.of("colors")
+  pub const avatar_decoration_data: Int = Words.of("avatar_decoration_data")
+
+  # Ours, not from Discord: who joined and who left a private thread, as far as events said.
+  pub const invited: Int = Words.of("zycord:in")
+  pub const removed: Int = Words.of("zycord:out")
+
+  # Ours, not from Discord: permission data, or the end of a timeout, that we could not understand.
+  pub const doubt: Int = Words.of("zycord:doubt")
+  pub const doubt_until: Int = Words.of("zycord:until")
+end

@@ -1,0 +1,36 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewEmoji do
+  pub struct
+    name: String,
+    image: DataUri,
+    @json(omit_nil: true)
+    roles: [Id(Role)]? = nil
+  derive Encode
+end
+
+impl Decode, for: NewEmoji do
+  pub fn decode(inout d) do
+    var one = %NewEmoji{name: "", image: %DataUri{text: ""}}
+    var walk = Walk.start(&d, "NewEmoji", ["name", "image", "roles"], 3)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewEmoji, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.name = Walk.text(&walk, &d)
+        1 -> one.image = Walk.value(&walk, &d, one.image)
+        _ -> one.roles = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

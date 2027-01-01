@@ -1,0 +1,9 @@
+# Coordinates session starts among machines, because Discord's limit is per bot: one per `bucket` every 5 seconds, lower
+# `group` first, and a daily total. Not needed for a single machine.
+protocol IdentifyTurns do
+  # Returns when this shard may start. On an error it is asked again later. Runs in its own process, so it may block.
+  fn take(turns: self, turn: IdentifyTurn) :: Result(:ok, String)
+
+  # Ends a turn. `used`: the session was requested just now.
+  fn over(turns: self, turn: IdentifyTurn, used: Bool) :: :ok
+end

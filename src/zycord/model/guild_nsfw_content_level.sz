@@ -1,0 +1,39 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod GuildNSFWContentLevel do
+  pub type GuildNSFWContentLevel = :default | :explicit | :safe | :age_restricted | {:unknown, Int}
+
+  pub fn code(value: GuildNSFWContentLevel) :: Int do
+    case value do
+      :default -> 0
+      :explicit -> 1
+      :safe -> 2
+      :age_restricted -> 3
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: GuildNSFWContentLevel do
+    case code do
+      0 -> :default
+      1 -> :explicit
+      2 -> :safe
+      3 -> :age_restricted
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: GuildNSFWContentLevel do
+  pub fn encode(value, inout e), do: Encoder.int(&e, GuildNSFWContentLevel.code(value))
+end
+
+impl Decode, for: GuildNSFWContentLevel do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, GuildNSFWContentLevel.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

@@ -1,0 +1,29 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod PongReply do
+  pub struct @json(name: "type")
+    kind: ReplyType = :pong
+  derive Encode
+end
+
+impl Decode, for: PongReply do
+  pub fn decode(inout d) do
+    var one = %PongReply{}
+    var walk = Walk.start(&d, "PongReply", ["type"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: PongReply, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.kind = ReplyType.of(Walk.int(&walk, &d))
+    end
+    :ok
+  end
+end

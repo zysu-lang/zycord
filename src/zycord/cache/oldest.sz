@@ -1,0 +1,27 @@
+# The least recently used things. Each thing only stores the time of its last use, so a use costs nothing. When some
+# have to go, the keeper scans all once and lists the oldest. An entry whose time changed since is skipped.
+mod Oldest do
+  pub struct Use do
+    at: Int
+    place: Int
+    key: Int
+  end
+
+  pub struct uses: [Use] = []
+
+  const least: Int = 1024
+
+  # Takes an eighth of all, so that scans are rare.
+  pub fn found(sink moments: Array(Int), some: (Int) -> [Use]) :: Oldest do
+    let total = Array.length(moments)
+
+    if (total == 0) do
+      %Oldest{}
+    else
+      let sorted = Array.sort_owned(moments, fn a, b -> a < b end)
+      let until = Array.at(sorted, Int.min(total, Int.max(least, total / 8)) - 1)
+
+      %Oldest{uses: List.sort(some(until), fn a, b -> a.at < b.at or (a.at == b.at and a.key < b.key) end)}
+    end
+  end
+end

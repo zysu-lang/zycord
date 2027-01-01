@@ -1,0 +1,42 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod Reference do
+  pub struct @json(omit_nil: true)
+    guild_id: Id(Guild)? = nil,
+    @json(omit_nil: true)
+    channel_id: Id(Channel)? = nil,
+    message_id: Id(Message),
+    @json(omit_nil: true)
+    fail_if_not_exists: Bool? = nil,
+    @json(name: "type", omit_nil: true)
+    kind: MessageReferenceType? = nil
+  derive Encode
+end
+
+impl Decode, for: Reference do
+  pub fn decode(inout d) do
+    var one = %Reference{message_id: Id.of(0)}
+    var walk = Walk.start(&d, "Reference", ["guild_id", "channel_id", "message_id", "fail_if_not_exists", "type"], 4)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: Reference, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.guild_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        1 -> one.channel_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        2 -> one.message_id = %Id{number: Walk.id(&walk, &d)}
+        3 -> one.fail_if_not_exists = Walk.maybe_bool(&walk, &d)
+        _ -> one.kind = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

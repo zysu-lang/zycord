@@ -1,0 +1,43 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod LobbyMemberInBulk do
+  pub struct
+    id: Id(User),
+    @json(omit_nil: true)
+    metadata: %{String => String}? = nil,
+    @json(omit_nil: true)
+    flags: Flags(LobbyMemberFlag)? = nil,
+    @json(omit_nil: true)
+    additional_name: String? = nil,
+    @json(omit_nil: true)
+    remove_member: Bool? = nil
+  derive Encode
+end
+
+impl Decode, for: LobbyMemberInBulk do
+  pub fn decode(inout d) do
+    var one = %LobbyMemberInBulk{id: Id.of(0)}
+    var walk = Walk.start(&d, "LobbyMemberInBulk", ["id", "metadata", "flags", "additional_name", "remove_member"], 1)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: LobbyMemberInBulk, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.metadata = Walk.maybe(&walk, &d)
+        2 -> one.flags = Walk.maybe(&walk, &d)
+        3 -> one.additional_name = Walk.maybe_text(&walk, &d)
+        _ -> one.remove_member = Walk.maybe_bool(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

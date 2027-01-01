@@ -1,0 +1,26 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod InstallConfiguration do
+  pub struct oauth2_install_params: InstallParams? = nil
+end
+
+impl Decode, for: InstallConfiguration do
+  pub fn decode(inout d) do
+    var one = %InstallConfiguration{}
+    var walk = Walk.start(&d, "InstallConfiguration", ["oauth2_install_params"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: InstallConfiguration, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.oauth2_install_params = Walk.maybe(&walk, &d)
+    end
+    :ok
+  end
+end

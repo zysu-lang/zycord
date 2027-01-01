@@ -1,0 +1,68 @@
+# What happens to a connection, for logs. Contains no secrets.
+mod News do
+  pub type What =
+    # Delay in ms before connecting.
+    | {:waiting, Int} | :connecting | {:ready, Int} | {:complete, Int, Int} | {:resumed, Int}
+    # Close code and reason; 1006 when it just dropped.
+    | {:closed, Int, String} | {:not_open, String} | {:left, String}
+    # The program is too slow, so the shard stopped reading; or it reads again.
+    | :full | :reading | {:failed, String} | {:unreadable, String}
+    # No sessions left: ms until the reset.
+    | {:no_sessions, Int} | {:stopped, GatewayError}
+    # The resume address is not trusted, so the first one is used.
+    | {:strange_address, String}
+    # After resharding: events of the old shards not handled in time.
+    | {:dropped, Int}
+    # For all shards here: their numbers, whether the count is automatic, the recommended count, and sessions left
+    # today.
+    | {:opening, [Int], Bool, Int, Int}
+    # All complete: guilds, guilds missing, and sessions left today.
+    | {:up, Int, Int, Int}
+    # Resharding, from and to.
+    | {:resharding, Int, Int}
+
+  pub struct
+    # nil when it is about all shards.
+    shard: Int?,
+    count: Int,
+    what: What
+
+  pub fn show(news: News) :: String do
+    let who = if (news.shard == nil), do: "shards", else: "shard #{news.shard}/#{news.count}"
+
+    "#{who}: #{said(news.what)}"
+  end
+
+  fn said(what: What) :: String do
+    case what do
+      {:waiting, ms} -> "waits #{ms} ms"
+      :connecting -> "connects"
+      {:ready, guilds} -> "ready, with #{guilds} guilds to come"
+      {:complete, guilds, 0} -> "complete, with #{guilds} guilds"
+      {:complete, guilds, away} -> "complete, with #{guilds} guilds, of which #{away} are not available"
+      {:resumed, events} -> "resumed, after #{events} events that were missed"
+      {:closed, code, reason} -> "closed by Discord with #{code} #{reason}"
+      {:not_open, why} -> "no connection: #{why}"
+      {:left, why} -> "left the connection: #{why}"
+      :full -> "stopped to read, for the program is slower than the events"
+      :reading -> "reads again"
+      {:failed, why} -> "the program failed on an event: #{why}"
+      {:unreadable, why} -> "threw away what cannot be read: #{why}"
+      {:no_sessions, ms} -> "no sessions left for today; the next one in #{ms} ms"
+      {:stopped, why} -> "stopped: #{GatewayError.show(why)}"
+      {:strange_address, host} -> "resumes at the first address, and not at #{host}, which is not of Discord"
+      {:dropped, count} -> "left with #{count} events that the program did not hear in time"
+      {:opening, some, auto, recommended, left} -> opening(some, auto, recommended, left)
+      {:up, guilds, away, left} -> "all are up, with #{guilds} guilds, #{away} of them not available; #{today(left)}"
+      {:resharding, old, new} -> "the bot grew: Discord wants #{new} shards and not #{old}, and they change now"
+    end
+  end
+
+  fn opening(some: [Int], auto: Bool, recommended: Int, left: Int) :: String do
+    let how = if (auto), do: "as many as Discord recommends", else: "as configured; Discord recommends #{recommended}"
+
+    "#{List.length(some)} open, #{how}; #{today(left)}"
+  end
+
+  fn today(left: Int) :: String, do: "#{left} sessions left today"
+end

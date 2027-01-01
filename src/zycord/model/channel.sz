@@ -1,0 +1,36 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode }
+
+mod Channel do
+  pub type Channel =
+    | {:guild_channel, GuildChannel}
+    | {:direct_channel, DirectChannel}
+    | {:group_channel, GroupChannel}
+    | {:thread, Thread}
+    | {:other, Json.Value}
+end
+
+impl Decode, for: Channel do
+  pub fn decode(inout d) do
+    var ahead = d
+
+    case Tagged.number(&ahead, "type") do
+      {:error, e} -> {:error, e}
+      {:ok, 0} -> Tagged.wrapped(&d, fn one: GuildChannel -> {:guild_channel, one} end)
+      {:ok, 2} -> Tagged.wrapped(&d, fn one: GuildChannel -> {:guild_channel, one} end)
+      {:ok, 4} -> Tagged.wrapped(&d, fn one: GuildChannel -> {:guild_channel, one} end)
+      {:ok, 5} -> Tagged.wrapped(&d, fn one: GuildChannel -> {:guild_channel, one} end)
+      {:ok, 13} -> Tagged.wrapped(&d, fn one: GuildChannel -> {:guild_channel, one} end)
+      {:ok, 14} -> Tagged.wrapped(&d, fn one: GuildChannel -> {:guild_channel, one} end)
+      {:ok, 15} -> Tagged.wrapped(&d, fn one: GuildChannel -> {:guild_channel, one} end)
+      {:ok, 16} -> Tagged.wrapped(&d, fn one: GuildChannel -> {:guild_channel, one} end)
+      {:ok, 1} -> Tagged.wrapped(&d, fn one: DirectChannel -> {:direct_channel, one} end)
+      {:ok, 3} -> Tagged.wrapped(&d, fn one: GroupChannel -> {:group_channel, one} end)
+      {:ok, 10} -> Tagged.wrapped(&d, fn one: Thread -> {:thread, one} end)
+      {:ok, 11} -> Tagged.wrapped(&d, fn one: Thread -> {:thread, one} end)
+      {:ok, 12} -> Tagged.wrapped(&d, fn one: Thread -> {:thread, one} end)
+      {:ok, _} -> Tagged.wrapped(&d, fn one: Json.Value -> {:other, one} end)
+    end
+  end
+end

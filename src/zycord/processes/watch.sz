@@ -1,0 +1,223 @@
+from std.io import { Log }
+from std.os.Processes import { ExitReason }
+from std.os import { Clock, Mailbox, Processes }
+
+# Runs a work in its own process, and enforces its time limits. Failures and timeouts are reported.
+mod Watch do
+  # What the person already got. :changing: the message of the button will change.
+  pub type Stage = :nothing | :waiting | :changing | :said
+
+  pub type Message =
+    # Claims the right to speak. Returns the previous stage.
+    | {:claim, Stage, Reply(Stage)} | {:stage, Reply(Stage)} | :went
+    # The function ended; only its final answer is left.
+    | :last | {:back, Stage} | {:DOWN, AnyPid, ExitReason}
+    # The work failed with this reason, or nil if already logged.
+    | {:broke, String?} | :cut
+
+  # `going`: a claimed message is on its way, so it is unknown whether the person has it.
+  struct Seen do
+    worker: AnyPid
+    begun: Int
+    stage: Stage = :nothing
+    going: Bool = false
+    last: Bool = false
+  end
+
+  pub type Failure = :late | :broken | :too_long | :stopped
+
+  pub struct Plan do
+    owner: String
+    # Time to say something; nil when nobody waits.
+    answer_ms: Int?
+    run_ms: Int
+    # Ignores `most_runs`.
+    always: Bool = false
+    # Runs instead of ending the work when `answer_ms` passes.
+    overdue: (() -> :ok)? = nil
+    # :failed: already logged.
+    work: (Pid(Message)) -> :ok | :failed
+    # Logs the text and place of failures, which may contain user data.
+    details: Bool = false
+    failed: (Failure, Stage) -> :ok
+  end
+
+  pub fn last(watch: Pid(Message)) :: :ok do
+    send watch, :last
+    :ok
+  end
+
+  pub fn all(plans: [Plan]) :: :ok do
+    let box: Mailbox(:ended) = Mailbox.open()
+
+    for (plan in plans) do
+      let run: Pid(Message) = spawn fn -> over(plan) end
+
+      Processes.tie(run, self())
+      Processes.monitor(run, Mailbox.pid(box), fn _, _ -> :ended end)
+    end
+    for (_ in plans) do
+      Mailbox.take(box, -1)
+    end
+    :ok
+  end
+
+  pub fn over(plan: Plan) :: :ok receives Message do
+    let me = self()
+    let work = plan.work
+    let begun = Clock.monotonic_ns() / 1000000
+    let details = plan.details
+    let worker = Processes.launch_monitored(
+      fn -> if (details), do: plainly(work, me), else: quietly(work, me) end,
+      me,
+      fn who, why -> {:DOWN, who, why} end,
+      stack()
+    )
+
+    Processes.tie(worker, me)
+    watching(plan, %Seen{worker: worker, begun: begun})
+  end
+
+  # For processes that read messages, which needs 400 KiB of stack, and over 1 MiB in debug builds.
+  pub fn stack() :: Int, do: 8388608
+
+  # Failures go to standard error, with their place.
+  fn plainly(work: (Pid(Message)) -> :ok | :failed, me: Pid(Message)) :: :ok, do: told(me, work(me))
+
+  fn quietly(work: (Pid(Message)) -> :ok | :failed, me: Pid(Message)) :: :ok do
+    case work(me) do
+      how -> told(me, how)
+
+      exception reason ->
+        send me, {:broke, "#{reason}"}
+        :ok
+    end
+  end
+
+  fn told(me: Pid(Message), how: :ok | :failed) :: :ok do
+    if (how == :failed) do
+      send me, {:broke, nil}
+    end
+    :ok
+  end
+
+  fn watching(plan: Plan, seen: Seen) :: :ok receives Message do
+    let answer = plan.answer_ms
+    let stage = seen.stage
+    let waits = answer != nil and stage == :nothing
+    let most = if (answer != nil and stage == :nothing), do: answer, else: plan.run_ms
+
+    receive do
+      {:DOWN, _, :normal} ->
+        :ok
+
+      {:DOWN, _, why} ->
+        Log.error("#{plan.owner} broke: #{why}")
+        tell(plan, :broken, stage)
+
+      {:broke, why} ->
+        if (why != nil), do: Log.error("#{plan.owner} broke: #{why}")
+        tell(plan, :broken, stage)
+
+      :cut ->
+        ended(plan, seen, :stopped)
+
+      {:claim, next, asker} ->
+        reply asker, stage
+        watching(plan, %Seen{seen | stage: after_claim(stage, next), going: true})
+
+      {:stage, asker} ->
+        reply asker, stage
+        watching(plan, seen)
+
+      :went ->
+        watching(plan, %Seen{seen | going: false})
+
+      :last ->
+        watching(plan, %Seen{seen | last: true})
+
+      {:back, before} ->
+        watching(plan, %Seen{seen | stage: before, going: false})
+    after Int.max(0, seen.begun + most - now()) ->
+      let overdue = plan.overdue
+
+      if (waits and overdue != nil) do
+        overdue()
+        watching(plan, %Seen{seen | stage: :changing})
+      else
+        Log.error(late(plan, waits, most))
+        ended(plan, seen, if (waits), do: :late, else: :too_long)
+      end
+    end
+  end
+
+  # Ends the work. Waits first for what is on its way to Discord, or the person could get two answers.
+  fn ended(plan: Plan, seen: Seen, failure: Failure) :: :ok receives Message do
+    if (seen.going) do
+      let left = arrived(seen, now() + arrive_ms())
+
+      if (left == nil), do: :ok, else: killed(plan, left, failure)
+    else
+      killed(plan, seen, failure)
+    end
+  end
+
+  fn killed(plan: Plan, seen: Seen, failure: Failure) :: :ok do
+    Processes.kill(seen.worker)
+    if (seen.going) do
+      Log.warning("#{plan.owner} was ended with its answer on the way, and nobody knows whether it came")
+    else
+      tell(plan, failure, seen.stage)
+    end
+  end
+
+  # Below the 3 s in which Discord accepts an answer.
+  fn arrive_ms() :: Int, do: 2500
+
+  fn arrived(seen: Seen, until: Int) :: Seen? receives Message do
+    receive do
+      {:DOWN, _, _} -> nil
+
+      {:broke, _} -> %Seen{seen | going: false}
+
+      :went when seen.last -> nil
+
+      :went -> %Seen{seen | going: false}
+
+      {:back, before} -> %Seen{seen | stage: before, going: false}
+
+      :last -> arrived(%Seen{seen | last: true}, until)
+
+      :cut -> arrived(seen, until)
+
+      {:stage, asker} ->
+        reply asker, seen.stage
+        arrived(seen, until)
+
+      {:claim, next, asker} ->
+        reply asker, seen.stage
+        arrived(%Seen{seen | stage: after_claim(seen.stage, next)}, until)
+    after Int.max(0, until - now()) -> seen
+    end
+  end
+
+  fn now() :: Int, do: Clock.monotonic_ns() / 1000000
+
+  # :said is final.
+  fn after_claim(stage: Stage, next: Stage) :: Stage, do: if (stage == :said), do: :said, else: next
+
+  fn tell(plan: Plan, failure: Failure, stage: Stage) :: :ok do
+    let failed = plan.failed
+
+    failed(failure, stage)
+  end
+
+  fn late(plan: Plan, waits: Bool, most: Int) :: String do
+    if (waits) do
+      "#{plan.owner} said nothing in #{most} ms, and was ended: Discord waits 3 s for the first answer. Begin with " <>
+        "Context.defer(here), or write defer: in its annotation"
+    else
+      "#{plan.owner} ran for #{most} ms, its limit, and was ended"
+    end
+  end
+end

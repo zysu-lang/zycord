@@ -1,0 +1,33 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode }
+
+mod FormAnswer do
+  pub type FormAnswer =
+    | {:multiple_choice_form_field, MultipleChoiceFormField}
+    | {:paragraph_form_field, ParagraphFormField}
+    | {:terms_form_field, TermsFormField}
+    | {:text_input_form_field, TextInputFormField}
+    | {:other, Json.Value}
+end
+
+impl Decode, for: FormAnswer do
+  pub fn decode(inout d) do
+    var ahead = d
+
+    case Tagged.text(&ahead, "field_type") do
+      {:error, e} -> {:error, e}
+
+      {:ok, "MULTIPLE_CHOICE"} ->
+        Tagged.wrapped(&d, fn one: MultipleChoiceFormField -> {:multiple_choice_form_field, one} end)
+
+      {:ok, "PARAGRAPH"} -> Tagged.wrapped(&d, fn one: ParagraphFormField -> {:paragraph_form_field, one} end)
+
+      {:ok, "TERMS"} -> Tagged.wrapped(&d, fn one: TermsFormField -> {:terms_form_field, one} end)
+
+      {:ok, "TEXT_INPUT"} -> Tagged.wrapped(&d, fn one: TextInputFormField -> {:text_input_form_field, one} end)
+
+      {:ok, _} -> Tagged.wrapped(&d, fn one: Json.Value -> {:other, one} end)
+    end
+  end
+end

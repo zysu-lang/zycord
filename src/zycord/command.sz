@@ -1,0 +1,81 @@
+from zycord.model import { Permission }
+from zycord.commands import { Declared, Entries, Guard, Reading, Route, Spoken }
+
+# A slash command or group as a value, for commands made from data. Checked when the bot opens, and not by the compiler.
+#
+#   Command.new("give", "Gives some coins.", fn given -> "#{Options.int(given, "count")} coins" end,
+#     options: [Option.int("count", "How many.", min: 1)])
+mod Command do
+  pub struct routes: [Route]
+
+  # `run` gets options that were already validated, and returns what a @Bot.command function does, except {:error, why}.
+  pub fn new(
+    name: String,
+    about: String,
+    run: (Turn) -> t,
+    options: [Option] = [],
+    names: Spoken = [],
+    abouts: Spoken = [],
+    category: String? = nil,
+    permissions: [Permission] = [],
+    needs: [Permission] = [],
+    bot_needs: [Permission] = [],
+    roles: [Int] = [],
+    owner_only: Bool = false,
+    most_at_once: {Int, :user | :server | :channel | :everybody}? = nil,
+    where: [:server | :bot_dm | :private] = [],
+    installs: [:server | :user] = [],
+    nsfw: Bool = false,
+    cooldown: {Int, Int, :user | :server | :channel | :everybody}? = nil,
+    defer: :no | :everybody | :only_you = :no,
+    around: [Route.Around] = []
+  ) :: Command when t: Answers do
+    let owner = "the command \"#{name}\""
+    let guard = %Guard{
+      places: Entries.places(where),
+      needs: needs,
+      bot_needs: bot_needs,
+      roles: roles,
+      owner_only: owner_only,
+      cooldown: cooldown,
+      most_at_once: most_at_once
+    }
+    let declared = %Declared{
+      owner: owner,
+      kind: :chat,
+      name: name,
+      about: about,
+      names: names,
+      abouts: abouts,
+      options: List.map(options, fn one -> one.declared end),
+      permissions: permissions,
+      installs: Entries.installs(installs),
+      nsfw: nsfw,
+      guard: guard,
+      category: category,
+      by_value: true
+    }
+    let route = %Route{
+      owner: owner,
+      guard: guard,
+      what: {:command, declared},
+      run: fn turn -> ran(declared, run, turn) end,
+      around: around,
+      defer: defer,
+      lines: List.flat_map(options, fn one ->
+        let lines = one.lines
+
+        if (lines == nil), do: [], else: [{one.declared.name, lines}]
+      end)
+    }
+
+    %Command{routes: [route]}
+  end
+
+  fn ran(declared: Declared, run: (Turn) -> t, turn: Turn) :: Outcome when t: Answers do
+    case List.find(List.map(declared.options, fn one -> Options.fault(turn, one) end), fn why -> why != nil end) do
+      nil -> Reading.said(Answers.answer(run(turn)))
+      why -> {:say, Answer.whisper(why)}
+    end
+  end
+end

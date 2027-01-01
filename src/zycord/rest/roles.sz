@@ -1,0 +1,68 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from zycord.model import { Guild, Id, NewRole, Role, RoleEdit, RolePosition }
+
+mod Roles do
+  pub fn list_guild_roles(guild_id: Id(Guild)) :: Request([Role]) do
+    %Request{method: "GET", route: "/guilds/{guild_id}/roles", path: "/guilds/#{Id.show(guild_id)}/roles"}
+  end
+
+  pub fn create_guild_role(guild_id: Id(Guild), body: NewRole, reason: String? = nil) :: Request(Role) do
+    %Request{
+      method: "POST",
+      route: "/guilds/{guild_id}/roles",
+      path: "/guilds/#{Id.show(guild_id)}/roles",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn bulk_update_guild_roles(guild_id: Id(Guild), body: [RolePosition], reason: String? = nil) :: Request([Role]) do
+    %Request{
+      method: "PATCH",
+      route: "/guilds/{guild_id}/roles",
+      path: "/guilds/#{Id.show(guild_id)}/roles",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn guild_role_member_counts(guild_id: Id(Guild)) :: Request(%{String => Int}) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/roles/member-counts",
+      path: "/guilds/#{Id.show(guild_id)}/roles/member-counts"
+    }
+  end
+
+  pub fn get_guild_role(guild_id: Id(Guild), role_id: Id(Role)) :: Request(Role) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/roles/{role_id}",
+      path: "/guilds/#{Id.show(guild_id)}/roles/#{Id.show(role_id)}"
+    }
+  end
+
+  pub fn update_guild_role(
+    guild_id: Id(Guild),
+    role_id: Id(Role),
+    body: RoleEdit,
+    reason: String? = nil
+  ) :: Request(Role) do
+    %Request{
+      method: "PATCH",
+      route: "/guilds/{guild_id}/roles/{role_id}",
+      path: "/guilds/#{Id.show(guild_id)}/roles/#{Id.show(role_id)}",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn delete_guild_role(guild_id: Id(Guild), role_id: Id(Role), reason: String? = nil) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/guilds/{guild_id}/roles/{role_id}",
+      path: "/guilds/#{Id.show(guild_id)}/roles/#{Id.show(role_id)}",
+      reason: reason
+    }
+  end
+end

@@ -1,0 +1,4 @@
+# Gives the event name of a type, for @Bot.on.
+protocol GatewayEvent do
+  fn name(type self) :: EventName
+end

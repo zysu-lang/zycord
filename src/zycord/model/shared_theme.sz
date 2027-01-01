@@ -1,0 +1,38 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod SharedTheme do
+  pub struct
+    colors: [String],
+    gradient_angle: Int,
+    base_mix: Int,
+    @json(omit_nil: true)
+    base_theme: BaseTheme? = nil
+  derive Encode
+end
+
+impl Decode, for: SharedTheme do
+  pub fn decode(inout d) do
+    var one = %SharedTheme{colors: [], gradient_angle: 0, base_mix: 0}
+    var walk = Walk.start(&d, "SharedTheme", ["colors", "gradient_angle", "base_mix", "base_theme"], 7)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: SharedTheme, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.colors = Walk.value(&walk, &d, one.colors)
+        1 -> one.gradient_angle = Walk.int(&walk, &d)
+        2 -> one.base_mix = Walk.int(&walk, &d)
+        _ -> one.base_theme = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

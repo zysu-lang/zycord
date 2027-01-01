@@ -1,0 +1,24 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+
+mod ChannelEdit do
+  pub type ChannelEdit =
+    | {:direct_channel, DirectChannelEdit}
+    | {:group_channel, GroupChannelEdit}
+    | {:guild_channel, GuildChannelEdit}
+    | {:thread, ThreadEdit}
+    | {:other, Json.Value}
+end
+
+impl Encode, for: ChannelEdit do
+  pub fn encode(value, inout e) do
+    case value do
+      {:direct_channel, one} -> Encode.encode(one, &e)
+      {:group_channel, one} -> Encode.encode(one, &e)
+      {:guild_channel, one} -> Encode.encode(one, &e)
+      {:thread, one} -> Encode.encode(one, &e)
+      {:other, one} -> Encode.encode(one, &e)
+    end
+  end
+end

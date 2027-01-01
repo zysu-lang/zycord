@@ -1,0 +1,76 @@
+from zycord import { Bot }
+
+# Discord's rules for forms. Runs at compile time for @Bot.field, and on opening for the rest.
+mod FormRules do
+  pub compile fn faults(note: Bot.Field, kind: FormKind) :: [String] do
+    let label = String.length(note.label)
+    let about = note.about
+    let hint = note.hint
+
+    # Named, because a `++` after an `else:` would belong to it.
+    let named = sized(label, 1, 45, "the label", "write one as in @Bot.field(\"Your name\")")
+    let described = if (about == nil), do: [], else: sized(String.length(about), 1, 100, "about:", "make it shorter")
+    let hinted = if (hint == nil) do
+      []
+    else
+      sized(String.length(hint), 1, hint_most(kind), "hint:", "make it shorter")
+    end
+
+    named ++ described ++ hinted ++ limits(note, kind)
+  end
+
+  compile fn hint_most(kind: FormKind) :: Int do
+    case kind do
+      :text -> 100
+      :int -> 100
+      :float -> 100
+      _ -> 150
+    end
+  end
+
+  compile fn sized(size: Int, least: Int, most: Int, what: String, advice: String) :: [String] do
+    if (size < least or size > most) do
+      ["#{what} has #{size} characters, and Discord takes #{least} to #{most}; #{advice}"]
+    else
+      []
+    end
+  end
+
+  compile fn limits(note: Bot.Field, kind: FormKind) :: [String] do
+    let min = note.min
+    let max = note.max
+    let range: {Int, Int}? = case kind do
+      :text -> {0, 4000}
+      {:some, :file} -> {0, 10}
+      {:some, _} -> {0, 25}
+      {:picks, _} -> {0, 10}
+      _ -> nil
+    end
+    let lines = if (note.lines == :many and kind != :text), do: ["lines: is only of a String"], else: []
+
+    lines ++ case range do
+      nil when kind == :int -> crossed(min, max)
+
+      nil -> if (min == nil and max == nil), do: [], else: ["min: and max: are of a String, an Int or a list"]
+
+      {least, most} ->
+        let low = if (min != nil and (min < least or min > most)) do
+          ["min: #{min} is not from #{least} to #{most}"]
+        else
+          []
+        end
+        let high = if (max != nil and (max < 1 or max > most)), do: ["max: #{max} is not from 1 to #{most}"], else: []
+
+        low ++ high ++ crossed(min, max)
+    end
+  end
+
+  compile fn crossed(min: Int?, max: Int?) :: [String] do
+    if (min != nil and max != nil and min > max), do: ["min: #{min} is more than max: #{max}"], else: []
+  end
+
+  pub compile fn other_type(name: String, written: String) :: String do
+    "#{name}: a form gives no #{written}; it gives String, Int, Float, Bool, User, Role, GuildChannel, Mentionable, " <>
+      "Attachment, a union of atoms with `derive Decode`, a `T?` of these, and a list of what is no number and no text"
+  end
+end

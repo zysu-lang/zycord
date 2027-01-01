@@ -1,0 +1,76 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.time import { Timestamptz }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewVoiceScheduledEvent do
+  pub struct
+    name: String,
+    @json(omit_nil: true)
+    description: String? = nil,
+    @json(omit_nil: true)
+    image: DataUri? = nil,
+    scheduled_start_time: Timestamptz,
+    @json(omit_nil: true)
+    scheduled_end_time: Timestamptz? = nil,
+    privacy_level: ScheduledEventPrivacy,
+    entity_type: ScheduledEventPlace = :voice,
+    @json(omit_nil: true)
+    channel_id: Id(Channel)? = nil,
+    @json(omit_nil: true)
+    recurrence_rule: NewRecurrence? = nil,
+    @json(omit_nil: true)
+    entity_metadata: %{String => Json.Value}? = nil
+  derive Encode
+end
+
+impl Decode, for: NewVoiceScheduledEvent do
+  pub fn decode(inout d) do
+    var one = %NewVoiceScheduledEvent{
+      name: "",
+      scheduled_start_time: Timestamptz.from_unix_ms(0),
+      privacy_level: {:unknown, 0}
+    }
+    var walk = Walk.start(
+      &d,
+      "NewVoiceScheduledEvent",
+      [
+        "name",
+        "description",
+        "image",
+        "scheduled_start_time",
+        "scheduled_end_time",
+        "privacy_level",
+        "entity_type",
+        "channel_id",
+        "recurrence_rule",
+        "entity_metadata"
+      ],
+      41
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewVoiceScheduledEvent, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.name = Walk.text(&walk, &d)
+        1 -> one.description = Walk.maybe_text(&walk, &d)
+        2 -> one.image = Walk.maybe(&walk, &d)
+        3 -> one.scheduled_start_time = Walk.value(&walk, &d, one.scheduled_start_time)
+        4 -> one.scheduled_end_time = Walk.maybe(&walk, &d)
+        5 -> one.privacy_level = ScheduledEventPrivacy.of(Walk.int(&walk, &d))
+        6 -> one.entity_type = ScheduledEventPlace.of(Walk.int(&walk, &d))
+        7 -> one.channel_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        8 -> one.recurrence_rule = Walk.maybe(&walk, &d)
+        _ -> one.entity_metadata = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

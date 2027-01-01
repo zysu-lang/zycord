@@ -1,0 +1,20 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode }
+
+mod Sticker do
+  pub type Sticker = {:guild_sticker, GuildSticker} | {:standard_sticker, StandardSticker} | {:other, Json.Value}
+end
+
+impl Decode, for: Sticker do
+  pub fn decode(inout d) do
+    var ahead = d
+
+    case Tagged.number(&ahead, "type") do
+      {:error, e} -> {:error, e}
+      {:ok, 2} -> Tagged.wrapped(&d, fn one: GuildSticker -> {:guild_sticker, one} end)
+      {:ok, 1} -> Tagged.wrapped(&d, fn one: StandardSticker -> {:standard_sticker, one} end)
+      {:ok, _} -> Tagged.wrapped(&d, fn one: Json.Value -> {:other, one} end)
+    end
+  end
+end

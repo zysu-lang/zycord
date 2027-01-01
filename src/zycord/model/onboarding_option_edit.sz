@@ -1,0 +1,56 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod OnboardingOptionEdit do
+  pub struct @json(omit_nil: true)
+    id: Id(Entity)? = nil,
+    title: String,
+    @json(omit_nil: true)
+    description: String? = nil,
+    @json(omit_nil: true)
+    emoji_id: Id(Emoji)? = nil,
+    @json(omit_nil: true)
+    emoji_name: String? = nil,
+    @json(omit_nil: true)
+    emoji_animated: Bool? = nil,
+    @json(omit_nil: true)
+    role_ids: [Id(Role)]? = nil,
+    @json(omit_nil: true)
+    channel_ids: [Id(Channel)]? = nil
+  derive Encode
+end
+
+impl Decode, for: OnboardingOptionEdit do
+  pub fn decode(inout d) do
+    var one = %OnboardingOptionEdit{title: ""}
+    var walk = Walk.start(
+      &d,
+      "OnboardingOptionEdit",
+      ["id", "title", "description", "emoji_id", "emoji_name", "emoji_animated", "role_ids", "channel_ids"],
+      2
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: OnboardingOptionEdit, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        1 -> one.title = Walk.text(&walk, &d)
+        2 -> one.description = Walk.maybe_text(&walk, &d)
+        3 -> one.emoji_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        4 -> one.emoji_name = Walk.maybe_text(&walk, &d)
+        5 -> one.emoji_animated = Walk.maybe_bool(&walk, &d)
+        6 -> one.role_ids = Walk.maybe(&walk, &d)
+        _ -> one.channel_ids = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

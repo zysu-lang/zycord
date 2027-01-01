@@ -1,0 +1,123 @@
+from zycord.model import { Id }
+from std.os import { Counter, Processes }
+from zycord.gateway.events import { EventName }
+
+# Hands events to the program, each in its own process, in order within the lane of its guild.
+mod Handing do
+  pub struct Work do
+    dispatch: Dispatch
+    bytes: Int
+    nonce: String? = nil
+  end
+
+  const overhead: Int = 256
+
+  const members: String = "members "
+
+  # By guild, or by channel for direct messages.
+  pub fn delivered(shard: Shard, name: EventName, seq: Int, envelope: Envelope) :: Shard do
+    let of_guild = name == :guild_create or name == :guild_update or name == :guild_delete
+    let guild = if (of_guild), do: envelope.id, else: envelope.guild
+    let {guilds, was} = Roster.heard(shard.guilds, name, guild, envelope.data)
+    let {searches, nonce} = Searches.heard(shard.searches, name, envelope.data)
+    let known = %Shard{shard | guilds: guilds, searches: searches}
+    let next = if (name == :guild_create or name == :guild_delete), do: Shard.arrived(known, guild), else: known
+    let dispatch = %Dispatch{
+      name: name,
+      data: envelope.data,
+      seq: seq,
+      session: shard.season,
+      shard: shard.plan.place.shard,
+      count: shard.plan.place.count,
+      guild_id: if (guild != nil), do: Id.parse(guild), else: nil,
+      guild_was: was,
+      missed: shard.phase == :starting and shard.session != nil and name != :ready
+    }
+
+    let bytes = String.byte_size(envelope.data) + overhead
+
+    cond do
+      nonce != nil -> waiting(next, "#{members}#{nonce}", %Work{dispatch: dispatch, bytes: bytes, nonce: nonce})
+      shard.speaks -> waiting(next, lane(guild, envelope), %Work{dispatch: dispatch, bytes: bytes})
+      true -> skipped(next, seq)
+    end
+  end
+
+  fn lane(guild: String?, envelope: Envelope) :: String do
+    cond do
+      guild != nil -> guild
+      envelope.channel != nil -> "channel #{envelope.channel}"
+      true -> ""
+    end
+  end
+
+  fn skipped(shard: Shard, seq: Int) :: Shard do
+    var lanes = shard.lanes
+
+    lanes.marks = Marks.went(Marks.came(lanes.marks, seq), seq)
+    %Shard{shard | lanes: lanes}
+  end
+
+  fn waiting(shard: Shard, lane: String, work: Work) :: Shard do
+    var lanes = shard.lanes
+
+    Lanes.join(&lanes, lane, work.dispatch.seq, work.bytes, work)
+    pumped(%Shard{shard | lanes: lanes})
+  end
+
+  pub fn pumped(shard: Shard) :: Shard do
+    var lanes = shard.lanes
+
+    if (shard.phase != :leaving and not shard.holds) do
+      handed(&lanes, shard)
+    end
+    let _ = marked(shard.plan.delivered, Lanes.delivered(lanes))
+
+    %Shard{shard | lanes: lanes}
+  end
+
+  fn handed(inout lanes: Lanes(Work), shard: Shard) :: :ok do
+    case Lanes.take(&lanes) do
+      nil -> :ok
+
+      {lane, work} ->
+        worked(shard, lane, work)
+        handed(&lanes, shard)
+    end
+  end
+
+  fn marked(counter: Counter, seq: Int) :: Int, do: Counter.add(counter, seq - Counter.value(counter))
+
+  # A process per event, so that a failure stays isolated.
+  fn worked(shard: Shard, lane: String, work: Work) :: :ok do
+    let me = shard.me
+    let bytes = work.bytes
+    let dispatch = work.dispatch
+    let hear = case work.nonce do
+      nil -> shard.plan.hear
+      nonce -> Searches.hearer(shard.searches, nonce)
+    end
+    let worker = spawn fn -> hear(dispatch) end
+
+    Processes.monitor(worker, me, fn _, why ->
+      {:msg, {:done, lane, bytes, if (why == :normal or why == :noproc), do: nil, else: "#{why}"}}
+    end)
+  end
+
+  pub fn done(shard: Shard, lane: String, bytes: Int, failed: Bool) :: Shard do
+    var lanes = shard.lanes
+
+    Lanes.finish(&lanes, lane, bytes)
+    pumped(%Shard{shard | lanes: lanes, searches: answered_for(shard.searches, lane, failed)})
+  end
+
+  fn answered_for(searches: Searches, lane: String, failed: Bool) :: Searches do
+    let start = String.byte_size(members)
+
+    if (String.starts_with?(lane, members)) do
+      Searches.done(searches, String.slice(lane, start, String.byte_size(lane) - start), failed)
+    else
+      searches
+    end
+  end
+end

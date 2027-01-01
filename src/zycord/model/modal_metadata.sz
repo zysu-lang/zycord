@@ -1,0 +1,55 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod ModalMetadata do
+  pub struct
+    id: Id(Interaction),
+    kind: InteractionType = :modal_submit,
+    user: User? = nil,
+    authorizing_integration_owners: %{String => Id(Entity)},
+    original_response_message_id: Id(Message)? = nil,
+    triggering_interaction_metadata: TriggerMetadata
+end
+
+impl Decode, for: ModalMetadata do
+  pub fn decode(inout d) do
+    var one = %ModalMetadata{
+      id: Id.of(0),
+      authorizing_integration_owners: Map.new(),
+      triggering_interaction_metadata: {:other, :null}
+    }
+    var walk = Walk.start(
+      &d,
+      "ModalMetadata",
+      [
+        "id",
+        "type",
+        "user",
+        "authorizing_integration_owners",
+        "original_response_message_id",
+        "triggering_interaction_metadata"
+      ],
+      41
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ModalMetadata, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.kind = InteractionType.of(Walk.int(&walk, &d))
+        2 -> one.user = Walk.maybe(&walk, &d)
+        3 -> one.authorizing_integration_owners = Walk.value(&walk, &d, one.authorizing_integration_owners)
+        4 -> one.original_response_message_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        _ -> one.triggering_interaction_metadata = Walk.value(&walk, &d, one.triggering_interaction_metadata)
+      end
+    end
+    :ok
+  end
+end

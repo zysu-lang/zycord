@@ -1,0 +1,34 @@
+from std.text import { Json }
+from std.codec import { Decode }
+from std.net.http import { Http, HttpResponse }
+
+# The types that an answer can be read as.
+protocol Readable do
+  fn read(type self, response: HttpResponse, empty: Request.Empty) :: Result(self, RestError)
+end
+
+impl Readable, for: t when t: Decode do
+  pub fn read(type self, response, empty) do
+    let nothing = Binary.size(response.body) == 0
+    let body = cond do
+      empty == :maybe and nothing -> Binary.from_string("null")
+      empty == :list and Binary.to_string(response.body) == "null" -> Binary.from_string("[]")
+      true -> response.body
+    end
+
+    case Json.decode(t, body) do
+      {:ok, value} -> {:ok, value}
+      {:error, why} -> {:error, {:unreadable, why}}
+    end
+  end
+end
+
+impl Readable, for: Done do
+  pub fn read(type self, _response, _empty), do: {:ok, :done}
+end
+
+impl Readable, for: Download do
+  pub fn read(type self, response, _empty) do
+    {:ok, %Download{media: Http.response_field(response, "content-type"), bytes: response.body}}
+  end
+end

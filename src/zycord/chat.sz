@@ -1,0 +1,254 @@
+from std.text import { Json }
+from zycord.components import { Sealing }
+from zycord.rest import { Done, Messages, Payload, Percent, Request, Rest, Upload, Users }
+from zycord.model import {
+  Channel,
+  Emoji,
+  GuildChannel,
+  Id,
+  Message,
+  NewDirectChannel,
+  NewMessage,
+  Reference,
+  Thread,
+  User
+}
+
+# Sends messages that are not the answer to an interaction. Everything goes through `Rest.ask`.
+#
+#   Chat.send(rest, event.message.channel_id, "Welcome!")
+#   Chat.send(rest, member, embed)                        # a direct message
+mod Chat do
+  # `to`: a channel, thread, person or webhook, or its id. Discord refuses direct messages to people who closed theirs.
+  #
+  # `what`: a String, Embed, Answer or NewMessage. Mentions notify nobody unless it says so.
+  pub fn send(rest: Rest, to: Id(Channel), what: w) :: Rest.Answer(Message) when w: Written do
+    in_channel(rest, to, nil, Written.message(what))
+  end
+
+  pub fn send(rest: Rest, to: GuildChannel, what: w) :: Rest.Answer(Message) when w: Written do
+    Chat.send(rest, to.id, what)
+  end
+
+  pub fn send(rest: Rest, to: Thread, what: w) :: Rest.Answer(Message) when w: Written, do: Chat.send(rest, to.id, what)
+
+  pub fn send(rest: Rest, to: User, what: w) :: Rest.Answer(Message) when w: Written, do: Chat.send(rest, to.id, what)
+
+  pub fn send(rest: Rest, to: Member, what: w) :: Rest.Answer(Message) when w: Written do
+    Chat.send(rest, to.user.id, what)
+  end
+
+  pub fn send(rest: Rest, to: Id(User), what: w) :: Rest.Answer(Message) when w: Written do
+    case Rest.ask(rest, Users.create_dm(%NewDirectChannel{recipient_id: to})) do
+      {:ok, {:direct_channel, channel}} -> Chat.send(rest, channel.id, what)
+      {:ok, _} -> {:error, {:unwritable, "Discord opened no conversation with this person"}}
+      {:error, why} -> {:error, why}
+    end
+  end
+
+  pub fn send(rest: Rest, to: Hook, what: w) :: Rest.Answer(Message) when w: Written do
+    with {:ok, ready} <- ready(rest, Written.message(what), fn value -> value end) do
+      let {body, files} = ready
+
+      let request: Request(Message) = %Request{
+        method: "POST",
+        route: "/webhooks/{webhook_id}/{webhook_token}",
+        path: "/webhooks/#{Id.show(to.id)}/#{Percent.encoded(to.token)}",
+        query: [{"wait", "true"}, {"with_components", "true"}],
+        body: Payload.with_files(body, files),
+        open: true
+      }
+
+      Rest.ask(rest, request)
+    end
+  end
+
+  # As a reply, without notifying the author.
+  pub fn reply(rest: Rest, message: Message, what: w) :: Rest.Answer(Message) when w: Written do
+    in_channel(rest, message.channel_id, message.id, Written.message(what))
+  end
+
+  fn in_channel(
+    rest: Rest,
+    channel: Id(Channel),
+    under: Id(Message)?,
+    written: Result({NewMessage, [Upload]}, String)
+  ) :: Rest.Answer(Message) do
+    # Still sends it if that message is gone.
+    let reference = if (under == nil), do: nil, else: %Reference{message_id: under, fail_if_not_exists: false}
+    let point = fn message: NewMessage ->
+      if (reference == nil), do: message, else: %NewMessage{message | message_reference: reference}
+    end
+
+    with {:ok, ready} <- ready(rest, written, point) do
+      let {body, files} = ready
+
+      let request: Request(Message) = %Request{
+        method: "POST",
+        route: "/channels/{channel_id}/messages",
+        path: "/channels/#{Id.show(channel)}/messages",
+        body: Payload.with_files(body, files)
+      }
+
+      Rest.ask(rest, request)
+    end
+  end
+
+  fn ready(
+    rest: Rest,
+    written: Result({NewMessage, [Upload]}, String),
+    change: (NewMessage) -> NewMessage
+  ) :: Rest.Answer({Json.Value, [Upload]}) do
+    let sealed = with {:ok, given} <- written, {:ok, value} <- value(change, given), {:ok, body} <- seal(rest, value) do
+      let {_, files} = given
+
+      {:ok, {body, files}}
+    end
+
+    case sealed do
+      {:ok, done} -> {:ok, done}
+      {:error, why} -> {:error, {:unwritable, why}}
+    end
+  end
+
+  fn value(change: (NewMessage) -> NewMessage, given: {NewMessage, [Upload]}) :: Result(Json.Value, String) do
+    let {message, _} = given
+
+    with {:ok, text} <- Json.encode(change(message)) do
+      case Json.decode(Json.Value, text) do
+        {:ok, value} -> {:ok, value}
+        {:error, _} -> {:error, "it cannot be written"}
+      end
+    end
+  end
+
+  fn seal(rest: Rest, value: Json.Value) :: Result(Json.Value, String), do: Sealing.ready(rest.seal, value)
+
+  # Replaces text, embeds and buttons of a message of the bot. Files stay.
+  pub fn edit(rest: Rest, message: Message, what: w) :: Rest.Answer(Message) when w: Written do
+    edit(rest, message.channel_id, message.id, what)
+  end
+
+  pub fn edit(
+    rest: Rest,
+    channel: Id(Channel),
+    message: Id(Message),
+    what: w
+  ) :: Rest.Answer(Message) when w: Written do
+    with {:ok, ready} <- ready(rest, Written.message(what), fn value -> value end) do
+      let {body, files} = ready
+
+      let request: Request(Message) = %Request{
+        method: "PATCH",
+        route: "/channels/{channel_id}/messages/{message_id}",
+        path: "/channels/#{Id.show(channel)}/messages/#{Id.show(message)}",
+        body: Payload.with_files(emptied(body), files)
+      }
+
+      Rest.ask(rest, request)
+    end
+  end
+
+  fn emptied(body: Json.Value) :: Json.Value do
+    case body do
+      {:object, fields} ->
+        let blank = [{"content", :null}, {"embeds", {:array, []}}, {"components", {:array, []}}]
+        let missing = List.filter(blank, fn one ->
+          let {name, _} = one
+
+          not Map.has?(fields, name)
+        end)
+
+        {:object, Map.from_pairs(Map.pairs(fields) ++ missing)}
+
+      other -> other
+    end
+  end
+
+  pub fn delete(rest: Rest, message: Message) :: Rest.Answer(Done), do: delete(rest, message.channel_id, message.id)
+
+  pub fn delete(rest: Rest, channel: Id(Channel), message: Id(Message)) :: Rest.Answer(Done) do
+    Rest.ask(rest, Messages.delete_message(channel, message))
+  end
+
+  # "👍", or an Emoji of a server.
+  pub fn react(rest: Rest, message: Message, emoji: String) :: Rest.Answer(Done) do
+    Rest.ask(rest, Messages.add_my_message_reaction(message.channel_id, message.id, emoji))
+  end
+
+  pub fn react(rest: Rest, message: Message, emoji: Emoji) :: Rest.Answer(Done) do
+    let id = emoji.id
+    let name = if (emoji.name == nil), do: "_", else: "#{emoji.name}"
+
+    react(rest, message, if (id == nil), do: name, else: "#{name}:#{Id.show(id)}")
+  end
+
+  pub fn pin(rest: Rest, message: Message, reason: String? = nil) :: Rest.Answer(Done) do
+    Rest.ask(rest, Messages.create_pin(message.channel_id, message.id, reason: reason))
+  end
+
+  pub fn unpin(rest: Rest, message: Message, reason: String? = nil) :: Rest.Answer(Done) do
+    Rest.ask(rest, Messages.delete_pin(message.channel_id, message.id, reason: reason))
+  end
+
+  # Walks back from the last message, folding with `step`, which returns {:more, value} or {:enough, value}. Fetches
+  # pages of 100 as needed, up to `most` messages.
+  #
+  #   Chat.history(rest, channel, 1000, 0, fn message, count ->
+  #     if (message.author.id == who), do: {:more, count + 1}, else: {:more, count}
+  #   end)
+  pub fn history(
+    rest: Rest,
+    channel: Id(Channel),
+    most: Int,
+    start: a,
+    step: (Message, a) -> {:more, a} | {:enough, a}
+  ) :: Rest.Answer(a) do
+    paged(rest, channel, nil, most, start, step)
+  end
+
+  fn paged(
+    rest: Rest,
+    channel: Id(Channel),
+    before: Id(Message)?,
+    left: Int,
+    value: a,
+    step: (Message, a) -> {:more, a} | {:enough, a}
+  ) :: Rest.Answer(a) do
+    if (left <= 0) do
+      {:ok, value}
+    else
+      let size = Int.min(left, 100)
+
+      case Rest.ask(rest, Messages.list_messages(channel, before_id: before, limit: size)) do
+        {:error, why} -> {:error, why}
+
+        {:ok, page} ->
+          case seen(page, value, step) do
+            {:enough, done} -> {:ok, done}
+
+            {:more, next} ->
+              let last = List.last(page)
+
+              if (last == nil or List.length(page) < size) do
+                {:ok, next}
+              else
+                paged(rest, channel, last.id, left - List.length(page), next, step)
+              end
+          end
+      end
+    end
+  end
+
+  fn seen(page: [Message], value: a, step: (Message, a) -> {:more, a} | {:enough, a}) :: {:more, a} | {:enough, a} do
+    case page do
+      [] -> {:more, value}
+
+      [first | rest] ->
+        case step(first, value) do
+          {:enough, done} -> {:enough, done}
+          {:more, next} -> seen(rest, next, step)
+        end
+    end
+  end
+end

@@ -1,0 +1,15 @@
+from std.codec import { Decode }
+from std.time import { Timestamptz }
+from zycord.model import { Channel, Guild, Id }
+
+mod ChannelPinsUpdate do
+  pub struct
+    guild_id: Id(Guild)? = nil,
+    channel_id: Id(Channel),
+    last_pin_timestamp: Timestamptz? = nil
+  derive Decode
+end
+
+impl GatewayEvent, for: ChannelPinsUpdate do
+  pub fn name(type self), do: :channel_pins_update
+end

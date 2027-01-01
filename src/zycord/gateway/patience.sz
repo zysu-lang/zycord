@@ -1,0 +1,23 @@
+from std.os import { Random }
+
+# Exponential backoff with jitter: none after the first failure, and then half fixed and half random, so that shards do
+# not reconnect together.
+mod Patience do
+  pub fn wait_ms(failures: Int, first: Int, most: Int) :: Int do
+    if (failures <= 0) do
+      0
+    else
+      let half = Int.min(first * (1 <<< Int.min(failures - 1, 16)), most) / 2
+
+      half + below(half)
+    end
+  end
+
+  # Random, from 0 to `limit - 1`.
+  pub fn below(limit: Int) :: Int do
+    case Random.below_bytes(4) do
+      nil -> limit / 2
+      drawn -> Int.rem(drawn, Int.max(limit, 1))
+    end
+  end
+end

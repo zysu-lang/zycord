@@ -1,0 +1,26 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod UserCollectibles do
+  pub struct nameplate: UserNameplate?
+end
+
+impl Decode, for: UserCollectibles do
+  pub fn decode(inout d) do
+    var one = %UserCollectibles{nameplate: nil}
+    var walk = Walk.start(&d, "UserCollectibles", ["nameplate"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: UserCollectibles, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.nameplate = Walk.maybe(&walk, &d)
+    end
+    :ok
+  end
+end

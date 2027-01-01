@@ -1,0 +1,17 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+
+mod InviteToCreate do
+  pub type InviteToCreate = {:group_invite, NewGroupInvite} | {:invite, NewInvite} | {:other, Json.Value}
+end
+
+impl Encode, for: InviteToCreate do
+  pub fn encode(value, inout e) do
+    case value do
+      {:group_invite, one} -> Encode.encode(one, &e)
+      {:invite, one} -> Encode.encode(one, &e)
+      {:other, one} -> Encode.encode(one, &e)
+    end
+  end
+end

@@ -1,0 +1,14 @@
+from std.codec import { Decode }
+from zycord.model import { ModerationRule, Tagged, Tagged }
+
+mod AutoModerationRuleDelete do
+  pub struct rule: ModerationRule
+end
+
+impl Decode, for: AutoModerationRuleDelete do
+  pub fn decode(inout d), do: Tagged.wrapped(&d, fn rule: ModerationRule -> %AutoModerationRuleDelete{rule: rule} end)
+end
+
+impl GatewayEvent, for: AutoModerationRuleDelete do
+  pub fn name(type self), do: :auto_moderation_rule_delete
+end

@@ -1,0 +1,10 @@
+# The shard and session that something came from.
+mod Stamp do
+  pub struct
+    count: Int = 1,
+    shard: Int = 0,
+    session: Int = 0
+
+  # Guild 0, for none, belongs to the first shard.
+  pub fn has?(stamp: Stamp, guild: Int) :: Bool, do: Int.rem(guild >>> 22, Int.max(stamp.count, 1)) == stamp.shard
+end

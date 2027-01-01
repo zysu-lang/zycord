@@ -1,0 +1,41 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod ProvisionalTokenRequestByBot do
+  pub struct @json(omit_nil: true)
+    provisional_user_id: Id(User)? = nil,
+    external_user_id: String,
+    @json(omit_nil: true)
+    preferred_global_name: String? = nil
+  derive Encode
+end
+
+impl Decode, for: ProvisionalTokenRequestByBot do
+  pub fn decode(inout d) do
+    var one = %ProvisionalTokenRequestByBot{external_user_id: ""}
+    var walk = Walk.start(
+      &d,
+      "ProvisionalTokenRequestByBot",
+      ["provisional_user_id", "external_user_id", "preferred_global_name"],
+      2
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ProvisionalTokenRequestByBot, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.provisional_user_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        1 -> one.external_user_id = Walk.text(&walk, &d)
+        _ -> one.preferred_global_name = Walk.maybe_text(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

@@ -1,0 +1,82 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.time import { Timestamptz }
+from std.codec import { Decode, Decoder }
+
+mod MessageEmbed do
+  pub struct
+    kind: String,
+    url: String? = nil,
+    title: String? = nil,
+    description: String? = nil,
+    color: Int? = nil,
+    timestamp: Timestamptz? = nil,
+    fields: [MessageEmbedField]? = nil,
+    author: MessageEmbedAuthor? = nil,
+    provider: MessageEmbedProvider? = nil,
+    image: MessageEmbedImage? = nil,
+    thumbnail: MessageEmbedImage? = nil,
+    video: MessageEmbedVideo? = nil,
+    audio: MessageEmbedAudio? = nil,
+    footer: MessageEmbedFooter? = nil,
+    flags: Flags(EmbedFlag)? = nil,
+    components: [SentContainer]? = nil
+end
+
+impl Decode, for: MessageEmbed do
+  pub fn decode(inout d) do
+    var one = %MessageEmbed{kind: ""}
+    var walk = Walk.start(
+      &d,
+      "MessageEmbed",
+      [
+        "type",
+        "url",
+        "title",
+        "description",
+        "color",
+        "timestamp",
+        "fields",
+        "author",
+        "provider",
+        "image",
+        "thumbnail",
+        "video",
+        "audio",
+        "footer",
+        "flags",
+        "components"
+      ],
+      1
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: MessageEmbed, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = Walk.text(&walk, &d)
+        1 -> one.url = Walk.maybe_text(&walk, &d)
+        2 -> one.title = Walk.maybe_text(&walk, &d)
+        3 -> one.description = Walk.maybe_text(&walk, &d)
+        4 -> one.color = Walk.maybe_int(&walk, &d)
+        5 -> one.timestamp = Walk.maybe(&walk, &d)
+        6 -> one.fields = Walk.maybe(&walk, &d)
+        7 -> one.author = Walk.maybe(&walk, &d)
+        8 -> one.provider = Walk.maybe(&walk, &d)
+        9 -> one.image = Walk.maybe(&walk, &d)
+        10 -> one.thumbnail = Walk.maybe(&walk, &d)
+        11 -> one.video = Walk.maybe(&walk, &d)
+        12 -> one.audio = Walk.maybe(&walk, &d)
+        13 -> one.footer = Walk.maybe(&walk, &d)
+        14 -> one.flags = Walk.maybe(&walk, &d)
+        _ -> one.components = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

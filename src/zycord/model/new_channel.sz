@@ -1,0 +1,109 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewChannel do
+  pub struct @json(name: "type", omit_nil: true)
+    kind: ChannelType? = nil,
+    name: String,
+    @json(omit_nil: true)
+    position: Int? = nil,
+    @json(omit_nil: true)
+    topic: String? = nil,
+    @json(omit_nil: true)
+    bitrate: Int? = nil,
+    @json(omit_nil: true)
+    user_limit: Int? = nil,
+    @json(omit_nil: true)
+    nsfw: Bool? = nil,
+    @json(omit_nil: true)
+    rate_limit_per_user: Int? = nil,
+    @json(omit_nil: true)
+    parent_id: Id(Channel)? = nil,
+    @json(omit_nil: true)
+    permission_overwrites: [NewOverwrite]? = nil,
+    @json(omit_nil: true)
+    rtc_region: String? = nil,
+    @json(omit_nil: true)
+    video_quality_mode: VideoQualityModes? = nil,
+    @json(omit_nil: true)
+    default_auto_archive_duration: ThreadAutoArchiveDuration? = nil,
+    @json(omit_nil: true)
+    default_reaction_emoji: NewDefaultReaction? = nil,
+    @json(omit_nil: true)
+    default_thread_rate_limit_per_user: Int? = nil,
+    @json(omit_nil: true)
+    default_sort_order: ThreadSortOrder? = nil,
+    @json(omit_nil: true)
+    default_forum_layout: ForumLayout? = nil,
+    @json(omit_nil: true)
+    default_tag_setting: ThreadSearchTagSetting? = nil,
+    @json(omit_nil: true)
+    available_tags: [NewForumTag]? = nil
+  derive Encode
+end
+
+impl Decode, for: NewChannel do
+  pub fn decode(inout d) do
+    var one = %NewChannel{name: ""}
+    var walk = Walk.start(
+      &d,
+      "NewChannel",
+      [
+        "type",
+        "name",
+        "position",
+        "topic",
+        "bitrate",
+        "user_limit",
+        "nsfw",
+        "rate_limit_per_user",
+        "parent_id",
+        "permission_overwrites",
+        "rtc_region",
+        "video_quality_mode",
+        "default_auto_archive_duration",
+        "default_reaction_emoji",
+        "default_thread_rate_limit_per_user",
+        "default_sort_order",
+        "default_forum_layout",
+        "default_tag_setting",
+        "available_tags"
+      ],
+      2
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewChannel, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = Walk.maybe(&walk, &d)
+        1 -> one.name = Walk.text(&walk, &d)
+        2 -> one.position = Walk.maybe_int(&walk, &d)
+        3 -> one.topic = Walk.maybe_text(&walk, &d)
+        4 -> one.bitrate = Walk.maybe_int(&walk, &d)
+        5 -> one.user_limit = Walk.maybe_int(&walk, &d)
+        6 -> one.nsfw = Walk.maybe_bool(&walk, &d)
+        7 -> one.rate_limit_per_user = Walk.maybe_int(&walk, &d)
+        8 -> one.parent_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        9 -> one.permission_overwrites = Walk.maybe(&walk, &d)
+        10 -> one.rtc_region = Walk.maybe_text(&walk, &d)
+        11 -> one.video_quality_mode = Walk.maybe(&walk, &d)
+        12 -> one.default_auto_archive_duration = Walk.maybe(&walk, &d)
+        13 -> one.default_reaction_emoji = Walk.maybe(&walk, &d)
+        14 -> one.default_thread_rate_limit_per_user = Walk.maybe_int(&walk, &d)
+        15 -> one.default_sort_order = Walk.maybe(&walk, &d)
+        16 -> one.default_forum_layout = Walk.maybe(&walk, &d)
+        17 -> one.default_tag_setting = Walk.maybe(&walk, &d)
+        _ -> one.available_tags = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

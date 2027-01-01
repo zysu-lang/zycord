@@ -1,0 +1,73 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.time import { Timestamptz }
+from std.codec import { Decode, Decoder }
+
+mod JoinRequest do
+  pub struct
+    id: Id(JoinRequest),
+    created_at: Timestamptz,
+    reviewed_at: Timestamptz?,
+    application_status: JoinRequestApplicationStatus?,
+    # Only when rejected.
+    rejection_reason: String?,
+    guild_id: Id(Guild),
+    user_id: Id(User),
+    user: User? = nil,
+    form_responses: [FormAnswer]? = nil,
+    actioned_by_user: User? = nil
+end
+
+impl Decode, for: JoinRequest do
+  pub fn decode(inout d) do
+    var one = %JoinRequest{
+      id: Id.of(0),
+      created_at: Timestamptz.from_unix_ms(0),
+      reviewed_at: nil,
+      application_status: nil,
+      rejection_reason: nil,
+      guild_id: Id.of(0),
+      user_id: Id.of(0)
+    }
+    var walk = Walk.start(
+      &d,
+      "JoinRequest",
+      [
+        "id",
+        "created_at",
+        "reviewed_at",
+        "application_status",
+        "rejection_reason",
+        "guild_id",
+        "user_id",
+        "user",
+        "form_responses",
+        "actioned_by_user"
+      ],
+      99
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: JoinRequest, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.created_at = Walk.value(&walk, &d, one.created_at)
+        2 -> one.reviewed_at = Walk.maybe(&walk, &d)
+        3 -> one.application_status = Walk.maybe(&walk, &d)
+        4 -> one.rejection_reason = Walk.maybe_text(&walk, &d)
+        5 -> one.guild_id = %Id{number: Walk.id(&walk, &d)}
+        6 -> one.user_id = %Id{number: Walk.id(&walk, &d)}
+        7 -> one.user = Walk.maybe(&walk, &d)
+        8 -> one.form_responses = Walk.maybe(&walk, &d)
+        _ -> one.actioned_by_user = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

@@ -1,0 +1,70 @@
+from std.compile.annotations import { TypeName }
+
+# The input for each field type. Also used at compile time.
+mod FormKind do
+  pub type Thing = :user | :role | :channel | :mentionable | :file
+
+  pub type FormKind =
+    | :text
+    | :int
+    | :float
+    | :bool
+    | {:one, Thing}
+    | {:some, Thing}
+    | {:pick, String}
+    | {:picks, String}
+
+  pub compile fn of(name: TypeName) :: FormKind? do
+    case name do
+      {:optional, inner} -> of(inner)
+      {:list, inner} -> listed(inner)
+      {:simple, "String"} -> :text
+      {:simple, "Int"} -> :int
+      {:simple, "Float"} -> :float
+      {:simple, "Bool"} -> :bool
+      {:named, full} -> named(full)
+      _ -> nil
+    end
+  end
+
+  compile fn named(full: String) :: FormKind? do
+    case thing(full) do
+      nil -> {:pick, full}
+      found -> {:one, found}
+    end
+  end
+
+  compile fn listed(inner: TypeName) :: FormKind? do
+    case inner do
+      {:named, full} ->
+        case thing(full) do
+          nil -> {:picks, full}
+          found -> {:some, found}
+        end
+
+      _ -> nil
+    end
+  end
+
+  pub compile fn thing(full: String) :: Thing? do
+    case full do
+      "zycord.model.User" -> :user
+      "zycord.model.Role" -> :role
+      "zycord.model.GuildChannel" -> :channel
+      "zycord.model.Attachment" -> :file
+      "zycord.Mentionable.Mentionable" -> :mentionable
+      _ -> nil
+    end
+  end
+
+  # The key in `resolved`.
+  pub fn place(thing: Thing) :: String do
+    case thing do
+      :user -> "users"
+      :role -> "roles"
+      :channel -> "channels"
+      :file -> "attachments"
+      :mentionable -> "users"
+    end
+  end
+end

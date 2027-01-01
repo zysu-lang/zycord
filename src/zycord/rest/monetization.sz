@@ -1,0 +1,126 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from zycord.model import { Application, Entitlement, Guild, Id, NewEntitlement, Sku, Subscription, User }
+
+mod Monetization do
+  pub fn get_entitlements(
+    application_id: Id(Application),
+    user_id: Id(User)? = nil,
+    sku_ids: [Id(Sku)] = [],
+    guild_id: Id(Guild)? = nil,
+    before_id: Id(Entitlement)? = nil,
+    after_id: Id(Entitlement)? = nil,
+    limit: Int? = nil,
+    exclude_ended: Bool? = nil,
+    exclude_deleted: Bool? = nil,
+    only_active: Bool? = nil
+  ) :: Request([Entitlement]) do
+    %Request{
+      method: "GET",
+      route: "/applications/{application_id}/entitlements",
+      path: "/applications/#{Id.show(application_id)}/entitlements",
+      query: List.flatten(
+        [
+          Query.id("user_id", user_id),
+          Query.ids("sku_ids", sku_ids),
+          Query.id("guild_id", guild_id),
+          Query.id("before", before_id),
+          Query.id("after", after_id),
+          Query.number("limit", limit),
+          Query.flag("exclude_ended", exclude_ended),
+          Query.flag("exclude_deleted", exclude_deleted),
+          Query.flag("only_active", only_active)
+        ]
+      )
+    }
+  end
+
+  pub fn create_entitlement(application_id: Id(Application), body: NewEntitlement) :: Request(Entitlement) do
+    %Request{
+      method: "POST",
+      route: "/applications/{application_id}/entitlements",
+      path: "/applications/#{Id.show(application_id)}/entitlements",
+      body: Payload.json(body)
+    }
+  end
+
+  pub fn get_entitlement(application_id: Id(Application), entitlement_id: Id(Entitlement)) :: Request(Entitlement) do
+    %Request{
+      method: "GET",
+      route: "/applications/{application_id}/entitlements/{entitlement_id}",
+      path: "/applications/#{Id.show(application_id)}/entitlements/#{Id.show(entitlement_id)}"
+    }
+  end
+
+  pub fn delete_entitlement(application_id: Id(Application), entitlement_id: Id(Entitlement)) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/applications/{application_id}/entitlements/{entitlement_id}",
+      path: "/applications/#{Id.show(application_id)}/entitlements/#{Id.show(entitlement_id)}"
+    }
+  end
+
+  pub fn consume_entitlement(application_id: Id(Application), entitlement_id: Id(Entitlement)) :: Request(Done) do
+    %Request{
+      method: "POST",
+      route: "/applications/{application_id}/entitlements/{entitlement_id}/consume",
+      path: "/applications/#{Id.show(application_id)}/entitlements/#{Id.show(entitlement_id)}/consume"
+    }
+  end
+
+  pub fn get_sku_subscriptions(
+    sku_id: Id(Sku),
+    before_id: Id(Subscription)? = nil,
+    after_id: Id(Subscription)? = nil,
+    limit: Int? = nil,
+    user_id: Id(User)? = nil
+  ) :: Request([Subscription]) do
+    %Request{
+      method: "GET",
+      route: "/skus/{sku_id}/subscriptions",
+      path: "/skus/#{Id.show(sku_id)}/subscriptions",
+      query: List.flatten(
+        [
+          Query.id("before", before_id),
+          Query.id("after", after_id),
+          Query.number("limit", limit),
+          Query.id("user_id", user_id)
+        ]
+      )
+    }
+  end
+
+  pub fn get_sku_subscription(
+    sku_id: Id(Sku),
+    subscription_id: Id(Subscription),
+    user_id: Id(User)? = nil
+  ) :: Request(Subscription) do
+    %Request{
+      method: "GET",
+      route: "/skus/{sku_id}/subscriptions/{subscription_id}",
+      path: "/skus/#{Id.show(sku_id)}/subscriptions/#{Id.show(subscription_id)}",
+      query: List.flatten([Query.id("user_id", user_id)])
+    }
+  end
+
+  pub fn get_current_user_application_entitlements(
+    application_id: Id(Application),
+    sku_ids: [Id(Sku)] = [],
+    exclude_consumed: Bool? = nil
+  ) :: Request([Entitlement]) do
+    %Request{
+      method: "GET",
+      route: "/users/@me/applications/{application_id}/entitlements",
+      path: "/users/@me/applications/#{Id.show(application_id)}/entitlements",
+      query: List.flatten([Query.ids("sku_ids", sku_ids), Query.flag("exclude_consumed", exclude_consumed)]),
+      of_user: true
+    }
+  end
+
+  pub fn list_skus(application_id: Id(Application)) :: Request([Sku]) do
+    %Request{
+      method: "GET",
+      route: "/applications/{application_id}/skus",
+      path: "/applications/#{Id.show(application_id)}/skus"
+    }
+  end
+end

@@ -1,0 +1,43 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod ProvisionalTokenRequest do
+  pub struct
+    client_id: Id(Application),
+    @json(omit_nil: true)
+    hidden client_secret: String? = nil,
+    hidden external_auth_token: String,
+    external_auth_type: ApplicationIdentityProviderAuthType
+  derive Encode
+end
+
+impl Decode, for: ProvisionalTokenRequest do
+  pub fn decode(inout d) do
+    var one = %ProvisionalTokenRequest{client_id: Id.of(0), external_auth_token: "", external_auth_type: {:unknown, ""}}
+    var walk = Walk.start(
+      &d,
+      "ProvisionalTokenRequest",
+      ["client_id", "client_secret", "external_auth_token", "external_auth_type"],
+      13
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ProvisionalTokenRequest, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.client_id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.client_secret = Walk.maybe_text(&walk, &d)
+        2 -> one.external_auth_token = Walk.text(&walk, &d)
+        _ -> one.external_auth_type = ApplicationIdentityProviderAuthType.of(Walk.text(&walk, &d))
+      end
+    end
+    :ok
+  end
+end

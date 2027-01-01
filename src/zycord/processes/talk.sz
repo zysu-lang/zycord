@@ -1,0 +1,205 @@
+from std.text import { Json }
+from std.crypto import { Hmac }
+from zycord.rest import { Upload }
+from zycord.components import { Sealing }
+from zycord import { Answer, Outlet, Raw, Suggestion, Ticket }
+from zycord.model import { Flags, InteractionReply, MessageFlag, MessageReply, ModalReply, ReplyMessage, ReplyType }
+
+# One interaction being answered. Decides whether the next thing is the first answer, an edit or a new message.
+mod Talk do
+  pub struct
+    ticket: Ticket,
+    outlet: Outlet,
+    watch: Pid(Watch.Message),
+    hidden key: Hmac,
+    of_message: Bool,
+    of_form: Bool
+
+  pub fn say(talk: Talk, answer: Answer) :: Outlet.Sent do
+    let why = refused(talk, answer)
+
+    if (why != nil), do: {:error, why}, else: said(talk, answer, claimed(talk, :said))
+  end
+
+  fn refused(talk: Talk, answer: Answer) :: String? do
+    let fault = Answer.fault(answer)
+
+    case answer.place do
+      _ when fault != nil -> fault
+      :change when not talk.of_message -> "Answer.change is for a button or a menu, whose message can change"
+      {:modal, _} when talk.of_form -> "a form cannot open another form; answer with a button that opens it"
+      _ -> nil
+    end
+  end
+
+  # nil when the watcher is gone: the time is over.
+  fn claimed(talk: Talk, next: Watch.Stage) :: Watch.Stage? do
+    case try_call(talk.watch, fn asker -> {:claim, next, asker} end, timeout: 2000) do
+      {:ok, stage} -> stage
+      {:error, _} -> nil
+    end
+  end
+
+  fn said(talk: Talk, answer: Answer, stage: Watch.Stage?) :: Outlet.Sent do
+    let message = Answer.message(answer)
+
+    case {stage, answer.place} do
+      {nil, _} -> {:error, "its time was over"}
+
+      {:nothing, {:modal, modal}} -> first(talk, {:reply, %ModalReply{data: modal}}, [])
+
+      {before, {:modal, _}} ->
+        silent(talk, before, "a form can only be the first thing that is said, and never after a defer")
+
+      {:nothing, :message} ->
+        first(talk, {:message, %MessageReply{kind: :channel_message_with_source, data: message}}, answer.files)
+
+      {:nothing, :change} ->
+        first(talk, {:message, %MessageReply{kind: :update_message, data: message}}, answer.files)
+
+      # Replaces "thinking...", or the message of the button.
+      {:waiting, _} -> body(talk, :waiting, message, fn ready -> {:edit, ready, answer.files} end)
+
+      {before, :change} -> body(talk, before, message, fn ready -> {:edit, ready, answer.files} end)
+
+      {before, _} -> body(talk, before, message, fn ready -> {:follow, ready, answer.files} end)
+    end
+  end
+
+  # Nothing said yet, except "thinking...".
+  pub fn fresh?(talk: Talk) :: Bool do
+    case try_call(talk.watch, fn asker -> {:stage, asker} end, timeout: 2000) do
+      {:ok, :nothing} -> true
+      {:ok, :waiting} -> true
+      _ -> false
+    end
+  end
+
+  pub fn edit(talk: Talk, answer: Answer) :: Outlet.Sent do
+    let why = Answer.fault(answer)
+
+    if (why != nil) do
+      {:error, why}
+    else
+      case claimed(talk, :said) do
+        nil -> {:error, "its time was over"}
+        :nothing -> silent(talk, :nothing, "there is no answer to change yet")
+        before -> body(talk, before, Answer.message(answer), fn ready -> {:edit, ready, answer.files} end)
+      end
+    end
+  end
+
+  pub fn delete(talk: Talk) :: Outlet.Sent, do: Outlet.tell(talk.outlet, talk.ticket, :delete)
+
+  # Shows "thinking...", for up to 15 minutes.
+  pub fn defer(talk: Talk, only_you: Bool) :: Outlet.Sent do
+    let flags: [MessageFlag] = [:ephemeral]
+    let data = if (only_you), do: %ReplyMessage{flags: Flags.of(flags)}, else: nil
+
+    waited(talk, :waiting, :deferred_channel_message_with_source, data)
+  end
+
+  pub fn defer_change(talk: Talk) :: Outlet.Sent do
+    if (talk.of_message) do
+      waited(talk, :changing, :deferred_update_message, nil)
+    else
+      {:error, "Context.defer_change is for a button or a menu; write Context.defer"}
+    end
+  end
+
+  fn waited(talk: Talk, next: Watch.Stage, kind: ReplyType, data: ReplyMessage?) :: Outlet.Sent do
+    case claimed(talk, next) do
+      nil -> {:error, "its time was over"}
+      :nothing -> first(talk, {:message, %MessageReply{kind: kind, data: data}}, [])
+      before -> silent(talk, before, "something was already said, so there is nothing to defer")
+    end
+  end
+
+  # Nothing to say. For a button, acknowledges it.
+  pub fn quiet(talk: Talk) :: Outlet.Sent do
+    case claimed(talk, :said) do
+      nil -> {:error, "its time was over"}
+
+      :nothing when talk.of_message ->
+        first(talk, {:message, %MessageReply{kind: :deferred_update_message}}, [])
+
+      :nothing -> silent(talk, :nothing, "it said nothing, and the person sees that the app did not answer")
+
+      :waiting -> silent(talk, :waiting, "it said nothing after a defer, and the person still sees \"thinking...\"")
+
+      _ -> done(talk, :said, {:ok, :ok})
+    end
+  end
+
+  # It failed, so restore the previous stage.
+  fn silent(talk: Talk, stage: Watch.Stage, why: String) :: Outlet.Sent do
+    send talk.watch, {:back, stage}
+    {:error, why}
+  end
+
+  # Up to 25, with texts of 1 to 100 characters. Drops invalid ones, which would make Discord refuse them all.
+  pub fn lines(all: [Suggestion]) :: [Suggestion] do
+    List.take(List.filter(all, fn one -> fits?(one.name) and value_fits?(one.value) end), 25)
+  end
+
+  fn fits?(text: String) :: Bool do
+    let size = String.length(text)
+
+    size >= 1 and size <= 100
+  end
+
+  fn value_fits?(value: Json.Value) :: Bool do
+    case value do
+      {:text, text} -> fits?(text)
+      _ -> true
+    end
+  end
+
+  pub fn suggest(talk: Talk, all: [Suggestion]) :: Outlet.Sent do
+    let choices = List.map(all, fn one ->
+      Raw.object([{"name", {:text, copy one.name}}, {"value", one.value}])
+    end)
+    let data = Raw.object([{"choices", {:array, choices}}])
+
+    case claimed(talk, :said) do
+      :nothing ->
+        first(talk, {:other, Raw.object([{"type", {:int, 8}}, {"data", data}])}, [])
+
+      nil -> {:error, "its time was over"}
+
+      before -> silent(talk, before, "something was already said")
+    end
+  end
+
+  fn first(talk: Talk, said: InteractionReply, files: [Upload]) :: Outlet.Sent do
+    done(talk, :nothing, sealed(talk, Json.encode(said), fn ready -> {:first, ready, files} end))
+  end
+
+  fn body(talk: Talk, before: Watch.Stage, message: ReplyMessage, out: (Json.Value) -> Outlet.Out) :: Outlet.Sent do
+    done(talk, before, sealed(talk, Json.encode(message), out))
+  end
+
+  # Every claim must end here or in `silent`: the watcher waits for it.
+  fn done(talk: Talk, before: Watch.Stage, sent: Outlet.Sent) :: Outlet.Sent do
+    case sent do
+      {:ok, _} ->
+        send talk.watch, :went
+        sent
+
+      {:error, why} -> silent(talk, before, why)
+    end
+  end
+
+  fn sealed(talk: Talk, written: Result(String, String), out: (Json.Value) -> Outlet.Out) :: Outlet.Sent do
+    with {:ok, text} <- written, {:ok, value} <- read(text), {:ok, ready} <- Sealing.ready(talk.key, value) do
+      Outlet.tell(talk.outlet, talk.ticket, out(ready))
+    end
+  end
+
+  fn read(text: String) :: Result(Json.Value, String) do
+    case Json.decode(Json.Value, text) do
+      {:ok, value} -> {:ok, value}
+      {:error, _} -> {:error, "it cannot be written"}
+    end
+  end
+end

@@ -1,0 +1,187 @@
+# Who may start a session: one shard per bucket every 5 seconds, lower groups first, within the daily limit. Times are
+# in ms and passed in.
+mod Turns do
+  pub struct Waiter do
+    key: String
+    shard: Int
+  end
+
+  # Until when it is held, or when the next turn may come.
+  pub struct Bucket do
+    holder: Waiter? = nil
+    until: Int = 0
+    opens_at: Int = 0
+  end
+
+  pub struct Coming do
+    waiter: Waiter
+    until: Int
+  end
+
+  pub struct
+    concurrency: Int,
+    pause: Int,
+    # Longest time to hold a turn in silence.
+    hold: Int,
+    waiting: [Waiter] = [],
+    # Shards about to ask, and until when to expect them: higher groups wait for them.
+    coming: [Coming] = [],
+    buckets: %{String => Bucket} = %{},
+    # Sessions left, the daily total, and the time of the reset.
+    remaining: Int,
+    total: Int,
+    resets_at: Int,
+    spare: Int
+
+  pub fn ask(turns: Turns, waiter: Waiter) :: Turns do
+    let others = List.filter(turns.waiting, fn one -> one.key != waiter.key end)
+
+    %Turns{
+      turns | waiting: List.sort_by([waiter | others], fn one -> one.shard end),
+      coming: without(turns.coming, waiter.key)
+    }
+  end
+
+  pub fn expect(turns: Turns, waiter: Waiter, now: Int) :: Turns do
+    let coming = %Coming{waiter: waiter, until: now + turns.hold}
+
+    %Turns{turns | coming: [coming | without(turns.coming, waiter.key)]}
+  end
+
+  pub fn unexpected(turns: Turns, key: String) :: Turns do
+    %Turns{turns | coming: without(turns.coming, key)}
+  end
+
+  fn without(coming: [Coming], key: String) :: [Coming] do
+    List.filter(coming, fn one -> one.waiter.key != key end)
+  end
+
+  pub fn leave(turns: Turns, key: String) :: Turns do
+    %Turns{
+      turns | waiting: List.filter(turns.waiting, fn one -> one.key != key end),
+      buckets: Map.map_values(turns.buckets, fn bucket -> if (holds?(bucket, key)), do: %Bucket{}, else: bucket end)
+    }
+  end
+
+  # Extends a turn while an external source decides.
+  pub fn until(turns: Turns, key: String, at: Int) :: Turns do
+    %Turns{turns | buckets: Map.map_values(turns.buckets, fn bucket ->
+      if (holds?(bucket, key)), do: %Bucket{bucket | until: at}, else: bucket
+    end)}
+  end
+
+  # Still holds its turn, and there are enough sessions.
+  pub fn holds?(turns: Turns, key: String) :: Bool do
+    turns.remaining - holders(turns) >= turns.spare and
+      List.any?(Map.values(turns.buckets), fn bucket -> holds?(bucket, key) end)
+  end
+
+  # It identified: the next of its bucket must pause.
+  pub fn used(turns: Turns, key: String, now: Int) :: Turns do
+    let opens_at = now + turns.pause
+
+    %Turns{
+      turns | remaining: turns.remaining - 1,
+      buckets: Map.map_values(turns.buckets, fn bucket ->
+        if (holds?(bucket, key)), do: %Bucket{opens_at: opens_at}, else: bucket
+      end)
+    }
+  end
+
+  fn holds?(bucket: Bucket, key: String) :: Bool do
+    case bucket.holder do
+      nil -> false
+      holder -> holder.key == key
+    end
+  end
+
+  pub fn given(turns: Turns, now: Int) :: {Turns, [Waiter]} do
+    let ready = freed(renewed(turns, now), now)
+    let first = group(ready)
+
+    List.reduce(ready.waiting, {ready, []}, fn waiter, so_far ->
+      let {left, chosen} = so_far
+      let place = bucket_key(left, waiter)
+      let bucket = found(left, place)
+
+      if (open?(left, bucket, now) and first == waiter.shard / left.concurrency) do
+        {
+          %Turns{
+            left | waiting: List.filter(left.waiting, fn one -> one.key != waiter.key end),
+            buckets: Map.put(copy left.buckets, place, %Bucket{holder: waiter, until: now + left.hold})
+          },
+          [waiter | chosen]
+        }
+      else
+        so_far
+      end
+    end)
+  end
+
+  # Takes back turns held for too long.
+  fn freed(turns: Turns, now: Int) :: Turns do
+    %Turns{
+      turns | coming: List.filter(turns.coming, fn one -> now < one.until end),
+      buckets: Map.map_values(turns.buckets, fn bucket ->
+        if (bucket.holder != nil and now >= bucket.until), do: %Bucket{}, else: bucket
+      end)
+    }
+  end
+
+  fn renewed(turns: Turns, now: Int) :: Turns do
+    if (now < turns.resets_at) do
+      turns
+    else
+      %Turns{turns | remaining: turns.total, resets_at: now + 86400000}
+    end
+  end
+
+  fn bucket_key(turns: Turns, waiter: Waiter) :: String, do: "#{Int.rem(waiter.shard, turns.concurrency)}"
+
+  fn found(turns: Turns, place: String) :: Bucket do
+    case Map.get(turns.buckets, place) do
+      nil -> %Bucket{}
+      bucket -> bucket
+    end
+  end
+
+  fn open?(turns: Turns, bucket: Bucket, now: Int) :: Bool do
+    bucket.holder == nil and now >= bucket.opens_at and turns.remaining - holders(turns) > turns.spare
+  end
+
+  fn holders(turns: Turns) :: Int, do: List.count(Map.values(turns.buckets), fn bucket -> bucket.holder != nil end)
+
+  # The lowest group with a shard waiting, expected or holding. Later groups wait for it.
+  fn group(turns: Turns) :: Int do
+    let held = List.flat_map(Map.values(turns.buckets), fn bucket ->
+      case bucket.holder do
+        nil -> []
+        holder -> [holder.shard]
+      end
+    end)
+
+    let coming = List.map(turns.coming, fn one -> one.waiter.shard end)
+
+    case List.min(List.map(turns.waiting, fn one -> one.shard end) ++ held ++ coming) do
+      nil -> 0
+      shard -> shard / turns.concurrency
+    end
+  end
+
+  pub fn next_at(turns: Turns, now: Int) :: Int? do
+    if (turns.waiting == []) do
+      nil
+    else
+      let over = turns.remaining - holders(turns) <= turns.spare
+      let buckets = List.map(Map.values(turns.buckets), fn bucket -> Int.max(bucket.until, bucket.opens_at) end)
+      let times = buckets ++ List.map(turns.coming, fn one -> one.until end)
+      let coming = List.filter(times, fn at -> at > now end)
+
+      if (over), do: turns.resets_at, else: List.min(coming ++ [turns.resets_at])
+    end
+  end
+
+  pub fn over_for(turns: Turns, now: Int) :: Int? do
+    if (turns.remaining > turns.spare or now >= turns.resets_at), do: nil, else: turns.resets_at - now
+  end
+end

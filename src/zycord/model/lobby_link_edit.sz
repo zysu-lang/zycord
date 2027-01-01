@@ -1,0 +1,9 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+
+mod LobbyLinkEdit do
+  pub struct @json(omit_nil: true)
+    channel_id: Change(Id(Channel))? = nil
+  derive Encode
+end

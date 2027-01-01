@@ -1,0 +1,26 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod ApplicationIdentities do
+  pub struct identities: [ApplicationIdentity]
+end
+
+impl Decode, for: ApplicationIdentities do
+  pub fn decode(inout d) do
+    var one = %ApplicationIdentities{identities: []}
+    var walk = Walk.start(&d, "ApplicationIdentities", ["identities"], 1)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ApplicationIdentities, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.identities = Walk.value(&walk, &d, one.identities)
+    end
+    :ok
+  end
+end

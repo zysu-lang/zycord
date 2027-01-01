@@ -1,0 +1,447 @@
+from std.io import { Log }
+from std.time import { Timestamptz }
+from std.os import { Clock, Counter }
+from zycord.gateway import { Dispatch }
+from zycord.gateway.events import { Presence }
+from zycord.rest import { Channels, Members, Messages, Rest, RestError, Roles, Users }
+from zycord.model import {
+  Channel,
+  Emoji,
+  Flags,
+  Guild,
+  GuildChannel,
+  GuildSticker,
+  Id,
+  Intent,
+  Member,
+  Message,
+  OwnUser,
+  Permission,
+  Role,
+  Sticker,
+  Thread,
+  User,
+  VoiceState
+}
+
+# What the bot knows about its servers without asking Discord. Events update it before any function hears them.
+#
+#   case Cache.get(cache, channel_id) do
+#     {:guild_channel, channel} -> ...
+#     _ -> ...
+#   end
+#
+# `get` returns only fresh things. `look` tells {:fresh, x} from {:stale, x}, which may have changed while the
+# connection was lost, and :absent. Neither uses the network; `get_or_ask` does.
+#
+# To combine several things of a server, as channels and roles, take a `View`: all of it is from the same moment.
+mod Cache do
+  pub struct
+    find: (Question) -> Question.Found,
+    change: (Dispatch) -> Before,
+    asker: Pid(Asker.Asked),
+    closed: Counter,
+    kinds: [Kinds.Kind],
+    keepers: Keepers? = nil
+
+  pub fn open(kinds: [Kinds.Kind], options: CacheOptions) :: Cache do
+    let say = options.say
+    let keepers = Keepers.open(kinds, options, if (say == nil), do: fn line: String -> Log.info(line) end, else: say)
+
+    %Cache{of(keepers, kinds, asked_ms: options.asked_ms) | keepers: keepers}
+  end
+
+  pub fn of(store: s, kinds: [Kinds.Kind], asked_ms: Int = 5000) :: Cache when s: CacheStore do
+    %Cache{
+      find: fn question -> CacheStore.find(store, question) end,
+      change: fn dispatch -> CacheStore.change(store, dispatch) end,
+      asker: Asker.start(asked_ms),
+      closed: Counter.new(),
+      kinds: kinds
+    }
+  end
+
+  pub fn close(cache: Cache) :: :ok do
+    let keepers = cache.keepers
+
+    let _ = Counter.add(cache.closed, 1)
+
+    if (keepers != nil), do: Keepers.close(keepers)
+    send cache.asker, :close
+    :ok
+  end
+
+  # Fails when a kind would go stale unnoticed, because an intent is missing.
+  pub fn kinds(asked: [Kinds.Kind], intents: [Intent]) :: Result([Kinds.Kind], [String]) do
+    let faults = List.flat_map(asked, fn kind ->
+      let missing = Kinds.missing(kind, intents)
+
+      if (missing == []), do: [], else: ["cache: cannot keep #{kind}: #{Notice.lacking(missing)}"]
+    end)
+
+    if (faults == []), do: {:ok, List.uniq(asked)}, else: {:error, faults}
+  end
+
+  pub fn kinds_of(intents: [Intent]) :: [Kinds.Kind] do
+    List.filter(Kinds.all(), fn kind -> Kinds.missing(kind, intents) == [] end)
+  end
+
+  # Applies an event, or a part of `Shards.member_parts`. Returns what was there before.
+  pub fn change(cache: Cache, dispatch: Dispatch) :: Before do
+    let change = cache.change
+
+    change(dispatch)
+  end
+
+  fn asked(cache: Cache, question: Question) :: Question.Found do
+    let find = cache.find
+
+    find(question)
+  end
+
+  pub fn look_view(cache: Cache, guild: Id(Guild)) :: Look(View), do: view_of(cache, Key.of(guild))
+
+  pub fn view(cache: Cache, guild: Id(Guild)) :: View?, do: Look.fresh(look_view(cache, guild))
+
+  fn view_of(cache: Cache, key: Int) :: Look(View), do: viewed(asked(cache, {:view, key}))
+
+  fn viewed(found: Question.Found) :: Look(View) do
+    case found do
+      {:view, [view | _]} -> if (View.fresh?(view)), do: {:fresh, view}, else: {:stale, view}
+      _ -> :absent
+    end
+  end
+
+  fn place(cache: Cache, key: Int) :: Look(View), do: viewed(asked(cache, {:view_with, key}))
+
+  fn inside(look: Look(View), take: (View) -> t?) :: Look(t) do
+    case look do
+      {:fresh, view} -> Look.of(take(view), true)
+      {:stale, view} -> Look.of(take(view), false)
+      :absent -> :absent
+    end
+  end
+
+  pub fn look(cache: Cache, id: Id(Guild)) :: Look(Guild) do
+    inside(view_of(cache, Key.of(id)), fn view -> View.guild(view) end)
+  end
+
+  pub fn look(cache: Cache, id: Id(Channel)) :: Look(Channel) do
+    inside(place(cache, Key.of(id)), fn view -> channel_in(view, id) end)
+  end
+
+  fn channel_in(view: View, id: Id(Channel)) :: Channel? do
+    let channel = View.channel(view, id)
+
+    if (channel != nil) do
+      {:guild_channel, channel}
+    else
+      let thread = View.thread(view, id)
+
+      if (thread == nil), do: nil, else: {:thread, thread}
+    end
+  end
+
+  pub fn look(cache: Cache, id: Id(Role)) :: Look(Role) do
+    inside(place(cache, Key.of(id)), fn view -> View.role(view, id) end)
+  end
+
+  pub fn look(cache: Cache, id: Id(Emoji)) :: Look(Emoji) do
+    inside(place(cache, Key.of(id)), fn view -> View.emoji(view, id) end)
+  end
+
+  pub fn look(cache: Cache, id: Id(Sticker)) :: Look(GuildSticker) do
+    inside(place(cache, Key.of(id)), fn view -> View.sticker(view, id) end)
+  end
+
+  pub fn look(cache: Cache, id: Id(User)) :: Look(User) do
+    case asked(cache, {:homes, Key.of(id)}) do
+      {:homes, guilds} -> known(cache, guilds, id, :absent)
+      _ -> :absent
+    end
+  end
+
+  fn known(cache: Cache, guilds: [Int], id: Id(User), sink best: Look(User)) :: Look(User) do
+    case guilds do
+      [] -> best
+
+      [guild | rest] ->
+        case asked(cache, {:member, guild, Key.of(id)}) do
+          {:member, [view | _], thing} ->
+            let user = Thing.user(thing)
+
+            if (user != nil and View.fresh?(view)) do
+              {:fresh, user}
+            else
+              known(cache, rest, id, if (user == nil), do: best, else: {:stale, user})
+            end
+
+          _ -> known(cache, rest, id, best)
+        end
+    end
+  end
+
+  pub fn look(cache: Cache, id: Id(Message)) :: Look(Message) do
+    case asked(cache, {:message, Key.of(id)}) do
+      {:message, thing, fresh} ->
+        let {message, faults} = Thing.message_and_faults(thing)
+        let keepers = cache.keepers
+
+        if (keepers != nil), do: Keepers.left_out(keepers, "MESSAGE_CREATE", "", faults)
+        Look.of(message, fresh)
+
+      _ -> :absent
+    end
+  end
+
+  pub fn look(cache: Cache, guild: Id(Guild), user: Id(User)) :: Look(Member) do
+    case asked(cache, {:member, Key.of(guild), Key.of(user)}) do
+      {:member, [view | _], thing} -> Look.of(View.member(view, thing), View.fresh?(view))
+      _ -> :absent
+    end
+  end
+
+  pub fn get(cache: Cache, id: Id(Guild)) :: Guild?, do: Look.fresh(look(cache, id))
+
+  pub fn get(cache: Cache, id: Id(Channel)) :: Channel?, do: Look.fresh(look(cache, id))
+
+  pub fn get(cache: Cache, id: Id(Role)) :: Role?, do: Look.fresh(look(cache, id))
+
+  pub fn get(cache: Cache, id: Id(Emoji)) :: Emoji?, do: Look.fresh(look(cache, id))
+
+  pub fn get(cache: Cache, id: Id(Sticker)) :: GuildSticker?, do: Look.fresh(look(cache, id))
+
+  pub fn get(cache: Cache, id: Id(User)) :: User?, do: Look.fresh(look(cache, id))
+
+  pub fn get(cache: Cache, id: Id(Message)) :: Message?, do: Look.fresh(look(cache, id))
+
+  pub fn get(cache: Cache, guild: Id(Guild), user: Id(User)) :: Member?, do: Look.fresh(look(cache, guild, user))
+
+  pub fn channel(cache: Cache, id: Id(Channel)) :: GuildChannel? do
+    case get(cache, id) do
+      {:guild_channel, channel} -> channel
+      _ -> nil
+    end
+  end
+
+  pub fn thread(cache: Cache, id: Id(Channel)) :: Thread? do
+    case get(cache, id) do
+      {:thread, thread} -> thread
+      _ -> nil
+    end
+  end
+
+  # Only those in the cache, maybe not all: see `View.member_count`.
+  pub fn members(cache: Cache, guild: Id(Guild)) :: Look([Member]) do
+    case asked(cache, {:members, Key.of(guild)}) do
+      {:members, [view | _], some} ->
+        let all = List.flat_map(View.things(view, some), fn thing ->
+          let member = View.member(view, thing)
+
+          if (member == nil), do: [], else: [member]
+        end)
+
+        if (View.fresh?(view)), do: {:fresh, all}, else: {:stale, all}
+
+      _ -> :absent
+    end
+  end
+
+  # :absent also when offline.
+  pub fn presence(cache: Cache, guild: Id(Guild), user: Id(User)) :: Look(Presence) do
+    case asked(cache, {:presence, Key.of(guild), Key.of(user)}) do
+      {:presence, [view | _], thing} -> Look.of(Thing.presence(thing), View.fresh?(view))
+      _ -> :absent
+    end
+  end
+
+  pub fn voice(cache: Cache, guild: Id(Guild), user: Id(User)) :: Look(VoiceState) do
+    inside(view_of(cache, Key.of(guild)), fn view -> View.voice(view, user) end)
+  end
+
+  pub fn me(cache: Cache) :: OwnUser? do
+    case asked(cache, :me) do
+      {:me, user} -> user
+      _ -> nil
+    end
+  end
+
+  # Effective permissions in a channel or thread: roles, overwrites and timeout. :absent when it cannot be known: the
+  # person or the server is not cached, the bot cannot see the channel, or nobody said whether they are in this private
+  # thread.
+  pub fn permissions(cache: Cache, channel: Id(Channel), user: Id(User)) :: Look(Flags(Permission)) do
+    case asked(cache, {:member_at, Key.of(channel), Key.of(user)}) do
+      {:member, [view | _], thing} -> Look.of(Rights.of_channel(view, thing, Key.of(channel), now()), View.fresh?(view))
+      _ -> :absent
+    end
+  end
+
+  # Faster when the server is known: one process instead of two.
+  pub fn permissions(cache: Cache, guild: Id(Guild), channel: Id(Channel), user: Id(User)) :: Look(Flags(Permission)) do
+    case asked(cache, {:member, Key.of(guild), Key.of(user)}) do
+      {:member, [view | _], thing} -> Look.of(Rights.of_channel(view, thing, Key.of(channel), now()), View.fresh?(view))
+      _ -> :absent
+    end
+  end
+
+  pub fn permissions_in(cache: Cache, guild: Id(Guild), user: Id(User)) :: Look(Flags(Permission)) do
+    case asked(cache, {:member, Key.of(guild), Key.of(user)}) do
+      {:member, [view | _], thing} -> Look.of(Rights.of_server(view, thing, now()), View.fresh?(view))
+      _ -> :absent
+    end
+  end
+
+  fn now() :: Timestamptz, do: Timestamptz.from_unix_ms(Clock.now_ms())
+
+  # From the cache, or from Discord. Simultaneous calls share one request, and the answer is reused for `asked_ms`, also
+  # when it does not exist.
+  pub fn get_or_ask(cache: Cache, rest: Rest, id: Id(Channel)) :: Rest.Answer(Channel) do
+    let here = get(cache, id)
+
+    if (here != nil) do
+      {:ok, here}
+    else
+      let got = sought(cache, "channel #{Id.show(id)}", fn ->
+        case Rest.ask(rest, Channels.get_channel(id)) do
+          {:ok, channel} -> {:channel, [channel]}
+          {:error, why} -> {:failed, why}
+        end
+      end)
+
+      case got do
+        {:channel, [channel | _]} -> {:ok, channel}
+        other -> {:error, failure(other)}
+      end
+    end
+  end
+
+  pub fn get_or_ask(cache: Cache, rest: Rest, id: Id(User)) :: Rest.Answer(User) do
+    let here = get(cache, id)
+
+    if (here != nil) do
+      {:ok, here}
+    else
+      let got = sought(cache, "user #{Id.show(id)}", fn ->
+        case Rest.ask(rest, Users.get_user(id)) do
+          {:ok, user} -> {:user, [user]}
+          {:error, why} -> {:failed, why}
+        end
+      end)
+
+      case got do
+        {:user, [user | _]} -> {:ok, user}
+        other -> {:error, failure(other)}
+      end
+    end
+  end
+
+  pub fn get_or_ask(cache: Cache, rest: Rest, guild: Id(Guild), id: Id(User)) :: Rest.Answer(Member) do
+    let here = get(cache, guild, id)
+
+    if (here != nil) do
+      {:ok, here}
+    else
+      let got = sought(cache, "member #{Id.show(guild)} #{Id.show(id)}", fn ->
+        case Rest.ask(rest, Members.get_guild_member(guild, id)) do
+          {:ok, member} -> {:member, [member]}
+          {:error, why} -> {:failed, why}
+        end
+      end)
+
+      case got do
+        {:member, [member | _]} -> {:ok, member}
+        other -> {:error, failure(other)}
+      end
+    end
+  end
+
+  pub fn get_or_ask(cache: Cache, rest: Rest, guild: Id(Guild), id: Id(Role)) :: Rest.Answer(Role) do
+    let view = view(cache, guild)
+    let here = if (view == nil), do: nil, else: View.role(view, id)
+
+    if (here != nil) do
+      {:ok, here}
+    else
+      let got = sought(cache, "role #{Id.show(guild)} #{Id.show(id)}", fn ->
+        case Rest.ask(rest, Roles.get_guild_role(guild, id)) do
+          {:ok, role} -> {:role, [role]}
+          {:error, why} -> {:failed, why}
+        end
+      end)
+
+      case got do
+        {:role, [role | _]} -> {:ok, role}
+        other -> {:error, failure(other)}
+      end
+    end
+  end
+
+  pub fn get_or_ask(cache: Cache, rest: Rest, channel: Id(Channel), id: Id(Message)) :: Rest.Answer(Message) do
+    let here = get(cache, id)
+
+    if (here != nil and here.channel_id == channel) do
+      {:ok, here}
+    else
+      let got = sought(cache, "message #{Id.show(channel)} #{Id.show(id)}", fn ->
+        case Rest.ask(rest, Messages.get_message(channel, id)) do
+          {:ok, message} -> {:message, [message]}
+          {:error, why} -> {:failed, why}
+        end
+      end)
+
+      case got do
+        {:message, [message | _]} -> {:ok, message}
+        other -> {:error, failure(other)}
+      end
+    end
+  end
+
+  # If the shared process died, each caller asks for itself.
+  fn sought(cache: Cache, key: String, ask: () -> Asker.Got) :: Asker.Got do
+    let got = Asker.ask(cache.asker, key, ask)
+
+    case got do
+      {:failed, :closed} when Counter.value(cache.closed) == 0 -> ask()
+      _ -> got
+    end
+  end
+
+  fn failure(got: Asker.Got) :: RestError do
+    case got do
+      {:failed, why} -> why
+      _ -> :closed
+    end
+  end
+
+  # "2 servers, 40 channels, with 90 KB of data; the whole program takes 20 MB". The last number comes from the system,
+  # and is the one to size a machine with.
+  pub fn show(cache: Cache) :: String do
+    let numbers = numbers(cache)
+    let program = if (numbers.octets == 0), do: nil, else: ProgramMemory.octets()
+    let said = CacheNumbers.show(numbers)
+
+    if (said == "nothing" or program == nil) do
+      said
+    else
+      "#{said}; the whole program takes #{CacheNumbers.size(program)}"
+    end
+  end
+
+  pub fn numbers(cache: Cache) :: CacheNumbers, do: counted(cache, 0, %CacheNumbers{})
+
+  fn counted(cache: Cache, at: Int, numbers: CacheNumbers) :: CacheNumbers do
+    case asked(cache, {:part, at}) do
+      {:part, homes, part} -> counted(cache, at + 1, CacheNumbers.plus(numbers, homes, part))
+      _ -> numbers
+    end
+  end
+
+  pub fn views(cache: Cache) :: [View], do: all_views(cache, 0, [])
+
+  fn all_views(cache: Cache, at: Int, sink before: [View]) :: [View] do
+    case asked(cache, {:part, at}) do
+      {:part, homes, _} -> all_views(cache, at + 1, List.flat_map(homes, fn home -> home.view end) ++ before)
+      _ -> before
+    end
+  end
+end

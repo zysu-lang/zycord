@@ -1,0 +1,32 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.time import { Timestamptz }
+from std.codec import { Decode, Decoder }
+
+mod Incidents do
+  pub struct
+    invites_disabled_until: Timestamptz?,
+    dms_disabled_until: Timestamptz?
+end
+
+impl Decode, for: Incidents do
+  pub fn decode(inout d) do
+    var one = %Incidents{invites_disabled_until: nil, dms_disabled_until: nil}
+    var walk = Walk.start(&d, "Incidents", ["invites_disabled_until", "dms_disabled_until"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: Incidents, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.invites_disabled_until = Walk.maybe(&walk, &d)
+        _ -> one.dms_disabled_until = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

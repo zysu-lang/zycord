@@ -1,0 +1,36 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Encode }
+
+mod ModalPart do
+  pub type ModalPart =
+    | {:action_row, ModalActionRow}
+    | {:label, Label}
+    | {:text_display, ModalTextDisplay}
+    | {:other, Json.Value}
+end
+
+impl Encode, for: ModalPart do
+  pub fn encode(value, inout e) do
+    case value do
+      {:action_row, one} -> Encode.encode(one, &e)
+      {:label, one} -> Encode.encode(one, &e)
+      {:text_display, one} -> Encode.encode(one, &e)
+      {:other, one} -> Encode.encode(one, &e)
+    end
+  end
+end
+
+impl Decode, for: ModalPart do
+  pub fn decode(inout d) do
+    var ahead = d
+
+    case Tagged.number(&ahead, "type") do
+      {:error, e} -> {:error, e}
+      {:ok, 1} -> Tagged.wrapped(&d, fn one: ModalActionRow -> {:action_row, one} end)
+      {:ok, 18} -> Tagged.wrapped(&d, fn one: Label -> {:label, one} end)
+      {:ok, 10} -> Tagged.wrapped(&d, fn one: ModalTextDisplay -> {:text_display, one} end)
+      {:ok, _} -> Tagged.wrapped(&d, fn one: Json.Value -> {:other, one} end)
+    end
+  end
+end

@@ -1,0 +1,14 @@
+from std.codec import { Decode }
+from zycord.model import { Application, Guild, Id, Integration }
+
+mod IntegrationDelete do
+  pub struct
+    id: Id(Integration),
+    guild_id: Id(Guild),
+    application_id: Id(Application)? = nil
+  derive Decode
+end
+
+impl GatewayEvent, for: IntegrationDelete do
+  pub fn name(type self), do: :integration_delete
+end

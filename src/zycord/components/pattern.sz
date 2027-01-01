@@ -1,0 +1,102 @@
+from std.compile.annotations import { Implied }
+
+# The pattern of a component: "vote:{poll}:{choice}".
+mod Pattern do
+  pub type Part = {:text, String} | {:value, String}
+
+  pub struct
+    text: String,
+    parts: [Part]
+
+  pub compile fn read(text: String) :: Result(Pattern, String) do
+    let parts = List.map(String.split(text, ":"), fn piece -> part(piece) end)
+    let names = named(parts)
+
+    cond do
+      text == "" ->
+        {:error, "a custom_id needs a name, as in \"vote:{poll}\""}
+
+      not begins_with_text?(parts) ->
+        {:error, "\"#{text}\" has to begin with a name, as in \"vote:{poll}\""}
+
+      List.any?(parts, fn one -> bad?(one) end) ->
+        {
+          :error,
+          "\"#{text}\" has a piece that is not a text or {name}; a : goes between two pieces, and %, ~ and { go in none"
+        }
+
+      List.length(List.uniq(names)) != List.length(names) ->
+        {:error, "\"#{text}\" has a name twice"}
+
+      List.length(names) > 4 ->
+        {:error, "\"#{text}\" has more than 4 values; keep the rest in the bot, and put its number here"}
+
+      String.length(text) > 100 ->
+        {:error, "\"#{text}\" has #{String.length(text)} characters, and Discord takes 100 with the values in them"}
+
+      true ->
+        {:ok, %Pattern{text: text, parts: parts}}
+    end
+  end
+
+  pub compile fn implied(text: String) :: [Implied] do
+    let names = named(List.map(String.split(text, ":"), fn piece -> part(piece) end))
+    let good = List.filter(List.uniq(names), fn name -> not bad?({:value, name}) end)
+
+    List.map(good, fn name -> %Implied{param: name, key: "piece"} end)
+  end
+
+  pub compile fn named(parts: [Part]) :: [String] do
+    List.flat_map(parts, fn one ->
+      case one do
+        {:value, name} -> [name]
+        {:text, _} -> []
+      end
+    end)
+  end
+
+  compile fn part(piece: String) :: Part do
+    if (String.starts_with?(piece, "{") and String.ends_with?(piece, "}")) do
+      {:value, String.slice(piece, 1, String.byte_size(piece) - 2)}
+    else
+      {:text, piece}
+    end
+  end
+
+  compile fn begins_with_text?(parts: [Part]) :: Bool do
+    case parts do
+      [{:text, _} | _] -> true
+      _ -> false
+    end
+  end
+
+  compile fn bad?(part: Part) :: Bool do
+    let text = case part do
+      {:text, said} -> said
+      {:value, name} -> name
+    end
+
+    text == "" or List.any?(["{", "}", "%", "~", " "], fn sign -> String.contains?(text, sign) end)
+  end
+
+  pub fn values(pattern: Pattern, pieces: [String]) :: [{String, String}]?, do: matched(pattern.parts, pieces, [])
+
+  fn matched(parts: [Part], pieces: [String], sink found: [{String, String}]) :: [{String, String}]? do
+    case {parts, pieces} do
+      {[], []} -> List.reverse(found)
+      {[{:text, said} | others], [piece | rest]} when said == piece -> matched(others, rest, found)
+      {[{:value, name} | others], [piece | rest]} -> matched(others, rest, [{copy name, copy piece} | found])
+      _ -> nil
+    end
+  end
+
+  # Whether some text matches both.
+  pub fn meets?(a: Pattern, b: Pattern) :: Bool do
+    List.length(a.parts) == List.length(b.parts) and List.all?(List.zip(a.parts, b.parts), fn pair ->
+      case pair do
+        {{:text, one}, {:text, other}} -> one == other
+        _ -> true
+      end
+    end)
+  end
+end

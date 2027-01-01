@@ -1,0 +1,91 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.time import { Timestamptz }
+from std.codec import { Decode, Decoder }
+
+mod Attachment do
+  pub struct
+    id: Id(Attachment),
+    filename: String,
+    size: Int,
+    url: String,
+    proxy_url: String,
+    width: Int? = nil,
+    height: Int? = nil,
+    duration_secs: Float? = nil,
+    waveform: String? = nil,
+    description: String? = nil,
+    content_type: String? = nil,
+    ephemeral: Bool? = nil,
+    flags: Flags(AttachmentFlag)? = nil,
+    placeholder: String? = nil,
+    placeholder_version: Int? = nil,
+    title: String? = nil,
+    application: Application? = nil,
+    clip_created_at: Timestamptz? = nil,
+    clip_participants: [User]? = nil
+end
+
+impl Decode, for: Attachment do
+  pub fn decode(inout d) do
+    var one = %Attachment{id: Id.of(0), filename: "", size: 0, url: "", proxy_url: ""}
+    var walk = Walk.start(
+      &d,
+      "Attachment",
+      [
+        "id",
+        "filename",
+        "size",
+        "url",
+        "proxy_url",
+        "width",
+        "height",
+        "duration_secs",
+        "waveform",
+        "description",
+        "content_type",
+        "ephemeral",
+        "flags",
+        "placeholder",
+        "placeholder_version",
+        "title",
+        "application",
+        "clip_created_at",
+        "clip_participants"
+      ],
+      31
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: Attachment, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.filename = Walk.text(&walk, &d)
+        2 -> one.size = Walk.int(&walk, &d)
+        3 -> one.url = Walk.text(&walk, &d)
+        4 -> one.proxy_url = Walk.text(&walk, &d)
+        5 -> one.width = Walk.maybe_int(&walk, &d)
+        6 -> one.height = Walk.maybe_int(&walk, &d)
+        7 -> one.duration_secs = Walk.maybe(&walk, &d)
+        8 -> one.waveform = Walk.maybe_text(&walk, &d)
+        9 -> one.description = Walk.maybe_text(&walk, &d)
+        10 -> one.content_type = Walk.maybe_text(&walk, &d)
+        11 -> one.ephemeral = Walk.maybe_bool(&walk, &d)
+        12 -> one.flags = Walk.maybe(&walk, &d)
+        13 -> one.placeholder = Walk.maybe_text(&walk, &d)
+        14 -> one.placeholder_version = Walk.maybe_int(&walk, &d)
+        15 -> one.title = Walk.maybe_text(&walk, &d)
+        16 -> one.application = Walk.maybe(&walk, &d)
+        17 -> one.clip_created_at = Walk.maybe(&walk, &d)
+        _ -> one.clip_participants = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

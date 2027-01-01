@@ -1,0 +1,45 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod Thumbnail do
+  pub struct @json(name: "type")
+    kind: ComponentType = :thumbnail,
+    @json(omit_nil: true)
+    id: Int? = nil,
+    @json(omit_nil: true)
+    description: String? = nil,
+    @json(omit_nil: true)
+    spoiler: Bool? = nil,
+    @json(omit_nil: true)
+    size: ThumbnailSize? = nil,
+    media: MediaLink
+  derive Encode
+end
+
+impl Decode, for: Thumbnail do
+  pub fn decode(inout d) do
+    var one = %Thumbnail{media: %MediaLink{url: ""}}
+    var walk = Walk.start(&d, "Thumbnail", ["type", "id", "description", "spoiler", "size", "media"], 32)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: Thumbnail, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = ComponentType.of(Walk.int(&walk, &d))
+        1 -> one.id = Walk.maybe_int(&walk, &d)
+        2 -> one.description = Walk.maybe_text(&walk, &d)
+        3 -> one.spoiler = Walk.maybe_bool(&walk, &d)
+        4 -> one.size = Walk.maybe(&walk, &d)
+        _ -> one.media = Walk.value(&walk, &d, one.media)
+      end
+    end
+    :ok
+  end
+end

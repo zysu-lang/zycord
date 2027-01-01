@@ -1,0 +1,15 @@
+from std.os import { Counter }
+from std.os.GenServer import { Message }
+
+# What a shard starts from, also when restarted.
+mod Plan do
+  pub struct
+    place: Place,
+    config: GatewayConfig,
+    fleet: Pid(Message(FleetMessage)),
+    # Last delivered sequence. Outlives the shard.
+    delivered: Counter,
+    # Number of sessions. Outlives the shard.
+    sessions: Counter,
+    hear: (Dispatch) -> :ok
+end

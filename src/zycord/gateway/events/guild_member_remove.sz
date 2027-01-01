@@ -1,0 +1,13 @@
+from std.codec import { Decode }
+from zycord.model import { Guild, Id, User }
+
+mod GuildMemberRemove do
+  pub struct
+    guild_id: Id(Guild),
+    user: User
+  derive Decode
+end
+
+impl GatewayEvent, for: GuildMemberRemove do
+  pub fn name(type self), do: :guild_member_remove
+end

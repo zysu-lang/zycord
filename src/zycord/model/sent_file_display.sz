@@ -1,0 +1,39 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod SentFileDisplay do
+  pub struct
+    kind: ComponentType = :file,
+    id: Int? = nil,
+    file: SentMedia,
+    name: String? = nil,
+    size: Int? = nil,
+    spoiler: Bool? = nil
+end
+
+impl Decode, for: SentFileDisplay do
+  pub fn decode(inout d) do
+    var one = %SentFileDisplay{file: %SentMedia{id: Id.of(0), url: ""}}
+    var walk = Walk.start(&d, "SentFileDisplay", ["type", "id", "file", "name", "size", "spoiler"], 4)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: SentFileDisplay, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = ComponentType.of(Walk.int(&walk, &d))
+        1 -> one.id = Walk.maybe_int(&walk, &d)
+        2 -> one.file = Walk.value(&walk, &d, one.file)
+        3 -> one.name = Walk.maybe_text(&walk, &d)
+        4 -> one.size = Walk.maybe_int(&walk, &d)
+        _ -> one.spoiler = Walk.maybe_bool(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

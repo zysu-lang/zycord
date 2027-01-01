@@ -1,0 +1,292 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from zycord.model import {
+  Ban,
+  BulkBan,
+  Guild,
+  GuildPrune,
+  Id,
+  JoinRequest,
+  JoinRequestApplicationStatus,
+  JoinRequestDecision,
+  JoinRequestsList,
+  Member,
+  MemberEdit,
+  NewBan,
+  NewBulkBan,
+  NewMember,
+  NewPrune,
+  Nick,
+  OwnMember,
+  OwnMemberEdit,
+  OwnNickEdit,
+  Role,
+  SelfVoiceStateEdit,
+  User,
+  VoiceState,
+  VoiceStateEdit
+}
+
+mod Members do
+  pub fn list_guild_bans(
+    guild_id: Id(Guild),
+    limit: Int? = nil,
+    before_id: Id(User)? = nil,
+    after_id: Id(User)? = nil
+  ) :: Request([Ban]) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/bans",
+      path: "/guilds/#{Id.show(guild_id)}/bans",
+      query: List.flatten([Query.number("limit", limit), Query.id("before", before_id), Query.id("after", after_id)]),
+      empty: :list
+    }
+  end
+
+  pub fn get_guild_ban(guild_id: Id(Guild), user_id: Id(User)) :: Request(Ban) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/bans/{user_id}",
+      path: "/guilds/#{Id.show(guild_id)}/bans/#{Id.show(user_id)}"
+    }
+  end
+
+  pub fn ban_user_from_guild(
+    guild_id: Id(Guild),
+    user_id: Id(User),
+    body: NewBan,
+    reason: String? = nil
+  ) :: Request(Done) do
+    %Request{
+      method: "PUT",
+      route: "/guilds/{guild_id}/bans/{user_id}",
+      path: "/guilds/#{Id.show(guild_id)}/bans/#{Id.show(user_id)}",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn unban_user_from_guild(guild_id: Id(Guild), user_id: Id(User), reason: String? = nil) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/guilds/{guild_id}/bans/{user_id}",
+      path: "/guilds/#{Id.show(guild_id)}/bans/#{Id.show(user_id)}",
+      body: Payload.empty(),
+      reason: reason
+    }
+  end
+
+  pub fn bulk_ban_users_from_guild(guild_id: Id(Guild), body: NewBulkBan, reason: String? = nil) :: Request(BulkBan) do
+    %Request{
+      method: "POST",
+      route: "/guilds/{guild_id}/bulk-ban",
+      path: "/guilds/#{Id.show(guild_id)}/bulk-ban",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn list_guild_members(guild_id: Id(Guild), limit: Int? = nil, after_id: Id(User)? = nil) :: Request([Member]) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/members",
+      path: "/guilds/#{Id.show(guild_id)}/members",
+      query: List.flatten([Query.number("limit", limit), Query.id("after", after_id)])
+    }
+  end
+
+  pub fn update_my_guild_member(
+    guild_id: Id(Guild),
+    body: OwnMemberEdit,
+    reason: String? = nil
+  ) :: Request(OwnMember) do
+    %Request{
+      method: "PATCH",
+      route: "/guilds/{guild_id}/members/@me",
+      path: "/guilds/#{Id.show(guild_id)}/members/@me",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn search_guild_members(guild_id: Id(Guild), query: String, limit: Int? = nil) :: Request([Member]) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/members/search",
+      path: "/guilds/#{Id.show(guild_id)}/members/search",
+      query: List.flatten([Query.text("query", query), Query.number("limit", limit)])
+    }
+  end
+
+  pub fn get_guild_member(guild_id: Id(Guild), user_id: Id(User)) :: Request(Member) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/members/{user_id}",
+      path: "/guilds/#{Id.show(guild_id)}/members/#{Id.show(user_id)}"
+    }
+  end
+
+  pub fn add_guild_member(guild_id: Id(Guild), user_id: Id(User), body: NewMember) :: Request(Member?) do
+    %Request{
+      method: "PUT",
+      route: "/guilds/{guild_id}/members/{user_id}",
+      path: "/guilds/#{Id.show(guild_id)}/members/#{Id.show(user_id)}",
+      body: Payload.json(body),
+      empty: :maybe
+    }
+  end
+
+  pub fn update_guild_member(
+    guild_id: Id(Guild),
+    user_id: Id(User),
+    body: MemberEdit,
+    reason: String? = nil
+  ) :: Request(Member?) do
+    %Request{
+      method: "PATCH",
+      route: "/guilds/{guild_id}/members/{user_id}",
+      path: "/guilds/#{Id.show(guild_id)}/members/#{Id.show(user_id)}",
+      body: Payload.json(body),
+      reason: reason,
+      empty: :maybe
+    }
+  end
+
+  pub fn delete_guild_member(guild_id: Id(Guild), user_id: Id(User), reason: String? = nil) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/guilds/{guild_id}/members/{user_id}",
+      path: "/guilds/#{Id.show(guild_id)}/members/#{Id.show(user_id)}",
+      reason: reason
+    }
+  end
+
+  pub fn add_guild_member_role(
+    guild_id: Id(Guild),
+    user_id: Id(User),
+    role_id: Id(Role),
+    reason: String? = nil
+  ) :: Request(Done) do
+    %Request{
+      method: "PUT",
+      route: "/guilds/{guild_id}/members/{user_id}/roles/{role_id}",
+      path: "/guilds/#{Id.show(guild_id)}/members/#{Id.show(user_id)}/roles/#{Id.show(role_id)}",
+      reason: reason
+    }
+  end
+
+  pub fn delete_guild_member_role(
+    guild_id: Id(Guild),
+    user_id: Id(User),
+    role_id: Id(Role),
+    reason: String? = nil
+  ) :: Request(Done) do
+    %Request{
+      method: "DELETE",
+      route: "/guilds/{guild_id}/members/{user_id}/roles/{role_id}",
+      path: "/guilds/#{Id.show(guild_id)}/members/#{Id.show(user_id)}/roles/#{Id.show(role_id)}",
+      reason: reason
+    }
+  end
+
+  pub fn preview_prune_guild(
+    guild_id: Id(Guild),
+    days: Int? = nil,
+    include_roles: [Id(Role)] = []
+  ) :: Request(GuildPrune) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/prune",
+      path: "/guilds/#{Id.show(guild_id)}/prune",
+      query: List.flatten([Query.number("days", days), Query.ids("include_roles", include_roles)])
+    }
+  end
+
+  pub fn prune_guild(guild_id: Id(Guild), body: NewPrune, reason: String? = nil) :: Request(GuildPrune) do
+    %Request{
+      method: "POST",
+      route: "/guilds/{guild_id}/prune",
+      path: "/guilds/#{Id.show(guild_id)}/prune",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+
+  pub fn get_guild_join_requests(
+    guild_id: Id(Guild),
+    status: JoinRequestApplicationStatus? = nil,
+    limit: Int? = nil,
+    before_id: Id(JoinRequest)? = nil,
+    after_id: Id(JoinRequest)? = nil
+  ) :: Request(JoinRequestsList) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/requests",
+      path: "/guilds/#{Id.show(guild_id)}/requests",
+      query: List.flatten(
+        [
+          Query.shown("status", status, fn one -> "#{JoinRequestApplicationStatus.code(one)}" end),
+          Query.number("limit", limit),
+          Query.id("before", before_id),
+          Query.id("after", after_id)
+        ]
+      )
+    }
+  end
+
+  pub fn action_guild_join_request(
+    guild_id: Id(Guild),
+    request_id: Id(JoinRequest),
+    body: JoinRequestDecision
+  ) :: Request(JoinRequest) do
+    %Request{
+      method: "PATCH",
+      route: "/guilds/{guild_id}/requests/{request_id}",
+      path: "/guilds/#{Id.show(guild_id)}/requests/#{Id.show(request_id)}",
+      body: Payload.json(body)
+    }
+  end
+
+  pub fn get_self_voice_state(guild_id: Id(Guild)) :: Request(VoiceState) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/voice-states/@me",
+      path: "/guilds/#{Id.show(guild_id)}/voice-states/@me"
+    }
+  end
+
+  pub fn update_self_voice_state(guild_id: Id(Guild), body: SelfVoiceStateEdit) :: Request(Done) do
+    %Request{
+      method: "PATCH",
+      route: "/guilds/{guild_id}/voice-states/@me",
+      path: "/guilds/#{Id.show(guild_id)}/voice-states/@me",
+      body: Payload.json(body)
+    }
+  end
+
+  pub fn get_voice_state(guild_id: Id(Guild), user_id: Id(User)) :: Request(VoiceState) do
+    %Request{
+      method: "GET",
+      route: "/guilds/{guild_id}/voice-states/{user_id}",
+      path: "/guilds/#{Id.show(guild_id)}/voice-states/#{Id.show(user_id)}"
+    }
+  end
+
+  pub fn update_voice_state(guild_id: Id(Guild), user_id: Id(User), body: VoiceStateEdit) :: Request(Done) do
+    %Request{
+      method: "PATCH",
+      route: "/guilds/{guild_id}/voice-states/{user_id}",
+      path: "/guilds/#{Id.show(guild_id)}/voice-states/#{Id.show(user_id)}",
+      body: Payload.json(body)
+    }
+  end
+
+  pub fn update_my_guild_nick(guild_id: Id(Guild), body: OwnNickEdit, reason: String? = nil) :: Request(Nick) do
+    %Request{
+      method: "PATCH",
+      route: "/guilds/{guild_id}/members/@me/nick",
+      path: "/guilds/#{Id.show(guild_id)}/members/@me/nick",
+      body: Payload.json(body),
+      reason: reason
+    }
+  end
+end

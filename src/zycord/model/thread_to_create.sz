@@ -1,0 +1,17 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+
+mod ThreadToCreate do
+  pub type ThreadToCreate = {:forum_thread, NewForumThread} | {:thread, NewThread} | {:other, Json.Value}
+end
+
+impl Encode, for: ThreadToCreate do
+  pub fn encode(value, inout e) do
+    case value do
+      {:forum_thread, one} -> Encode.encode(one, &e)
+      {:thread, one} -> Encode.encode(one, &e)
+      {:other, one} -> Encode.encode(one, &e)
+    end
+  end
+end

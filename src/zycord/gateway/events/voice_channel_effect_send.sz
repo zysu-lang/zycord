@@ -1,0 +1,19 @@
+from std.codec import { Decode }
+from zycord.model import { Channel, Guild, Id, MessageReactionEmoji, SoundboardSound, User }
+
+mod VoiceChannelEffectSend do
+  pub struct
+    channel_id: Id(Channel),
+    guild_id: Id(Guild),
+    user_id: Id(User),
+    emoji: MessageReactionEmoji? = nil,
+    animation_type: Int? = nil,
+    animation_id: Int? = nil,
+    sound_id: Id(SoundboardSound)? = nil,
+    sound_volume: Float? = nil
+  derive Decode
+end
+
+impl GatewayEvent, for: VoiceChannelEffectSend do
+  pub fn name(type self), do: :voice_channel_effect_send
+end

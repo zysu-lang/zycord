@@ -1,0 +1,25 @@
+from std.codec import { Decode }
+from zycord.model import { Guild, Id, ThreadMember }
+
+mod ThreadMemberUpdate do
+  pub struct
+    member: ThreadMember,
+    guild_id: Id(Guild)
+
+  pub struct Extra do
+    guild_id: Id(Guild)
+    derive Decode
+  end
+end
+
+impl Decode, for: ThreadMemberUpdate do
+  pub fn decode(inout d) do
+    Both.read(&d, fn member: ThreadMember, extra: ThreadMemberUpdate.Extra ->
+      %ThreadMemberUpdate{member: member, guild_id: extra.guild_id}
+    end)
+  end
+end
+
+impl GatewayEvent, for: ThreadMemberUpdate do
+  pub fn name(type self), do: :thread_member_update
+end

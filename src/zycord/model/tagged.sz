@@ -1,0 +1,71 @@
+from std.codec import { Decode, DecodeError, Decoder }
+
+# Reads the tag of a union from any position in the object. Gets a copy of the decoder, so the value is then read from
+# its start.
+mod Tagged do
+  pub fn number(inout d: dec, key: String) :: Result(Int?, DecodeError) when dec: Decoder do
+    case found?(&d, key) do
+      {:error, e} -> {:error, e}
+
+      {:ok, there} ->
+        if (there and Decoder.kind(d) == :number) do
+          case Decoder.int(&d) do
+            {:ok, number} -> {:ok, number}
+            {:error, _} -> {:ok, nil}
+          end
+        else
+          {:ok, nil}
+        end
+    end
+  end
+
+  pub fn text(inout d: dec, key: String) :: Result(String?, DecodeError) when dec: Decoder do
+    case found?(&d, key) do
+      {:error, e} -> {:error, e}
+
+      {:ok, there} ->
+        if (there and Decoder.kind(d) == :string) do
+          case Decoder.string(&d) do
+            {:ok, text} -> {:ok, text}
+            {:error, e} -> {:error, e}
+          end
+        else
+          {:ok, nil}
+        end
+    end
+  end
+
+  pub fn wrapped(inout d: dec, wrap: (a) -> b) :: Result(b, DecodeError) when dec: Decoder, a: Decode do
+    let got: Result(a, DecodeError) = Decode.decode(&d)
+
+    case got do
+      {:ok, value} -> {:ok, wrap(value)}
+      {:error, e} -> {:error, e}
+    end
+  end
+
+  fn found?(inout d: dec, key: String) :: Result(Bool, DecodeError) when dec: Decoder do
+    case Decoder.begin_map(&d) do
+      {:ok, _} -> sought(&d, key)
+      {:error, e} -> {:error, e}
+    end
+  end
+
+  fn sought(inout d: dec, key: String) :: Result(Bool, DecodeError) when dec: Decoder do
+    case Decoder.next_key(&d) do
+      {:error, e} -> {:error, e}
+
+      {:ok, nil} -> {:ok, false}
+
+      {:ok, name} ->
+        if (name == key) do
+          {:ok, true}
+        else
+          case Decoder.skip_value(&d) do
+            {:ok, _} -> sought(&d, key)
+            {:error, e} -> {:error, e}
+          end
+        end
+    end
+  end
+end

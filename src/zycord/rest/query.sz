@@ -1,0 +1,44 @@
+from zycord.model import { Id }
+from std.time import { Timestamptz }
+
+# nil values are omitted, and lists repeat the name.
+mod Query do
+  pub type Pairs = [{String, String}]
+
+  pub fn text(name: String, value: String?) :: Pairs, do: shown(name, value, fn one -> one end)
+
+  pub fn texts(name: String, values: [String]) :: Pairs, do: each(name, values, fn one -> one end)
+
+  pub fn number(name: String, value: Int?) :: Pairs, do: shown(name, value, fn one -> "#{one}" end)
+
+  pub fn flag(name: String, value: Bool?) :: Pairs, do: shown(name, value, fn one -> "#{one}" end)
+
+  pub fn time(name: String, value: Timestamptz?) :: Pairs, do: shown(name, value, fn one -> Timestamptz.show(one) end)
+
+  pub fn id(name: String, value: Id(t)?) :: Pairs, do: shown(name, value, fn one -> Id.show(one) end)
+
+  pub fn ids(name: String, values: [Id(t)]) :: Pairs, do: each(name, values, fn one -> Id.show(one) end)
+
+  pub fn shown(name: String, value: t?, show: (t) -> String) :: Pairs do
+    case value do
+      nil -> []
+      one -> [{name, show(one)}]
+    end
+  end
+
+  pub fn each(name: String, values: [t], show: (t) -> String) :: Pairs do
+    List.map(values, fn one -> {name, show(one)} end)
+  end
+
+  pub fn written(pairs: Pairs) :: String do
+    let parts = List.map(pairs, fn pair -> written(pair) end)
+
+    if (parts == []), do: "", else: "?" <> String.join(parts, "&")
+  end
+
+  fn written(pair: {String, String}) :: String do
+    let {name, value} = pair
+
+    "#{Percent.encoded(name)}=#{Percent.encoded(value)}"
+  end
+end

@@ -1,0 +1,38 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.time import { Timestamptz }
+from std.codec import { Decode, Decoder }
+
+mod ThreadMember do
+  pub struct
+    id: Id(Channel)? = nil,
+    user_id: Id(User)? = nil,
+    join_timestamp: Timestamptz,
+    flags: Int,
+    member: Member? = nil
+end
+
+impl Decode, for: ThreadMember do
+  pub fn decode(inout d) do
+    var one = %ThreadMember{join_timestamp: Timestamptz.from_unix_ms(0), flags: 0}
+    var walk = Walk.start(&d, "ThreadMember", ["id", "user_id", "join_timestamp", "flags", "member"], 12)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ThreadMember, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        1 -> one.user_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        2 -> one.join_timestamp = Walk.value(&walk, &d, one.join_timestamp)
+        3 -> one.flags = Walk.int(&walk, &d)
+        _ -> one.member = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

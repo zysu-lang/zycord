@@ -1,0 +1,21 @@
+from zycord.commands import { Declared }
+from zycord import { Answer, Bot, CommandList, Context, Text }
+
+# A custom `/help`. `zycord.help` has a complete one.
+mod Ours do
+  # What there is here for you.
+  @Bot.command(category: "Help")
+  pub fn help(@Bot.context here: Context, @Bot.context commands: CommandList) :: Answer do
+    let sections = CommandList.by_category(CommandList.usable(commands, here))
+    let texts = List.map(sections, fn section ->
+      let {name, all} = section
+      let lines = List.map(all, fn one ->
+        "#{Text.mention(commands, one)} #{Declared.about_in(one, here.locale)}"
+      end)
+
+      String.join(["**#{if (name == nil), do: "Other", else: name}**"] ++ lines, "\n")
+    end)
+
+    Answer.whisper(String.join(texts, "\n"))
+  end
+end

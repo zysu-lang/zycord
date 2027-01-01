@@ -1,0 +1,54 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod OnboardingPrompt do
+  pub struct
+    id: Id(Entity),
+    title: String,
+    options: [OnboardingOption],
+    single_select: Bool,
+    required: Bool,
+    in_onboarding: Bool,
+    kind: OnboardingPromptType
+end
+
+impl Decode, for: OnboardingPrompt do
+  pub fn decode(inout d) do
+    var one = %OnboardingPrompt{
+      id: Id.of(0),
+      title: "",
+      options: [],
+      single_select: false,
+      required: false,
+      in_onboarding: false,
+      kind: {:unknown, 0}
+    }
+    var walk = Walk.start(
+      &d,
+      "OnboardingPrompt",
+      ["id", "title", "options", "single_select", "required", "in_onboarding", "type"],
+      127
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: OnboardingPrompt, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.title = Walk.text(&walk, &d)
+        2 -> one.options = Walk.value(&walk, &d, one.options)
+        3 -> one.single_select = Walk.bool(&walk, &d)
+        4 -> one.required = Walk.bool(&walk, &d)
+        5 -> one.in_onboarding = Walk.bool(&walk, &d)
+        _ -> one.kind = OnboardingPromptType.of(Walk.int(&walk, &d))
+      end
+    end
+    :ok
+  end
+end

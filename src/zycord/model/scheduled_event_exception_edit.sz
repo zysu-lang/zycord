@@ -1,0 +1,14 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+from std.time import { Timestamptz }
+
+mod ScheduledEventExceptionEdit do
+  pub struct @json(omit_nil: true)
+    scheduled_start_time: Change(Timestamptz)? = nil,
+    @json(omit_nil: true)
+    scheduled_end_time: Change(Timestamptz)? = nil,
+    @json(omit_nil: true)
+    is_canceled: Change(Bool)? = nil
+  derive Encode
+end

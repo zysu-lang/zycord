@@ -1,0 +1,69 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod IntegerOption do
+  pub struct
+    kind: OptionType = :integer,
+    name: String,
+    name_localized: String? = nil,
+    name_localizations: %{String => String}? = nil,
+    description: String,
+    description_localized: String? = nil,
+    description_localizations: %{String => String}? = nil,
+    required: Bool? = nil,
+    autocomplete: Bool? = nil,
+    choices: [IntegerChoice]? = nil,
+    min_value: Int? = nil,
+    max_value: Int? = nil
+end
+
+impl Decode, for: IntegerOption do
+  pub fn decode(inout d) do
+    var one = %IntegerOption{name: "", description: ""}
+    var walk = Walk.start(
+      &d,
+      "IntegerOption",
+      [
+        "type",
+        "name",
+        "name_localized",
+        "name_localizations",
+        "description",
+        "description_localized",
+        "description_localizations",
+        "required",
+        "autocomplete",
+        "choices",
+        "min_value",
+        "max_value"
+      ],
+      18
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: IntegerOption, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = OptionType.of(Walk.int(&walk, &d))
+        1 -> one.name = Walk.text(&walk, &d)
+        2 -> one.name_localized = Walk.maybe_text(&walk, &d)
+        3 -> one.name_localizations = Walk.maybe(&walk, &d)
+        4 -> one.description = Walk.text(&walk, &d)
+        5 -> one.description_localized = Walk.maybe_text(&walk, &d)
+        6 -> one.description_localizations = Walk.maybe(&walk, &d)
+        7 -> one.required = Walk.maybe_bool(&walk, &d)
+        8 -> one.autocomplete = Walk.maybe_bool(&walk, &d)
+        9 -> one.choices = Walk.maybe(&walk, &d)
+        10 -> one.min_value = Walk.maybe_int(&walk, &d)
+        _ -> one.max_value = Walk.maybe_int(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

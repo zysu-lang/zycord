@@ -1,0 +1,42 @@
+mod Line do
+  pub struct Line(t) do
+    front: [t] = []
+    back: [t] = []
+  end
+
+  pub fn new() :: Line(t), do: %Line{front: [], back: []}
+
+  pub fn joined(line: Line(t), one: t) :: Line(t) do
+    let %Line{front: front, back: back} = line
+
+    if (front == []) do
+      %Line{front: List.reverse([one | back]), back: []}
+    else
+      %Line{front: front, back: [one | back]}
+    end
+  end
+
+  # Puts a retry first.
+  pub fn returned(line: Line(t), one: t) :: Line(t), do: %Line{line | front: [one | line.front]}
+
+  pub fn first(line: Line(t)) :: t? do
+    case line.front do
+      [] -> nil
+      [one | _] -> one
+    end
+  end
+
+  pub fn without_first(line: Line(t)) :: Line(t) do
+    let %Line{front: front, back: back} = line
+
+    case front do
+      [] -> %Line{front: [], back: []}
+      [_] -> %Line{front: List.reverse(back), back: []}
+      [_ | rest] -> %Line{front: rest, back: back}
+    end
+  end
+
+  pub fn empty?(line: Line(t)) :: Bool, do: line.front == []
+
+  pub fn all(line: Line(t)) :: [t], do: line.front ++ List.reverse(line.back)
+end

@@ -1,0 +1,37 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewRoleColors do
+  pub struct @json(omit_nil: true)
+    primary_color: Int? = nil,
+    @json(omit_nil: true)
+    secondary_color: Int? = nil,
+    @json(omit_nil: true)
+    tertiary_color: Int? = nil
+  derive Encode
+end
+
+impl Decode, for: NewRoleColors do
+  pub fn decode(inout d) do
+    var one = %NewRoleColors{}
+    var walk = Walk.start(&d, "NewRoleColors", ["primary_color", "secondary_color", "tertiary_color"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewRoleColors, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.primary_color = Walk.maybe_int(&walk, &d)
+        1 -> one.secondary_color = Walk.maybe_int(&walk, &d)
+        _ -> one.tertiary_color = Walk.maybe_int(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

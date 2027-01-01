@@ -1,0 +1,28 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod ActivitiesAttachment do
+  pub struct attachment: Attachment
+end
+
+impl Decode, for: ActivitiesAttachment do
+  pub fn decode(inout d) do
+    var one = %ActivitiesAttachment{
+      attachment: %Attachment{id: Id.of(0), filename: "", size: 0, url: "", proxy_url: ""}
+    }
+    var walk = Walk.start(&d, "ActivitiesAttachment", ["attachment"], 1)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ActivitiesAttachment, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.attachment = Walk.value(&walk, &d, one.attachment)
+    end
+    :ok
+  end
+end

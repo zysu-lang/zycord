@@ -1,0 +1,42 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewSoundboardSound do
+  pub struct
+    name: String,
+    @json(omit_nil: true)
+    volume: Float? = nil,
+    @json(omit_nil: true)
+    emoji_id: Id(Emoji)? = nil,
+    @json(omit_nil: true)
+    emoji_name: String? = nil,
+    sound: DataUri
+  derive Encode
+end
+
+impl Decode, for: NewSoundboardSound do
+  pub fn decode(inout d) do
+    var one = %NewSoundboardSound{name: "", sound: %DataUri{text: ""}}
+    var walk = Walk.start(&d, "NewSoundboardSound", ["name", "volume", "emoji_id", "emoji_name", "sound"], 17)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewSoundboardSound, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.name = Walk.text(&walk, &d)
+        1 -> one.volume = Walk.maybe(&walk, &d)
+        2 -> one.emoji_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        3 -> one.emoji_name = Walk.maybe_text(&walk, &d)
+        _ -> one.sound = Walk.value(&walk, &d, one.sound)
+      end
+    end
+    :ok
+  end
+end

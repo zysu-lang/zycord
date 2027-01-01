@@ -1,0 +1,186 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.time import { Timestamptz }
+from std.codec import { Decode, Decoder }
+
+mod Guild do
+  pub struct
+    id: Id(Guild),
+    name: String,
+    icon: String?,
+    description: String?,
+    home_header: String?,
+    splash: String?,
+    discovery_splash: String?,
+    features: [GuildFeature],
+    banner: String?,
+    owner_id: Id(User),
+    application_id: Id(Application)?,
+    region: String? = nil,
+    afk_channel_id: Id(Channel)?,
+    afk_timeout: AfkTimeout,
+    system_channel_id: Id(Channel)?,
+    system_channel_flags: Flags(SystemChannelFlag),
+    widget_enabled: Bool? = nil,
+    widget_channel_id: Id(Channel)? = nil,
+    verification_level: VerificationLevel,
+    roles: [Role],
+    default_message_notifications: NotificationLevel,
+    mfa_level: GuildMFALevel,
+    explicit_content_filter: GuildExplicitContentFilterType,
+    max_presences: Int? = nil,
+    max_members: Int? = nil,
+    max_stage_video_channel_users: Int? = nil,
+    max_video_channel_users: Int? = nil,
+    vanity_url_code: String?,
+    premium_tier: PremiumTier,
+    premium_subscription_count: Int? = nil,
+    preferred_locale: Locale,
+    rules_channel_id: Id(Channel)?,
+    safety_alerts_channel_id: Id(Channel)?,
+    public_updates_channel_id: Id(Channel)?,
+    premium_progress_bar_enabled: Bool? = nil,
+    premium_progress_bar_enabled_user_updated_at: Timestamptz? = nil,
+    nsfw: Bool? = nil,
+    nsfw_level: GuildNSFWContentLevel? = nil,
+    emojis: [Emoji],
+    stickers: [GuildSticker]? = nil,
+    incidents_data: Incidents?
+end
+
+impl Decode, for: Guild do
+  pub fn decode(inout d) do
+    var one = %Guild{
+      id: Id.of(0),
+      name: "",
+      icon: nil,
+      description: nil,
+      home_header: nil,
+      splash: nil,
+      discovery_splash: nil,
+      features: [],
+      banner: nil,
+      owner_id: Id.of(0),
+      application_id: nil,
+      afk_channel_id: nil,
+      afk_timeout: {:unknown, 0},
+      system_channel_id: nil,
+      system_channel_flags: Flags.none(),
+      verification_level: {:unknown, 0},
+      roles: [],
+      default_message_notifications: {:unknown, 0},
+      mfa_level: {:unknown, 0},
+      explicit_content_filter: {:unknown, 0},
+      vanity_url_code: nil,
+      premium_tier: {:unknown, 0},
+      preferred_locale: {:unknown, ""},
+      rules_channel_id: nil,
+      safety_alerts_channel_id: nil,
+      public_updates_channel_id: nil,
+      emojis: [],
+      incidents_data: nil
+    }
+    var walk = Walk.start(
+      &d,
+      "Guild",
+      [
+        "id",
+        "name",
+        "icon",
+        "description",
+        "home_header",
+        "splash",
+        "discovery_splash",
+        "features",
+        "banner",
+        "owner_id",
+        "application_id",
+        "region",
+        "afk_channel_id",
+        "afk_timeout",
+        "system_channel_id",
+        "system_channel_flags",
+        "widget_enabled",
+        "widget_channel_id",
+        "verification_level",
+        "roles",
+        "default_message_notifications",
+        "mfa_level",
+        "explicit_content_filter",
+        "max_presences",
+        "max_members",
+        "max_stage_video_channel_users",
+        "max_video_channel_users",
+        "vanity_url_code",
+        "premium_tier",
+        "premium_subscription_count",
+        "preferred_locale",
+        "rules_channel_id",
+        "safety_alerts_channel_id",
+        "public_updates_channel_id",
+        "premium_progress_bar_enabled",
+        "premium_progress_bar_enabled_user_updated_at",
+        "nsfw",
+        "nsfw_level",
+        "emojis",
+        "stickers",
+        "incidents_data"
+      ],
+      276228252291
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: Guild, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.name = Walk.text(&walk, &d)
+        2 -> one.icon = Walk.maybe_text(&walk, &d)
+        3 -> one.description = Walk.maybe_text(&walk, &d)
+        4 -> one.home_header = Walk.maybe_text(&walk, &d)
+        5 -> one.splash = Walk.maybe_text(&walk, &d)
+        6 -> one.discovery_splash = Walk.maybe_text(&walk, &d)
+        7 -> one.features = Walk.value(&walk, &d, one.features)
+        8 -> one.banner = Walk.maybe_text(&walk, &d)
+        9 -> one.owner_id = %Id{number: Walk.id(&walk, &d)}
+        10 -> one.application_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        11 -> one.region = Walk.maybe_text(&walk, &d)
+        12 -> one.afk_channel_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        13 -> one.afk_timeout = AfkTimeout.of(Walk.int(&walk, &d))
+        14 -> one.system_channel_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        15 -> one.system_channel_flags = Walk.flags_of(Walk.flags(&walk, &d))
+        16 -> one.widget_enabled = Walk.maybe_bool(&walk, &d)
+        17 -> one.widget_channel_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        18 -> one.verification_level = VerificationLevel.of(Walk.int(&walk, &d))
+        19 -> one.roles = Walk.value(&walk, &d, one.roles)
+        20 -> one.default_message_notifications = NotificationLevel.of(Walk.int(&walk, &d))
+        21 -> one.mfa_level = GuildMFALevel.of(Walk.int(&walk, &d))
+        22 -> one.explicit_content_filter = GuildExplicitContentFilterType.of(Walk.int(&walk, &d))
+        23 -> one.max_presences = Walk.maybe_int(&walk, &d)
+        24 -> one.max_members = Walk.maybe_int(&walk, &d)
+        25 -> one.max_stage_video_channel_users = Walk.maybe_int(&walk, &d)
+        26 -> one.max_video_channel_users = Walk.maybe_int(&walk, &d)
+        27 -> one.vanity_url_code = Walk.maybe_text(&walk, &d)
+        28 -> one.premium_tier = PremiumTier.of(Walk.int(&walk, &d))
+        29 -> one.premium_subscription_count = Walk.maybe_int(&walk, &d)
+        30 -> one.preferred_locale = Locale.of(Walk.text(&walk, &d))
+        31 -> one.rules_channel_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        32 -> one.safety_alerts_channel_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        33 -> one.public_updates_channel_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        34 -> one.premium_progress_bar_enabled = Walk.maybe_bool(&walk, &d)
+        35 -> one.premium_progress_bar_enabled_user_updated_at = Walk.maybe(&walk, &d)
+        36 -> one.nsfw = Walk.maybe_bool(&walk, &d)
+        37 -> one.nsfw_level = Walk.maybe(&walk, &d)
+        38 -> one.emojis = Walk.value(&walk, &d, one.emojis)
+        39 -> one.stickers = Walk.maybe(&walk, &d)
+        _ -> one.incidents_data = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

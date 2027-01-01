@@ -1,0 +1,43 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod ForumTagEdit do
+  pub struct
+    name: String,
+    @json(omit_nil: true)
+    emoji_id: Id(Emoji)? = nil,
+    @json(omit_nil: true)
+    emoji_name: String? = nil,
+    @json(omit_nil: true)
+    moderated: Bool? = nil,
+    @json(omit_nil: true)
+    id: Id(ForumTag)? = nil
+  derive Encode
+end
+
+impl Decode, for: ForumTagEdit do
+  pub fn decode(inout d) do
+    var one = %ForumTagEdit{name: ""}
+    var walk = Walk.start(&d, "ForumTagEdit", ["name", "emoji_id", "emoji_name", "moderated", "id"], 1)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ForumTagEdit, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.name = Walk.text(&walk, &d)
+        1 -> one.emoji_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+        2 -> one.emoji_name = Walk.maybe_text(&walk, &d)
+        3 -> one.moderated = Walk.maybe_bool(&walk, &d)
+        _ -> one.id = Walk.id_of(Walk.maybe_id(&walk, &d))
+      end
+    end
+    :ok
+  end
+end

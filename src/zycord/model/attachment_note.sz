@@ -1,0 +1,54 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod AttachmentNote do
+  pub struct
+    id: Id(Attachment),
+    @json(omit_nil: true)
+    filename: String? = nil,
+    @json(omit_nil: true)
+    description: String? = nil,
+    @json(omit_nil: true)
+    duration_secs: Float? = nil,
+    @json(omit_nil: true)
+    waveform: String? = nil,
+    @json(omit_nil: true)
+    title: String? = nil,
+    @json(omit_nil: true)
+    is_spoiler: Bool? = nil
+  derive Encode
+end
+
+impl Decode, for: AttachmentNote do
+  pub fn decode(inout d) do
+    var one = %AttachmentNote{id: Id.of(0)}
+    var walk = Walk.start(
+      &d,
+      "AttachmentNote",
+      ["id", "filename", "description", "duration_secs", "waveform", "title", "is_spoiler"],
+      1
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: AttachmentNote, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.filename = Walk.maybe_text(&walk, &d)
+        2 -> one.description = Walk.maybe_text(&walk, &d)
+        3 -> one.duration_secs = Walk.maybe(&walk, &d)
+        4 -> one.waveform = Walk.maybe_text(&walk, &d)
+        5 -> one.title = Walk.maybe_text(&walk, &d)
+        _ -> one.is_spoiler = Walk.maybe_bool(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

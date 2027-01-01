@@ -1,0 +1,16 @@
+from std.codec import { Decode }
+from zycord.model import { Channel, Guild, Id, Message, User }
+
+mod MessagePollVoteRemove do
+  pub struct
+    user_id: Id(User),
+    channel_id: Id(Channel),
+    message_id: Id(Message),
+    guild_id: Id(Guild)? = nil,
+    answer_id: Int
+  derive Decode
+end
+
+impl GatewayEvent, for: MessagePollVoteRemove do
+  pub fn name(type self), do: :message_poll_vote_remove
+end

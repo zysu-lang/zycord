@@ -1,0 +1,6 @@
+[project]
+name = "greeter"
+entry = "src/main.sz:Main.main"
+
+[dependencies.zycord]
+path = "../.."

@@ -1,0 +1,40 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewOverwrite do
+  pub struct
+    id: Id(Overwrite),
+    @json(name: "type", omit_nil: true)
+    kind: OverwriteType? = nil,
+    @json(omit_nil: true)
+    allow: Flags(Permission)? = nil,
+    @json(omit_nil: true)
+    deny: Flags(Permission)? = nil
+  derive Encode
+end
+
+impl Decode, for: NewOverwrite do
+  pub fn decode(inout d) do
+    var one = %NewOverwrite{id: Id.of(0)}
+    var walk = Walk.start(&d, "NewOverwrite", ["id", "type", "allow", "deny"], 1)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewOverwrite, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.kind = Walk.maybe(&walk, &d)
+        2 -> one.allow = Walk.maybe(&walk, &d)
+        _ -> one.deny = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

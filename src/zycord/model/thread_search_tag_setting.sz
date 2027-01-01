@@ -1,0 +1,35 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod ThreadSearchTagSetting do
+  pub type ThreadSearchTagSetting = :match_all | :match_some | {:unknown, String}
+
+  pub fn code(value: ThreadSearchTagSetting) :: String do
+    case value do
+      :match_all -> "match_all"
+      :match_some -> "match_some"
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: String) :: ThreadSearchTagSetting do
+    case code do
+      "match_all" -> :match_all
+      "match_some" -> :match_some
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: ThreadSearchTagSetting do
+  pub fn encode(value, inout e), do: Encoder.string(&e, ThreadSearchTagSetting.code(value))
+end
+
+impl Decode, for: ThreadSearchTagSetting do
+  pub fn decode(inout d) do
+    case Decoder.string(&d) do
+      {:ok, code} -> {:ok, ThreadSearchTagSetting.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

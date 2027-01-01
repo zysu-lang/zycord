@@ -1,0 +1,54 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod StageInstance do
+  pub struct
+    guild_id: Id(Guild),
+    channel_id: Id(Channel),
+    topic: String,
+    privacy_level: StagePrivacy,
+    id: Id(StageInstance),
+    discoverable_disabled: Bool,
+    guild_scheduled_event_id: Id(ScheduledEvent)?
+end
+
+impl Decode, for: StageInstance do
+  pub fn decode(inout d) do
+    var one = %StageInstance{
+      guild_id: Id.of(0),
+      channel_id: Id.of(0),
+      topic: "",
+      privacy_level: {:unknown, 0},
+      id: Id.of(0),
+      discoverable_disabled: false,
+      guild_scheduled_event_id: nil
+    }
+    var walk = Walk.start(
+      &d,
+      "StageInstance",
+      ["guild_id", "channel_id", "topic", "privacy_level", "id", "discoverable_disabled", "guild_scheduled_event_id"],
+      63
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: StageInstance, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.guild_id = %Id{number: Walk.id(&walk, &d)}
+        1 -> one.channel_id = %Id{number: Walk.id(&walk, &d)}
+        2 -> one.topic = Walk.text(&walk, &d)
+        3 -> one.privacy_level = StagePrivacy.of(Walk.int(&walk, &d))
+        4 -> one.id = %Id{number: Walk.id(&walk, &d)}
+        5 -> one.discoverable_disabled = Walk.bool(&walk, &d)
+        _ -> one.guild_scheduled_event_id = Walk.id_of(Walk.maybe_id(&walk, &d))
+      end
+    end
+    :ok
+  end
+end

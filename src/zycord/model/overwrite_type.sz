@@ -1,0 +1,35 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod OverwriteType do
+  pub type OverwriteType = :role | :member | {:unknown, Int}
+
+  pub fn code(value: OverwriteType) :: Int do
+    case value do
+      :role -> 0
+      :member -> 1
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: OverwriteType do
+    case code do
+      0 -> :role
+      1 -> :member
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: OverwriteType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, OverwriteType.code(value))
+end
+
+impl Decode, for: OverwriteType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, OverwriteType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

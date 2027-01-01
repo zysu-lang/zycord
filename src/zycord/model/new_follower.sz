@@ -1,0 +1,27 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewFollower do
+  pub struct webhook_channel_id: Id(Channel)
+  derive Encode
+end
+
+impl Decode, for: NewFollower do
+  pub fn decode(inout d) do
+    var one = %NewFollower{webhook_channel_id: Id.of(0)}
+    var walk = Walk.start(&d, "NewFollower", ["webhook_channel_id"], 1)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewFollower, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.webhook_channel_id = %Id{number: Walk.id(&walk, &d)}
+    end
+    :ok
+  end
+end

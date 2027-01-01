@@ -1,0 +1,79 @@
+from std.os import { Mailbox }
+
+# Makes room in the limited kinds: the least recently used things of the whole cache go before a new one comes.
+mod Room do
+  # How long to wait, in ms, while others are using all the room for things on their way.
+  const patience: Int = 5000
+
+  # false when there can be no room; then the thing is not kept.
+  pub fn made?(keepers: Keepers, kind: Loads.Limited, count: Int, octets: Int) :: Bool do
+    let loads = keepers.loads
+
+    if (count > Loads.most(loads, kind) or octets > Loads.most_octets(loads, kind)) do
+      false
+    else
+      var waited = 0
+      var taken = Loads.take?(loads, kind, count, octets)
+
+      if (not taken and Loads.news?(loads, kind)) do
+        let say = keepers.say
+
+        say("cache: it has #{full(loads, kind)}, its limit: from now on the least used ones go")
+      end
+      while (not taken and waited < patience) do
+        if (not freed?(keepers, kind, count, octets)) do
+          let quiet: Mailbox(Bool) = Mailbox.open()
+          let _ = Mailbox.take(quiet, 1)
+
+          waited = waited + 1
+        end
+        taken = Loads.take?(loads, kind, count, octets)
+      end
+      taken
+    end
+  end
+
+  fn full(loads: Loads, kind: Loads.Limited) :: String do
+    if (Loads.total(loads, kind) < Loads.most(loads, kind)) do
+      "#{Loads.most_octets(loads, kind) / 1048576} MB of #{kind}"
+    else
+      "#{Loads.most(loads, kind)} #{kind}"
+    end
+  end
+
+  # Evicts from the keeper with the oldest thing, up to the age of the oldest in the others. false when all are empty.
+  fn freed?(keepers: Keepers, kind: Loads.Limited, count: Int, octets: Int) :: Bool do
+    let loads = keepers.loads
+    let all = List.range(0, loads.keepers)
+
+    # This keeper has not looked yet.
+    for (at in all) do
+      if (Loads.oldest(loads, kind, at) == 0) do
+        let _ = Keepers.order_at(keepers, at, {:evict, kind, 0, 0, 0})
+      end
+    end
+    var best = 0
+    var least = Loads.never
+    var next = Loads.never
+
+    for (at in all) do
+      let one = Loads.oldest(loads, kind, at)
+
+      if (one < least) do
+        next = least
+        least = one
+        best = at
+      else
+        next = Int.min(next, one)
+      end
+    end
+    if (least == Loads.never) do
+      false
+    else
+      let over = Int.max(0, Loads.total(loads, kind) + count - Loads.most(loads, kind))
+      let _ = Keepers.order_at(keepers, best, {:evict, kind, over, Loads.octets_over(loads, kind, octets), next})
+
+      true
+    end
+  end
+end

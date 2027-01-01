@@ -1,0 +1,162 @@
+from zycord.rest import { RestError }
+from zycord.processes import { Watch }
+from std.os import { Clock, Processes }
+from std.os.Processes import { ExitReason }
+from zycord.model import { Channel, Member, Message, Role, User }
+
+# Asks Discord for what is not in the cache, with one request for all who want the same thing at once. Answers are kept
+# briefly, also "not found".
+mod Asker do
+  # In a list of one, which is a pointer: a message is large, and a union has the size of its largest kind.
+  pub type Got =
+    | {:channel, [Channel]}
+    | {:user, [User]}
+    | {:role, [Role]}
+    | {:member, [Member]}
+    | {:message, [Message]}
+    | {:failed, RestError}
+
+  pub type Asked =
+    | {:ask, String, () -> Got, Reply(Got)}
+    | {:got, String, Int, Got}
+    | {:DOWN, String, Int, ExitReason}
+    | :close
+
+  # In monotonic time.
+  struct Kept do
+    got: Got
+    until: Int
+  end
+
+  pub fn start(ms: Int) :: Pid(Asked) do
+    let pid: Pid(Asked) = spawn fn -> asking(ms, Map.new(), Map.new(), [], 1) end
+
+    Processes.tie(pid, self())
+    pid
+  end
+
+  pub fn ask(asker: Pid(Asked), key: String, ask: () -> Got) :: Got do
+    let got: Result(Got, ExitReason) = try_call(asker, fn who -> {:ask, key, ask, who} end, timeout: -1)
+
+    case got do
+      {:ok, answer} -> answer
+      {:error, _} -> {:failed, :closed}
+    end
+  end
+
+  fn now() :: Int, do: Clock.monotonic_ns() / 1000000
+
+  # `number` identifies the request: the exit notice of an old one may come after a new one began for the same key.
+  struct Waiting do
+    number: Int
+    all: [Reply(Got)]
+  end
+
+  fn asking(
+    ms: Int,
+    sink waiting: %{String => Waiting},
+    sink kept: %{String => Kept},
+    sink order: [String],
+    number: Int
+  ) :: :ok receives Asked do
+    receive do
+      :close ->
+        :ok
+
+      {:ask, key, ask, who} ->
+        let answer = Map.get(kept, key)
+        let others = Map.get(waiting, key)
+
+        cond do
+          answer != nil and answer.until > now() ->
+            reply who, answer.got
+            asking(ms, waiting, kept, order, number)
+
+          others != nil ->
+            let more = %Waiting{number: others.number, all: [who | others.all]}
+
+            asking(ms, Map.put(waiting, key, more), kept, order, number)
+
+          true ->
+            sent(self(), key, number, ask)
+            asking(ms, Map.put(waiting, key, %Waiting{number: number, all: [who]}), kept, order, number + 1)
+        end
+
+      {:got, key, one, got} ->
+        let left = told(waiting, key, one, got)
+
+        if (ms > 0 and stays?(got)) do
+          let all = Map.put(kept, key, %Kept{got: got, until: now() + ms})
+
+          cleaned(ms, left, all, [key | List.delete(order, key)], number)
+        else
+          asking(ms, left, kept, order, number)
+        end
+
+      {:DOWN, key, one, _} ->
+        # After an answer nobody waits, so this is a request that crashed.
+        asking(ms, told(waiting, key, one, {:failed, :closed}), kept, order, number)
+    end
+  end
+
+  fn told(sink waiting: %{String => Waiting}, key: String, number: Int, got: Got) :: %{String => Waiting} do
+    let some = Map.get(waiting, key)
+
+    if (some != nil and some.number == number) do
+      answered(some.all, got)
+      Map.delete(waiting, key)
+    else
+      waiting
+    end
+  end
+
+  fn answered(sink all: [Reply(Got)], got: Got) :: :ok do
+    case all do
+      [] -> :ok
+
+      [who | rest] ->
+        reply who, copy got
+        answered(rest, got)
+    end
+  end
+
+  # 404 and 403 are kept too. Other failures are asked again.
+  fn stays?(got: Got) :: Bool do
+    case got do
+      {:failed, {:refused, refusal}} -> refusal.status == 404 or refusal.status == 403
+      {:failed, _} -> false
+      _ -> true
+    end
+  end
+
+  fn cleaned(
+    ms: Int,
+    sink waiting: %{String => Waiting},
+    sink kept: %{String => Kept},
+    sink order: [String],
+    number: Int
+  ) :: :ok receives Asked do
+    let at = now()
+    let {left, over} = List.partition(order, fn key ->
+      let one = Map.get(kept, key)
+
+      one != nil and one.until > at
+    end)
+
+    asking(ms, waiting, List.reduce(over, kept, fn key, all -> Map.delete(all, key) end), left, number)
+  end
+
+  fn sent(me: Pid(Asked), key: String, number: Int, ask: () -> Got) :: :ok do
+    let worker = Processes.launch_monitored(
+      fn ->
+        send me, {:got, key, number, ask()}
+        :ok
+      end,
+      me,
+      fn _, why -> {:DOWN, key, number, why} end,
+      Watch.stack()
+    )
+
+    Processes.tie(worker, me)
+  end
+end

@@ -1,0 +1,56 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod ApplicationIdentityProviderAuthType do
+  pub type ApplicationIdentityProviderAuthType =
+    | :oidc
+    | :epic_online_services_access_token
+    | :epic_online_services_id_token
+    | :steam_session_ticket
+    | :unity_services_id_token
+    | :discord_bot_issued_access_token
+    | :apple_id_token
+    | :playstation_network_id_token
+    | {:unknown, String}
+
+  pub fn code(value: ApplicationIdentityProviderAuthType) :: String do
+    case value do
+      :oidc -> "OIDC"
+      :epic_online_services_access_token -> "EPIC_ONLINE_SERVICES_ACCESS_TOKEN"
+      :epic_online_services_id_token -> "EPIC_ONLINE_SERVICES_ID_TOKEN"
+      :steam_session_ticket -> "STEAM_SESSION_TICKET"
+      :unity_services_id_token -> "UNITY_SERVICES_ID_TOKEN"
+      :discord_bot_issued_access_token -> "DISCORD_BOT_ISSUED_ACCESS_TOKEN"
+      :apple_id_token -> "APPLE_ID_TOKEN"
+      :playstation_network_id_token -> "PLAYSTATION_NETWORK_ID_TOKEN"
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: String) :: ApplicationIdentityProviderAuthType do
+    case code do
+      "OIDC" -> :oidc
+      "EPIC_ONLINE_SERVICES_ACCESS_TOKEN" -> :epic_online_services_access_token
+      "EPIC_ONLINE_SERVICES_ID_TOKEN" -> :epic_online_services_id_token
+      "STEAM_SESSION_TICKET" -> :steam_session_ticket
+      "UNITY_SERVICES_ID_TOKEN" -> :unity_services_id_token
+      "DISCORD_BOT_ISSUED_ACCESS_TOKEN" -> :discord_bot_issued_access_token
+      "APPLE_ID_TOKEN" -> :apple_id_token
+      "PLAYSTATION_NETWORK_ID_TOKEN" -> :playstation_network_id_token
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: ApplicationIdentityProviderAuthType do
+  pub fn encode(value, inout e), do: Encoder.string(&e, ApplicationIdentityProviderAuthType.code(value))
+end
+
+impl Decode, for: ApplicationIdentityProviderAuthType do
+  pub fn decode(inout d) do
+    case Decoder.string(&d) do
+      {:ok, code} -> {:ok, ApplicationIdentityProviderAuthType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

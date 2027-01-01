@@ -1,0 +1,88 @@
+from zycord.cache import { Kinds }
+from zycord.commands import { Declared, Route }
+from zycord.gateway.events import { EventName }
+from zycord.model import { Application, Flags, Id, Intent, Permission }
+
+# An open bot: what it listens to and its options. Not connected yet.
+mod App do
+  pub struct
+    routes: [Route],
+    options: Options,
+    intents: [Intent],
+    cache: [Kinds.Kind] = [],
+    cache_named: Bool = false,
+    # Closes the values of `once: :bot`.
+    close: () -> :ok
+
+  pub struct Options do
+    answer_ms: Int
+    run_ms: Int
+    event_ms: Int
+    most_runs: Int
+    stop_ms: Int
+    details: Bool
+    words: Trouble.Words
+    around: [Route.Around]
+  end
+
+  pub fn commands(app: App) :: [Declared] do
+    List.flat_map(app.routes, fn route ->
+      case route.what do
+        {:command, declared} -> [declared]
+        _ -> []
+      end
+    end)
+  end
+
+  pub fn events(app: App) :: [EventName] do
+    List.uniq(List.flat_map(app.routes, fn route ->
+      case route.what do
+        {:event, name} when name != nil -> [name]
+        _ -> []
+      end
+    end))
+  end
+
+  # With their names in the developer portal, where they must be enabled.
+  pub fn privileged(app: App) :: [{Intent, String}] do
+    List.filter(
+      [
+        {:guild_presences, "Presence Intent"},
+        {:guild_members, "Server Members Intent"},
+        {:message_content, "Message Content Intent"}
+      ],
+      fn one ->
+        let {intent, _} = one
+
+        List.member?(app.intents, intent)
+      end
+    )
+  end
+
+  pub fn about(app: App) :: [String] do
+    let names = List.map(app.intents, fn one -> "#{one}" end)
+    let whole = "intents: #{if (names == []), do: "none", else: String.join(names, ", ")}"
+
+    [whole] ++ List.map(privileged(app), fn one ->
+      let {intent, page} = one
+
+      "intent #{intent} is privileged: turn on \"#{page}\" in the page of the app"
+    end)
+  end
+
+  # The address that installs the bot, with the permissions of all `bot_needs:` and nothing more.
+  pub fn invite(app: App, id: Id(Application)) :: String do
+    let commands = App.commands(app)
+    let needs = List.uniq(List.flat_map(app.routes, fn route -> route.guard.bot_needs end))
+    let slash = if (commands == []), do: [], else: ["applications.commands"]
+    let bot = if (events(app) == [] and needs == [] and commands != []), do: [], else: ["bot"]
+    let personal = commands != [] and List.all?(commands, fn one -> one.installs == [:user_install] end)
+    let permissions: Flags(Permission) = Flags.of(needs)
+
+    "https://discord.com/oauth2/authorize?client_id=#{Id.show(id)}&scope=#{String.join(bot ++ slash, "+")}" <>
+      "#{if (bot == []), do: "", else: "&permissions=#{Flags.show(permissions)}"}" <>
+      "#{if (personal and bot == []), do: "&integration_type=1", else: ""}"
+  end
+
+  pub fn flags(app: App) :: Flags(Intent), do: Flags.of(app.intents)
+end

@@ -1,0 +1,31 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod ReplyResult do
+  pub struct
+    interaction: RepliedInteraction,
+    resource: ReplyResource? = nil
+end
+
+impl Decode, for: ReplyResult do
+  pub fn decode(inout d) do
+    var one = %ReplyResult{interaction: %RepliedInteraction{id: Id.of(0), kind: {:unknown, 0}}}
+    var walk = Walk.start(&d, "ReplyResult", ["interaction", "resource"], 1)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: ReplyResult, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.interaction = Walk.value(&walk, &d, one.interaction)
+        _ -> one.resource = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

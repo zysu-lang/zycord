@@ -1,0 +1,14 @@
+from std.codec import { Decode }
+from zycord.model import { Guild, Tagged, Tagged }
+
+mod GuildUpdate do
+  pub struct guild: Guild
+end
+
+impl Decode, for: GuildUpdate do
+  pub fn decode(inout d), do: Tagged.wrapped(&d, fn guild: Guild -> %GuildUpdate{guild: guild} end)
+end
+
+impl GatewayEvent, for: GuildUpdate do
+  pub fn name(type self), do: :guild_update
+end

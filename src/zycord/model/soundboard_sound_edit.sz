@@ -1,0 +1,15 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Encode }
+
+mod SoundboardSoundEdit do
+  pub struct @json(omit_nil: true)
+    name: String? = nil,
+    @json(omit_nil: true)
+    volume: Change(Float)? = nil,
+    @json(omit_nil: true)
+    emoji_id: Change(Id(Emoji))? = nil,
+    @json(omit_nil: true)
+    emoji_name: Change(String)? = nil
+  derive Encode
+end

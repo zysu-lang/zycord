@@ -1,0 +1,115 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod OAuth2Scope do
+  pub type OAuth2Scope =
+    # The user, without the email.
+    | :identify | :email | :connections | :guilds | :guilds_join | :guilds_members_read | :gdm_join
+    # Adds the bot to the guild that the user chooses.
+    | :bot | :rpc | :rpc_notifications_read | :rpc_voice_read | :rpc_voice_write | :rpc_video_read | :rpc_video_write
+    | :rpc_screenshare_read | :rpc_screenshare_write | :rpc_activities_write
+    # The token response includes a new webhook.
+    | :webhook_incoming
+    # Messages of every channel of the client, through local RPC.
+    | :messages_read | :applications_builds_upload | :applications_builds_read | :applications_commands
+    | :applications_commands_permissions_update
+    # Only with the client credentials grant.
+    | :applications_commands_update | :applications_store_update | :applications_entitlements | :activities_read
+    | :activities_write | :activities_invites_write | :relationships_read | :voice | :dm_channels_read
+    | :role_connections_write
+    # OpenID Connect.
+    | :openid | {:unknown, String}
+
+  pub fn code(value: OAuth2Scope) :: String do
+    case value do
+      :identify -> "identify"
+      :email -> "email"
+      :connections -> "connections"
+      :guilds -> "guilds"
+      :guilds_join -> "guilds.join"
+      :guilds_members_read -> "guilds.members.read"
+      :gdm_join -> "gdm.join"
+      :bot -> "bot"
+      :rpc -> "rpc"
+      :rpc_notifications_read -> "rpc.notifications.read"
+      :rpc_voice_read -> "rpc.voice.read"
+      :rpc_voice_write -> "rpc.voice.write"
+      :rpc_video_read -> "rpc.video.read"
+      :rpc_video_write -> "rpc.video.write"
+      :rpc_screenshare_read -> "rpc.screenshare.read"
+      :rpc_screenshare_write -> "rpc.screenshare.write"
+      :rpc_activities_write -> "rpc.activities.write"
+      :webhook_incoming -> "webhook.incoming"
+      :messages_read -> "messages.read"
+      :applications_builds_upload -> "applications.builds.upload"
+      :applications_builds_read -> "applications.builds.read"
+      :applications_commands -> "applications.commands"
+      :applications_commands_permissions_update -> "applications.commands.permissions.update"
+      :applications_commands_update -> "applications.commands.update"
+      :applications_store_update -> "applications.store.update"
+      :applications_entitlements -> "applications.entitlements"
+      :activities_read -> "activities.read"
+      :activities_write -> "activities.write"
+      :activities_invites_write -> "activities.invites.write"
+      :relationships_read -> "relationships.read"
+      :voice -> "voice"
+      :dm_channels_read -> "dm_channels.read"
+      :role_connections_write -> "role_connections.write"
+      :openid -> "openid"
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: String) :: OAuth2Scope do
+    case code do
+      "identify" -> :identify
+      "email" -> :email
+      "connections" -> :connections
+      "guilds" -> :guilds
+      "guilds.join" -> :guilds_join
+      "guilds.members.read" -> :guilds_members_read
+      "gdm.join" -> :gdm_join
+      "bot" -> :bot
+      "rpc" -> :rpc
+      "rpc.notifications.read" -> :rpc_notifications_read
+      "rpc.voice.read" -> :rpc_voice_read
+      "rpc.voice.write" -> :rpc_voice_write
+      "rpc.video.read" -> :rpc_video_read
+      "rpc.video.write" -> :rpc_video_write
+      "rpc.screenshare.read" -> :rpc_screenshare_read
+      "rpc.screenshare.write" -> :rpc_screenshare_write
+      "rpc.activities.write" -> :rpc_activities_write
+      "webhook.incoming" -> :webhook_incoming
+      "messages.read" -> :messages_read
+      "applications.builds.upload" -> :applications_builds_upload
+      "applications.builds.read" -> :applications_builds_read
+      "applications.commands" -> :applications_commands
+      "applications.commands.permissions.update" -> :applications_commands_permissions_update
+      "applications.commands.update" -> :applications_commands_update
+      "applications.store.update" -> :applications_store_update
+      "applications.entitlements" -> :applications_entitlements
+      "activities.read" -> :activities_read
+      "activities.write" -> :activities_write
+      "activities.invites.write" -> :activities_invites_write
+      "relationships.read" -> :relationships_read
+      "voice" -> :voice
+      "dm_channels.read" -> :dm_channels_read
+      "role_connections.write" -> :role_connections_write
+      "openid" -> :openid
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: OAuth2Scope do
+  pub fn encode(value, inout e), do: Encoder.string(&e, OAuth2Scope.code(value))
+end
+
+impl Decode, for: OAuth2Scope do
+  pub fn decode(inout d) do
+    case Decoder.string(&d) do
+      {:ok, code} -> {:ok, OAuth2Scope.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

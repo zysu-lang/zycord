@@ -1,0 +1,37 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod InteractionContextType do
+  pub type InteractionContextType = :guild | :bot_dm | :private_channel | {:unknown, Int}
+
+  pub fn code(value: InteractionContextType) :: Int do
+    case value do
+      :guild -> 0
+      :bot_dm -> 1
+      :private_channel -> 2
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: InteractionContextType do
+    case code do
+      0 -> :guild
+      1 -> :bot_dm
+      2 -> :private_channel
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: InteractionContextType do
+  pub fn encode(value, inout e), do: Encoder.int(&e, InteractionContextType.code(value))
+end
+
+impl Decode, for: InteractionContextType do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, InteractionContextType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

@@ -1,0 +1,39 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod IntegrationType do
+  pub type IntegrationType = :discord | :twitch | :youtube | :guild_subscription | {:unknown, String}
+
+  pub fn code(value: IntegrationType) :: String do
+    case value do
+      :discord -> "discord"
+      :twitch -> "twitch"
+      :youtube -> "youtube"
+      :guild_subscription -> "guild_subscription"
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: String) :: IntegrationType do
+    case code do
+      "discord" -> :discord
+      "twitch" -> :twitch
+      "youtube" -> :youtube
+      "guild_subscription" -> :guild_subscription
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: IntegrationType do
+  pub fn encode(value, inout e), do: Encoder.string(&e, IntegrationType.code(value))
+end
+
+impl Decode, for: IntegrationType do
+  pub fn decode(inout d) do
+    case Decoder.string(&d) do
+      {:ok, code} -> {:ok, IntegrationType.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

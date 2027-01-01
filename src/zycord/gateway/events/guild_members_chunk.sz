@@ -1,0 +1,20 @@
+from std.text import { Json }
+from std.codec import { Decode }
+from zycord.model import { Guild, Id, Member }
+
+mod GuildMembersChunk do
+  pub struct
+    guild_id: Id(Guild),
+    members: [Member],
+    chunk_index: Int,
+    chunk_count: Int,
+    # Requested ids that are not members.
+    not_found: [Json.Value]? = nil,
+    presences: [Presence]? = nil,
+    nonce: String? = nil
+  derive Decode
+end
+
+impl GatewayEvent, for: GuildMembersChunk do
+  pub fn name(type self), do: :guild_members_chunk
+end

@@ -1,0 +1,69 @@
+from std.os.GenServer import { Message }
+from std.os import { GenServer, Processes }
+from std.net.websocket import { WebSocket, WebSocketClientConfig, WebSocketConfig }
+
+# The state of one connection.
+mod Link do
+  pub struct
+    socket: WebSocket,
+    flow: Inflow,
+    allowance: Allowance,
+    interval: Int = 0,
+    beaten_at: Int = 0,
+    answered: Bool = true,
+    # The shard stopped reading after it.
+    paused: Bool = false
+
+  pub fn new(socket: WebSocket, config: GatewayConfig) :: Link do
+    %Link{socket: socket, flow: Inflow.new(config.message_bytes, config.plain_bytes), allowance: %Allowance{}}
+  end
+
+  pub fn greeted(link: Link, interval: Int) :: Link do
+    %Link{link | interval: interval, allowance: Allowance.new(interval), answered: true, beaten_at: Ticks.now()}
+  end
+
+  # Counts towards the rate limit.
+  pub fn posted(link: Link, text: String, now: Int) :: Link do
+    write(link, text)
+    %Link{link | allowance: Allowance.sent(link.allowance, false, now)}
+  end
+
+  # If it fails, the connection is ending and will report it.
+  pub fn write(link: Link, text: String) :: :ok do
+    let _ = WebSocket.send_text(link.socket, text)
+
+    :ok
+  end
+
+  # Opens in its own process. Messages of the connection go to the shard with `number`.
+  pub fn open(config: GatewayConfig, url: String, number: Int, shard: Pid(Message(ShardMessage))) :: :ok do
+    let made = WebSocket.connect_with(
+      url,
+      shard,
+      fn socket, to, event -> Processes.post(to, {:msg, {:socket, number, socket, event}}) end,
+      config: %WebSocketClientConfig{
+        tls: config.tls,
+        connect_ms: config.connect_ms,
+        open_ms: config.open_ms,
+        # Heartbeats replace pings.
+        socket: %WebSocketConfig{frame_bytes: config.message_bytes, message_bytes: config.message_bytes, ping_ms: 0}
+      }
+    )
+
+    case made do
+      {:ok, socket} -> GenServer.cast(shard, {:open, number, socket})
+      {:error, why} -> GenServer.cast(shard, {:not_open, number, words(why)})
+    end
+  end
+
+  # Never includes response fields or the address, which may have secrets.
+  fn words(why: WebSocket.OpenError) :: String do
+    case why do
+      {:refused, status, _} -> "the answer was #{status}"
+      {:wrong_answer, what} -> what
+      :timeout -> "it took too long"
+      :no_random -> "the system has no random bytes"
+      {:failed, what} -> "#{what}"
+    end
+  end
+end

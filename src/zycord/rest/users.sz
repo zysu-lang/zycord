@@ -1,0 +1,72 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from zycord.model import {
+  Connection,
+  Guild,
+  Id,
+  MyGuild,
+  NewDirectChannel,
+  OwnChannel,
+  OwnMember,
+  OwnUser,
+  OwnUserEdit,
+  User
+}
+
+mod Users do
+  pub fn get_my_user() :: Request(OwnUser) do
+    %Request{method: "GET", route: "/users/@me", path: "/users/@me"}
+  end
+
+  pub fn update_my_user(body: OwnUserEdit) :: Request(OwnUser) do
+    %Request{method: "PATCH", route: "/users/@me", path: "/users/@me", body: Payload.json(body)}
+  end
+
+  pub fn create_dm(body: NewDirectChannel) :: Request(OwnChannel) do
+    %Request{method: "POST", route: "/users/@me/channels", path: "/users/@me/channels", body: Payload.json(body)}
+  end
+
+  pub fn list_my_connections() :: Request([Connection]) do
+    %Request{method: "GET", route: "/users/@me/connections", path: "/users/@me/connections", empty: :list}
+  end
+
+  pub fn list_my_guilds(
+    before_id: Id(Guild)? = nil,
+    after_id: Id(Guild)? = nil,
+    limit: Int? = nil,
+    shard: Int? = nil,
+    with_counts: Bool? = nil
+  ) :: Request([MyGuild]) do
+    %Request{
+      method: "GET",
+      route: "/users/@me/guilds",
+      path: "/users/@me/guilds",
+      query: List.flatten(
+        [
+          Query.id("before", before_id),
+          Query.id("after", after_id),
+          Query.number("limit", limit),
+          Query.number("shard", shard),
+          Query.flag("with_counts", with_counts)
+        ]
+      ),
+      empty: :list
+    }
+  end
+
+  pub fn leave_guild(guild_id: Id(Guild)) :: Request(Done) do
+    %Request{method: "DELETE", route: "/users/@me/guilds/{guild_id}", path: "/users/@me/guilds/#{Id.show(guild_id)}"}
+  end
+
+  pub fn get_my_guild_member(guild_id: Id(Guild)) :: Request(OwnMember) do
+    %Request{
+      method: "GET",
+      route: "/users/@me/guilds/{guild_id}/member",
+      path: "/users/@me/guilds/#{Id.show(guild_id)}/member",
+      of_user: true
+    }
+  end
+
+  pub fn get_user(user_id: Id(User)) :: Request(User) do
+    %Request{method: "GET", route: "/users/{user_id}", path: "/users/#{Id.show(user_id)}"}
+  end
+end

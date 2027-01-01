@@ -1,0 +1,51 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewLobby do
+  pub struct @json(omit_nil: true)
+    idle_timeout_seconds: Int? = nil,
+    @json(omit_nil: true)
+    members: [NewLobbyMember]? = nil,
+    @json(omit_nil: true)
+    metadata: %{String => String}? = nil,
+    @json(omit_nil: true)
+    flags: Int? = nil,
+    @json(omit_nil: true)
+    override_event_webhooks_url: String? = nil,
+    @json(omit_nil: true)
+    name: String? = nil
+  derive Encode
+end
+
+impl Decode, for: NewLobby do
+  pub fn decode(inout d) do
+    var one = %NewLobby{}
+    var walk = Walk.start(
+      &d,
+      "NewLobby",
+      ["idle_timeout_seconds", "members", "metadata", "flags", "override_event_webhooks_url", "name"],
+      0
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewLobby, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.idle_timeout_seconds = Walk.maybe_int(&walk, &d)
+        1 -> one.members = Walk.maybe(&walk, &d)
+        2 -> one.metadata = Walk.maybe(&walk, &d)
+        3 -> one.flags = Walk.maybe_int(&walk, &d)
+        4 -> one.override_event_webhooks_url = Walk.maybe_text(&walk, &d)
+        _ -> one.name = Walk.maybe_text(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

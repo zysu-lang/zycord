@@ -1,0 +1,75 @@
+mod Address do
+  pub fn full(base: String, compress: Bool) :: String do
+    let query = "v=10&encoding=json#{if (compress), do: "&compress=zlib-stream", else: ""}"
+
+    cond do
+      String.contains?(base, "?") -> "#{base}&#{query}"
+      String.ends_with?(base, "/") -> "#{base}?#{query}"
+      true -> "#{base}/?#{query}"
+    end
+  end
+
+  # Whether the token may go to the resume address: same domain as the first or an allowed one, and TLS if the first has
+  # it.
+  pub fn trusted?(first: String, given: String, allowed: [String]) :: Bool do
+    case {parts(first), parts(given)} do
+      {{first_scheme, first_host}, {scheme, host}} ->
+        let safe = scheme == "wss" or (scheme == "ws" and first_scheme == "ws")
+        let named = List.any?(allowed, fn one -> inside?(host, String.lower(one)) end)
+
+        safe and (named or host == first_host or inside?(host, domain(first_host)))
+
+      _ -> false
+    end
+  end
+
+  # Scheme and host. nil when the address could be parsed in two ways.
+  pub fn parts(address: String) :: {String, String}? do
+    let lower = String.lower(address)
+
+    case String.split(lower, "://") do
+      [scheme, rest] ->
+        let authority = until(until(until(rest, "/"), "?"), "#")
+        let host = until(authority, ":")
+        let port = String.slice(authority, String.byte_size(host), String.byte_size(authority) - String.byte_size(host))
+
+        if (host != "" and plain?(host, 0) and port?(port)), do: {scheme, host}, else: nil
+
+      _ -> nil
+    end
+  end
+
+  fn until(text: String, mark: String) :: String do
+    case String.split(text, mark) do
+      [first | _] -> first
+      _ -> text
+    end
+  end
+
+  fn plain?(host: String, at: Int) :: Bool do
+    if (at == String.byte_size(host)) do
+      true
+    else
+      let byte = String.byte_at(host, at)
+      let good = (byte >= 97 and byte <= 122) or (byte >= 48 and byte <= 57) or byte == 45 or byte == 46
+
+      good and plain?(host, at + 1)
+    end
+  end
+
+  fn port?(port: String) :: Bool do
+    port == "" or String.to_int(String.slice(port, 1, String.byte_size(port) - 1)) != nil
+  end
+
+  fn inside?(host: String, domain: String) :: Bool do
+    domain != "" and (host == domain or String.ends_with?(host, ".#{domain}"))
+  end
+
+  # The last two labels. Numeric addresses must match exactly.
+  fn domain(host: String) :: String do
+    case List.reverse(String.split(host, ".")) do
+      [last, name | _] when String.to_int(last) == nil and name != "" -> "#{name}.#{last}"
+      _ -> ""
+    end
+  end
+end

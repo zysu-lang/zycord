@@ -1,0 +1,58 @@
+# Global rate limits: one per token, one per address for requests without it, and one for interactions, which has no
+# limit but can be closed by a 429.
+mod Doors do
+  pub struct Door do
+    pace: Pace
+    # Lanes ready to go: {lane, ticket}, by arrival of their first request.
+    ready: Heap({String, Int})
+  end
+
+  pub struct
+    token: Door,
+    address: Door,
+    interaction: Door
+
+  pub fn new(per_second: Int) :: Doors do
+    %Doors{
+      token: %Door{pace: Pace.new(per_second), ready: :empty},
+      address: %Door{pace: Pace.new(per_second), ready: :empty},
+      interaction: %Door{pace: Pace.free(), ready: :empty}
+    }
+  end
+
+  pub fn of(doors: Doors, which: Request.Door) :: Door do
+    case which do
+      :token -> doors.token
+      :address -> doors.address
+      :interaction -> doors.interaction
+    end
+  end
+
+  pub fn placed(doors: Doors, which: Request.Door, door: Door) :: Doors do
+    case which do
+      :token -> %Doors{doors | token: door}
+      :address -> %Doors{doors | address: door}
+      :interaction -> %Doors{doors | interaction: door}
+    end
+  end
+
+  pub fn paced(doors: Doors, which: Request.Door, change: (Pace) -> Pace) :: Doors do
+    let door = of(doors, which)
+
+    placed(doors, which, %Door{door | pace: change(door.pace)})
+  end
+
+  pub fn put(doors: Doors, which: Request.Door, number: Int, entry: {String, Int}) :: Doors do
+    let door = of(doors, which)
+
+    placed(doors, which, %Door{door | ready: Heap.put(door.ready, number, entry)})
+  end
+
+  pub fn popped(doors: Doors, which: Request.Door) :: Doors do
+    let door = of(doors, which)
+
+    placed(doors, which, %Door{door | ready: Heap.without_first(door.ready)})
+  end
+
+  pub fn all() :: [Request.Door], do: [:token, :address, :interaction]
+end

@@ -1,0 +1,20 @@
+from zycord.model import { Id }
+
+# An id as a `Table` key. Ids over 63 bits, which do not exist yet, would be negative.
+mod Key do
+  pub fn of(id: Id(t)) :: Int do
+    case UInt64.to_int(id.number) do
+      nil -> low(UInt64.to_int(id.number &&& UInt64.wrap(9223372036854775807))) ||| 1 <<< 63
+      number -> number
+    end
+  end
+
+  fn low(number: Int?) :: Int, do: if (number == nil), do: 0, else: number
+
+  pub fn id(key: Int) :: Id(t), do: Id.of(key)
+
+  # Hashes all bits: the low ones of an id are a counter that starts from 0 on each machine of Discord.
+  pub fn keeper(key: Int, keepers: Int) :: Int do
+    Int.rem((key *% -7046029254386353131) >>> 40 &&& 1048575, keepers)
+  end
+end

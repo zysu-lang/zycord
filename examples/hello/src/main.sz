@@ -1,0 +1,6 @@
+from zycord import { Bot, BotConfig }
+
+@Bot.app(commands: [Hello])
+mod Main do
+  pub fn main(_args: [String]) :: :ok, do: Bot.run(Main, BotConfig.from_env())
+end

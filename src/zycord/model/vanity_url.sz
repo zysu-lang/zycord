@@ -1,0 +1,33 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder }
+
+mod VanityUrl do
+  pub struct
+    code: String?,
+    uses: Int,
+    error: VanityUrlFault? = nil
+end
+
+impl Decode, for: VanityUrl do
+  pub fn decode(inout d) do
+    var one = %VanityUrl{code: nil, uses: 0}
+    var walk = Walk.start(&d, "VanityUrl", ["code", "uses", "error"], 2)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: VanityUrl, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.code = Walk.maybe_text(&walk, &d)
+        1 -> one.uses = Walk.int(&walk, &d)
+        _ -> one.error = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

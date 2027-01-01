@@ -1,0 +1,33 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewAlertAction do
+  pub struct @json(name: "type")
+    kind: RuleActionType = :flag_to_channel,
+    metadata: NewAlertDetail
+  derive Encode
+end
+
+impl Decode, for: NewAlertAction do
+  pub fn decode(inout d) do
+    var one = %NewAlertAction{metadata: %NewAlertDetail{channel_id: Id.of(0)}}
+    var walk = Walk.start(&d, "NewAlertAction", ["type", "metadata"], 2)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewAlertAction, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.kind = RuleActionType.of(Walk.int(&walk, &d))
+        _ -> one.metadata = Walk.value(&walk, &d, one.metadata)
+      end
+    end
+    :ok
+  end
+end

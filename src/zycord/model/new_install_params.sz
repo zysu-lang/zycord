@@ -1,0 +1,34 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod NewInstallParams do
+  pub struct @json(omit_nil: true)
+    scopes: [OAuth2Scope]? = nil,
+    @json(omit_nil: true)
+    permissions: Flags(Permission)? = nil
+  derive Encode
+end
+
+impl Decode, for: NewInstallParams do
+  pub fn decode(inout d) do
+    var one = %NewInstallParams{}
+    var walk = Walk.start(&d, "NewInstallParams", ["scopes", "permissions"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: NewInstallParams, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.scopes = Walk.maybe(&walk, &d)
+        _ -> one.permissions = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

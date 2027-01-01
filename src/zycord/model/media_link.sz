@@ -1,0 +1,27 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode }
+
+mod MediaLink do
+  pub struct url: String
+  derive Encode
+end
+
+impl Decode, for: MediaLink do
+  pub fn decode(inout d) do
+    var one = %MediaLink{url: ""}
+    var walk = Walk.start(&d, "MediaLink", ["url"], 1)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: MediaLink, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      one.url = Walk.text(&walk, &d)
+    end
+    :ok
+  end
+end

@@ -1,0 +1,25 @@
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+# Set by the sender to recognize its message.
+mod Nonce do
+  pub type Nonce = {:number, Int} | {:text, String}
+end
+
+impl Encode, for: Nonce do
+  pub fn encode(nonce, inout e) do
+    case nonce do
+      {:number, number} -> Encoder.int(&e, number)
+      {:text, text} -> Encoder.string(&e, text)
+    end
+  end
+end
+
+impl Decode, for: Nonce do
+  pub fn decode(inout d) do
+    if (Decoder.kind(d) == :number) do
+      Tagged.wrapped(&d, fn number: Int -> {:number, number} end)
+    else
+      Tagged.wrapped(&d, fn text: String -> {:text, text} end)
+    end
+  end
+end

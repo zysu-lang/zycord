@@ -1,0 +1,40 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod AllowedMentions do
+  pub struct @json(omit_nil: true)
+    parse: [MentionType]? = nil,
+    @json(omit_nil: true)
+    users: [Id(User)]? = nil,
+    @json(omit_nil: true)
+    roles: [Id(Role)]? = nil,
+    @json(omit_nil: true)
+    replied_user: Bool? = nil
+  derive Encode
+end
+
+impl Decode, for: AllowedMentions do
+  pub fn decode(inout d) do
+    var one = %AllowedMentions{}
+    var walk = Walk.start(&d, "AllowedMentions", ["parse", "users", "roles", "replied_user"], 0)
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: AllowedMentions, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.parse = Walk.maybe(&walk, &d)
+        1 -> one.users = Walk.maybe(&walk, &d)
+        2 -> one.roles = Walk.maybe(&walk, &d)
+        _ -> one.replied_user = Walk.maybe_bool(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

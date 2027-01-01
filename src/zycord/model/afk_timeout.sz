@@ -1,0 +1,41 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod AfkTimeout do
+  pub type AfkTimeout = :one_minute | :five_minutes | :fifteen_minutes | :thirty_minutes | :one_hour | {:unknown, Int}
+
+  pub fn code(value: AfkTimeout) :: Int do
+    case value do
+      :one_minute -> 60
+      :five_minutes -> 300
+      :fifteen_minutes -> 900
+      :thirty_minutes -> 1800
+      :one_hour -> 3600
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: AfkTimeout do
+    case code do
+      60 -> :one_minute
+      300 -> :five_minutes
+      900 -> :fifteen_minutes
+      1800 -> :thirty_minutes
+      3600 -> :one_hour
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: AfkTimeout do
+  pub fn encode(value, inout e), do: Encoder.int(&e, AfkTimeout.code(value))
+end
+
+impl Decode, for: AfkTimeout do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, AfkTimeout.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

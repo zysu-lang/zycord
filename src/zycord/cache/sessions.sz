@@ -1,0 +1,16 @@
+# The last known session of each shard. Data of older ones may be out of date.
+mod Sessions do
+  pub struct last: %{String => Int} = %{}
+
+  fn name(stamp: Stamp) :: String, do: "#{stamp.shard} #{stamp.count}"
+
+  pub fn with_new(sink sessions: Sessions, stamp: Stamp) :: Sessions do
+    if (late?(sessions, stamp)), do: sessions, else: %Sessions{last: Map.put(sessions.last, name(stamp), stamp.session)}
+  end
+
+  pub fn late?(sessions: Sessions, stamp: Stamp) :: Bool do
+    let last = Map.get(sessions.last, name(stamp))
+
+    last != nil and last > stamp.session
+  end
+end

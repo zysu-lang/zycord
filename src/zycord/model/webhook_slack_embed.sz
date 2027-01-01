@@ -1,0 +1,90 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.text import { Json }
+from std.codec import { Decode, Decoder, Encode }
+
+mod WebhookSlackEmbed do
+  pub struct @json(omit_nil: true)
+    title: String? = nil,
+    @json(omit_nil: true)
+    title_link: String? = nil,
+    @json(omit_nil: true)
+    text: String? = nil,
+    @json(omit_nil: true)
+    color: String? = nil,
+    @json(omit_nil: true)
+    ts: Int? = nil,
+    @json(omit_nil: true)
+    pretext: String? = nil,
+    @json(omit_nil: true)
+    footer: String? = nil,
+    @json(omit_nil: true)
+    footer_icon: String? = nil,
+    @json(omit_nil: true)
+    author_name: String? = nil,
+    @json(omit_nil: true)
+    author_link: String? = nil,
+    @json(omit_nil: true)
+    author_icon: String? = nil,
+    @json(omit_nil: true)
+    image_url: String? = nil,
+    @json(omit_nil: true)
+    thumb_url: String? = nil,
+    @json(omit_nil: true)
+    fields: [WebhookSlackEmbedField]? = nil
+  derive Encode
+end
+
+impl Decode, for: WebhookSlackEmbed do
+  pub fn decode(inout d) do
+    var one = %WebhookSlackEmbed{}
+    var walk = Walk.start(
+      &d,
+      "WebhookSlackEmbed",
+      [
+        "title",
+        "title_link",
+        "text",
+        "color",
+        "ts",
+        "pretext",
+        "footer",
+        "footer_icon",
+        "author_name",
+        "author_link",
+        "author_icon",
+        "image_url",
+        "thumb_url",
+        "fields"
+      ],
+      0
+    )
+
+    filled(&one, &walk, &d)
+    case walk.fault do
+      nil -> {:ok, one}
+      e -> {:error, e}
+    end
+  end
+
+  fn filled(inout one: WebhookSlackEmbed, inout walk: Walk(dec), inout d: dec) :: :ok when dec: Decoder do
+    while (Walk.next?(&walk, &d)) do
+      case walk.field do
+        0 -> one.title = Walk.maybe_text(&walk, &d)
+        1 -> one.title_link = Walk.maybe_text(&walk, &d)
+        2 -> one.text = Walk.maybe_text(&walk, &d)
+        3 -> one.color = Walk.maybe_text(&walk, &d)
+        4 -> one.ts = Walk.maybe_int(&walk, &d)
+        5 -> one.pretext = Walk.maybe_text(&walk, &d)
+        6 -> one.footer = Walk.maybe_text(&walk, &d)
+        7 -> one.footer_icon = Walk.maybe_text(&walk, &d)
+        8 -> one.author_name = Walk.maybe_text(&walk, &d)
+        9 -> one.author_link = Walk.maybe_text(&walk, &d)
+        10 -> one.author_icon = Walk.maybe_text(&walk, &d)
+        11 -> one.image_url = Walk.maybe_text(&walk, &d)
+        12 -> one.thumb_url = Walk.maybe_text(&walk, &d)
+        _ -> one.fields = Walk.maybe(&walk, &d)
+      end
+    end
+    :ok
+  end
+end

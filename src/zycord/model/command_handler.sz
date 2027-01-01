@@ -1,0 +1,39 @@
+# Generated from the OpenAPI description of Discord. Do not edit.
+from std.codec import { Decode, Decoder, Encode, Encoder }
+
+mod CommandHandler do
+  pub type CommandHandler =
+    # The app answers the interaction.
+    | :app_handler
+    # Discord launches the Activity by itself.
+    | :discord_launch_activity | {:unknown, Int}
+
+  pub fn code(value: CommandHandler) :: Int do
+    case value do
+      :app_handler -> 1
+      :discord_launch_activity -> 2
+      {:unknown, code} -> code
+    end
+  end
+
+  pub fn of(code: Int) :: CommandHandler do
+    case code do
+      1 -> :app_handler
+      2 -> :discord_launch_activity
+      _ -> {:unknown, code}
+    end
+  end
+end
+
+impl Encode, for: CommandHandler do
+  pub fn encode(value, inout e), do: Encoder.int(&e, CommandHandler.code(value))
+end
+
+impl Decode, for: CommandHandler do
+  pub fn decode(inout d) do
+    case Decoder.int(&d) do
+      {:ok, code} -> {:ok, CommandHandler.of(code)}
+      {:error, e} -> {:error, e}
+    end
+  end
+end

@@ -1,0 +1,120 @@
+from std.text import { Base64 }
+from zycord.model import { ComponentType }
+from zycord.components import { CustomId, Seal }
+from std.os import { Mailbox, Processes, Random }
+from zycord.processes import { Talk, Waiting, Watch }
+from zycord.gateway.events import { InteractionCreate, InteractionData }
+
+# The buttons and forms that `Wait` waits for.
+mod Dialog do
+  pub fn mark() :: String, do: "zycord-wait-"
+
+  # Random, so that old buttons reach nobody.
+  pub fn name() :: String do
+    case Random.bytes(9) do
+      nil -> exit(:no_entropy)
+      bytes -> mark() <> Base64.encode_url(bytes)
+    end
+  end
+
+  # Hands it to the waiting function, and makes sure that the person gets an answer even if that function ends. nil when
+  # it belongs to no dialog.
+  pub fn plan(running: Running, interaction: InteractionCreate, data: String, user: String) :: Watch.Plan? do
+    let options = running.app.options
+    let ticket = %Ticket{id: interaction.id, application_id: interaction.application_id, token: interaction.token}
+
+    case pieces(running, interaction.data) do
+      nil -> nil
+
+      {name, values, picked, parts} ->
+        %Watch.Plan{
+          owner: "a button or a form of a dialog",
+          answer_ms: options.answer_ms,
+          run_ms: options.run_ms,
+          # The waiting function already counts in `most_runs`; waiting for a place could deadlock.
+          always: true,
+          # A form needs an answer, and a button does not.
+          overdue: if (interaction.message == nil), do: nil, else: fn -> Excuse.nothing(running.outlet, ticket) end,
+          work: fn watch ->
+            let taken = %Waiting.Taken{
+              interaction: interaction,
+              values: values,
+              picked: picked,
+              parts: parts,
+              data: data,
+              watch: watch
+            }
+
+            offered(running, interaction, name, user, taken)
+          end,
+          failed: fn failure, stage -> Desk.excused(running, interaction, Desk.reason(failure), stage, false) end
+        }
+    end
+  end
+
+  fn offered(
+    running: Running,
+    interaction: InteractionCreate,
+    name: String,
+    user: String,
+    taken: Waiting.Taken
+  ) :: :ok | :failed do
+    let talk = Desk.talk(running, interaction, taken.watch)
+
+    case Waiting.offer(running.waiting, Waiting.dialog_key(name), user, taken) do
+      {:given, owner} ->
+        let box: Mailbox(:ended) = Mailbox.open()
+
+        Processes.monitor(owner, Mailbox.pid(box), fn _, _ -> :ended end)
+        let _ = Mailbox.take(box, -1)
+
+        went(Talk.quiet(talk))
+
+      :not_yours -> told(running, talk, interaction, :not_yours)
+
+      _ -> told(running, talk, interaction, :stale)
+    end
+  end
+
+  fn told(running: Running, talk: Talk, interaction: InteractionCreate, trouble: Trouble) :: :ok | :failed do
+    let words = running.app.options.words
+
+    went(Talk.say(talk, Answer.whisper(words(trouble, interaction.locale))))
+  end
+
+  fn went(sent: Outlet.Sent) :: :ok | :failed do
+    case sent do
+      {:ok, _} -> :ok
+      {:error, _} -> :failed
+    end
+  end
+
+  # Name, values, picks and form parts. Only if sealed by this bot for this kind of component.
+  fn pieces(running: Running, data: InteractionData?) :: {String, [String], [String], [InteractionData.SentPart]}? do
+    case data do
+      {:component, used} ->
+        let made: Seal.Made = {:component, ComponentType.code(used.component_type)}
+
+        named(running, used.custom_id, made, used.values, [])
+
+      {:modal, sent} -> named(running, sent.custom_id, :form, [], sent.components)
+
+      _ -> nil
+    end
+  end
+
+  fn named(
+    running: Running,
+    custom_id: String,
+    made: Seal.Made,
+    picked: [String],
+    parts: [InteractionData.SentPart]
+  ) :: {String, [String], [String], [InteractionData.SentPart]}? do
+    let inside = Seal.opened(running.key, custom_id, made: made)
+
+    case if (inside == nil), do: nil, else: CustomId.pieces(inside) do
+      [name | values] when String.starts_with?(name, mark()) -> {name, values, picked, parts}
+      _ -> nil
+    end
+  end
+end

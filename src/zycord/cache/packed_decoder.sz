@@ -1,0 +1,264 @@
+from std.text import { Json }
+from zycord.model import { Guild, Id }
+from std.codec import { DecodeError, Decoder }
+
+# Decodes a `Packed` with the annotations of JSON, since it is the same object.
+mod PackedDecoder do
+  pub struct
+    text: String,
+    at: Int = 0,
+    ends: [Int] = [],
+    key_at: Int = 0,
+    itself: Int = 0,
+    guild: Int = 0,
+    whole: Bool = true
+
+  pub fn of(text: String, itself: Int, guild: Int) :: PackedDecoder do
+    %PackedDecoder{text: text, itself: itself, guild: guild}
+  end
+
+  pub fn tag(d: PackedDecoder) :: Int, do: if (d.whole), do: Tag.object, else: String.byte_at(d.text, d.at)
+
+  pub fn passed(inout d: PackedDecoder) :: :ok do
+    d.at = Packed.past(d.text, d.at)
+    :ok
+  end
+
+  pub fn wrong(d: PackedDecoder, what: String) :: DecodeError do
+    %DecodeError{reason: {:expected, what, "another thing"}, at: d.at}
+  end
+
+  pub fn opened(inout d: PackedDecoder, first: Int, what: String) :: Result(:ok, DecodeError) do
+    let tag = tag(d)
+
+    cond do
+      tag < first or tag > first + 2 ->
+        {:error, wrong(d, what)}
+
+      d.whole ->
+        d.whole = false
+        d.ends = [String.byte_size(d.text) | d.ends]
+        {:ok, :ok}
+
+      true ->
+        d.ends = [Packed.past(d.text, d.at) | d.ends]
+        d.at = Packed.inside(d.text, d.at)
+        {:ok, :ok}
+    end
+  end
+
+  pub fn more?(inout d: PackedDecoder) :: Bool do
+    case d.ends do
+      [end_at | outer] when d.at >= end_at ->
+        d.ends = outer
+        false
+
+      [] -> false
+
+      _ -> true
+    end
+  end
+
+  pub fn field?(inout d: PackedDecoder) :: Bool do
+    let more = more?(&d)
+
+    if (more) do
+      d.key_at = d.at
+      d.at = Packed.after_key(d.text, d.at)
+    end
+    more
+  end
+
+  pub fn text?(tag: Int) :: Bool do
+    (tag >= Tag.text and tag < Tag.null) or tag == Tag.long_text or tag == Tag.long_text + 1 or
+      (tag >= Tag.digits and tag < Tag.below_zero) or (tag >= Tag.hash and tag < Tag.list) or tag >= Tag.word
+  end
+
+  pub fn number?(tag: Int) :: Bool do
+    tag < Tag.text or (tag >= Tag.spelled and tag < Tag.digits) or tag == Tag.below_zero
+  end
+
+  pub fn spelled?(tag: Int) :: Bool, do: tag == Tag.spelled or tag == Tag.spelled + 1
+
+  pub fn written(inout d: PackedDecoder) :: String do
+    let text = Packed.written(d.text, d.at, d.itself, d.guild)
+
+    passed(&d)
+    text
+  end
+end
+
+impl Decoder, for: PackedDecoder do
+  annotations struct_note: Json.StructOptions, type_note: Json.UnionOptions,
+              field_note: Json.FieldOptions, variant_note: Json.VariantOptions
+
+  compile fn field_key(record, field, note), do: if (note.skip), do: nil, else: Json.wire_name(record, field, note)
+
+  compile fn variant_key(union, variant, note), do: Json.variant_name(union, variant, note)
+
+  fn null?(inout d) do
+    if (not d.whole and String.byte_at(d.text, d.at) == Tag.null) do
+      d.at = d.at + 1
+      true
+    else
+      false
+    end
+  end
+
+  fn bool(inout d) do
+    let tag = PackedDecoder.tag(d)
+
+    if (tag == Tag.yes or tag == Tag.no) do
+      d.at = d.at + 1
+      {:ok, tag == Tag.yes}
+    else
+      {:error, PackedDecoder.wrong(d, "a boolean")}
+    end
+  end
+
+  fn int(inout d) do
+    let tag = PackedDecoder.tag(d)
+    let number = cond do
+      PackedDecoder.spelled?(tag) -> String.to_int(Packed.written(d.text, d.at, 0, 0))
+      PackedDecoder.number?(tag) -> Packed.int(d.text, d.at, 0)
+      true -> nil
+    end
+
+    if (number == nil) do
+      {:error, PackedDecoder.wrong(d, "an integer")}
+    else
+      PackedDecoder.passed(&d)
+      {:ok, number}
+    end
+  end
+
+  # Also reads numeric texts (see `uncommon?`), so that ids and flags need no allocation. Leaves the value unread
+  # otherwise.
+  fn uint64(inout d) do
+    let tag = PackedDecoder.tag(d)
+
+    if (tag == Tag.itself or tag == Tag.server or (tag >= Tag.digits and tag < Tag.below_zero)) do
+      let number = Packed.id(d.text, d.at, d.itself, d.guild)
+
+      PackedDecoder.passed(&d)
+      {:ok, UInt64.wrap(number)}
+    else
+      let text = if (PackedDecoder.number?(tag)), do: Packed.written(d.text, d.at, 0, 0), else: ""
+      let id: Id(Guild)? = Id.parse(text)
+
+      if (id == nil) do
+        {:error, PackedDecoder.wrong(d, "an unsigned integer")}
+      else
+        PackedDecoder.passed(&d)
+        {:ok, id.number}
+      end
+    end
+  end
+
+  fn float(inout d) do
+    if (PackedDecoder.number?(PackedDecoder.tag(d))) do
+      case Float.parse(PackedDecoder.written(&d)) do
+        nil -> {:error, PackedDecoder.wrong(d, "a number")}
+        number -> {:ok, number}
+      end
+    else
+      {:error, PackedDecoder.wrong(d, "a number")}
+    end
+  end
+
+  fn string(inout d) do
+    if (PackedDecoder.text?(PackedDecoder.tag(d))) do
+      {:ok, PackedDecoder.written(&d)}
+    else
+      {:error, PackedDecoder.wrong(d, "a string")}
+    end
+  end
+
+  fn binary(inout d), do: {:error, PackedDecoder.wrong(d, "octets, which no field of Discord has")}
+
+  fn begin_list(inout d) do
+    case PackedDecoder.opened(&d, Tag.list, "an array") do
+      {:ok, _} -> {:ok, nil}
+      {:error, e} -> {:error, e}
+    end
+  end
+
+  fn next_element(inout d), do: {:ok, PackedDecoder.more?(&d)}
+
+  fn begin_map(inout d) do
+    case PackedDecoder.opened(&d, Tag.object, "an object") do
+      {:ok, _} -> {:ok, nil}
+      {:error, e} -> {:error, e}
+    end
+  end
+
+  fn next_key(inout d) do
+    if (PackedDecoder.field?(&d)), do: {:ok, Packed.key_text(d.text, d.key_at)}, else: {:ok, nil}
+  end
+
+  fn begin_record(inout d, name, note), do: PackedDecoder.opened(&d, Tag.object, "an object")
+
+  fn next_field(inout d), do: {:ok, PackedDecoder.field?(&d)}
+
+  fn key_length(d) do
+    let key = String.byte_at(d.text, d.key_at)
+
+    if (key < Tag.long_key), do: Words.key_size(key), else: String.byte_size(Packed.key_text(d.text, d.key_at))
+  end
+
+  fn key_equals?(d, key) do
+    let number = String.byte_at(d.text, d.key_at)
+
+    if (number < Tag.long_key) do
+      Words.key_size(number) == String.byte_size(key) and Words.key_is?(number, key)
+    else
+      Packed.key_text(d.text, d.key_at) == key
+    end
+  end
+
+  fn key_text(d), do: Packed.key_text(d.text, d.key_at)
+
+  fn skip_value(inout d) do
+    PackedDecoder.passed(&d)
+    {:ok, :ok}
+  end
+
+  fn end_record(inout d), do: {:ok, :ok}
+
+  # The unions of `zycord.model` read themselves.
+  fn begin_variant(inout d, union, note), do: {:error, PackedDecoder.wrong(d, union)}
+
+  fn payload(inout d, shape, payloads, note), do: {:error, PackedDecoder.wrong(d, "a value")}
+
+  fn end_variant(inout d, shape, note), do: {:ok, :ok}
+
+  fn begin_enum(inout d, union, note), do: {:error, PackedDecoder.wrong(d, union)}
+
+  fn kind(d) do
+    let tag = PackedDecoder.tag(d)
+
+    cond do
+      PackedDecoder.text?(tag) -> :string
+      PackedDecoder.number?(tag) -> :number
+      tag == Tag.null -> :null
+      tag == Tag.yes or tag == Tag.no -> :bool
+      tag >= Tag.list and tag < Tag.object -> :list
+      tag >= Tag.object and tag < Tag.word -> :map
+      true -> :unknown
+    end
+  end
+
+  fn uncommon?(d), do: true
+
+  fn number_text(inout d) do
+    if (PackedDecoder.number?(PackedDecoder.tag(d))) do
+      {:ok, PackedDecoder.written(&d)}
+    else
+      {:error, PackedDecoder.wrong(d, "a number")}
+    end
+  end
+
+  fn error(d, message), do: %DecodeError{reason: {:message, message}, at: d.at}
+
+  fn error_for(d, reason), do: %DecodeError{reason: reason, at: d.at}
+end

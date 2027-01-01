@@ -1,0 +1,8 @@
+from std.codec import { Decode }
+from zycord.model import { Role, User }
+
+# A person or a role.
+mod Mentionable do
+  pub type Mentionable = {:user, User} | {:role, Role}
+  derive Decode
+end
